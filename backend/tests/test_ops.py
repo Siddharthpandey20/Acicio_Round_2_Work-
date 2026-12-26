@@ -124,3 +124,13 @@ def test_llm_sees_only_redacted_text(ready, monkeypatch):
     assert "Asha" not in seen["body"] and "98765" not in seen["body"]
     assert "Wednesday, 16 Dec, evening" in view["messages"][-1]["text"]
     assert cases.get("DLVTEST000001")["llm_cost_inr"] > 0
+
+
+def test_disabled_actions_go_to_the_desk_and_warm_brands_use_the_name(mock, http):
+    rules = {"tone": "warm", "actions": {"reattempt": False, "address": True, "prepaid": True, "rto": True},
+             "languages": ["en"], "reminder_minutes": 60}  # fmt: skip
+    http.put("/api/ops/brands/Plum", json=rules)
+    case, _ = engine.ingest(mock.ndrs["DLVTEST000001"], "k", "ops")
+    assert engine.start(case)[0]["text"].startswith("Hello Asha, this is")
+    engine.handle(case["awb"], "tomorrow evening")
+    assert cases.get(case["awb"])["needs_human"] and not mock.shipments[case["awb"]]["reattempts"]

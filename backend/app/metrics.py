@@ -50,7 +50,9 @@ def primary_outcome(case: dict) -> str:
         return "WITH_DESK"
     if case["state"] == cases.CLOSED:
         return "CLOSED_NO_ACTION"
-    return "NOT_CONTACTED" if not case["contacted_at"] else "IN_PROGRESS"
+    if not case["contacted_at"]:
+        return "NOT_CONTACTED"
+    return "IN_PROGRESS" if case["last_customer_at"] else "AWAITING_REPLY"
 
 
 def _breakdown(rows: list[dict], field: str) -> list[dict]:

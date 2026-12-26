@@ -41,6 +41,14 @@ OUTCOME = {
 }
 
 
+# How a "warm" brand greets: by first name.
+GREET = {
+    "en": ("Hello,", "Hello {name},"),
+    "hi": ("नमस्ते,", "नमस्ते {name} जी,"),
+    "hinglish": ("Namaste,", "Namaste {name} ji,"),
+    "ta": ("வணக்கம்,", "வணக்கம் {name},"),
+}
+
 # Outbound ------------------------------------------------------------------------------------
 
 
@@ -76,8 +84,12 @@ def _opening(case: dict) -> str:
         "FUTURE_DELIVERY_REQUESTED": "open_future",
     }.get(case["reason"], "open_unreachable")
     lang = case["language"]
+    hello = say("hello", lang, brand=case["brand"], item=case["item"])
+    first_name = (cases.private(case).get("name") or "").split(" ")[0]
+    if first_name and cases.brand(case["brand"])["tone"] == "warm":
+        hello = hello.replace(*GREET[lang], 1).format(name=first_name)
     parts = (
-        say("hello", lang, brand=case["brand"], item=case["item"]),
+        hello,
         say(key, lang, amount=case["amount"]),
         say("stop_hint", lang),
     )
@@ -306,6 +318,15 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         pending = _merge(case, prepaid=True)
 
     if new_info or u.has("prepaid"):
+        blocked = [
+            k
+            for k, asked in (("address", u.has("address")), ("reattempt", u.has("reattempt")))
+            if asked and not allowed[k]
+        ]
+        if blocked:
+            return _escalate(
+                case, f"Brand rules leave this to the desk: {', '.join(blocked)}", "Handle the request"
+            )
         if u.has("address") and allowed["address"]:
             _merge_address(case, u)
         if u.has("reattempt") and allowed["reattempt"]:

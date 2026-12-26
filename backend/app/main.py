@@ -16,7 +16,8 @@ from .config import settings
 from .store import get_store
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-logging.getLogger("httpx").setLevel(logging.WARNING)
+for noisy in ("httpx", "mangum.http"):  # both log URLs, and chat links are secrets
+    logging.getLogger(noisy).setLevel(logging.WARNING)
 log = logging.getLogger("rescue")
 
 

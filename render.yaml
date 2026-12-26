@@ -1,0 +1,15 @@
+# One-click alternative to AWS: Render dashboard, New, Blueprint, pick this repository.
+services:
+  - type: web
+    name: dellivery-rescue-desk
+    runtime: docker
+    plan: starter # needs a disk and must not sleep, so the free plan is not suitable
+    region: singapore
+    healthCheckPath: /api/health
+    disk: { name: data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: TMS_API_KEY, sync: false }
+      - { key: APP_ENCRYPTION_KEY, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: OPS_PASSCODE, sync: false }
+      - { key: ENABLE_EVAL_API, value: "true" }

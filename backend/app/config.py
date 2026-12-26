@@ -17,10 +17,11 @@ class Settings:
         ).rstrip("/")
     )
     tms_api_key: str = field(default_factory=lambda: os.getenv("TMS_API_KEY", ""))
-    # The TMS allows 30/min per key. We stay under it and hold back part of the budget
-    # so that background polling can never starve a customer who is waiting for a reply.
+    # The TMS allows 30/min per key. We stay under it and split it, so polling cannot keep a
+    # customer waiting and a busy chat hour cannot stop new NDRs from coming in.
     tms_rate_limit: int = field(default_factory=lambda: int(os.getenv("TMS_RATE_LIMIT", "28")))
     tms_background_limit: int = field(default_factory=lambda: int(os.getenv("TMS_BACKGROUND_LIMIT", "16")))
+    tms_background_reserve: int = field(default_factory=lambda: int(os.getenv("TMS_BACKGROUND_RESERVE", "6")))
     tms_timeout_s: float = field(default_factory=lambda: float(os.getenv("TMS_TIMEOUT_S", "12")))
     tms_deadline_s: float = field(default_factory=lambda: float(os.getenv("TMS_DEADLINE_S", "40")))
 

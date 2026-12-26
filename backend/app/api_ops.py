@@ -251,7 +251,7 @@ def action(awb: str, body: OperatorAction):
 
 
 class BrandSettings(BaseModel):
-    tone: Literal["warm", "formal"] = "warm"
+    tone: Literal["warm", "formal"] = "formal"
     actions: dict[Literal["reattempt", "address", "prepaid", "rto"], bool]
     languages: list[Literal["en", "hi", "hinglish", "ta"]] = Field(min_length=1)
     reminder_minutes: int = Field(ge=15, le=1440)
@@ -275,6 +275,7 @@ def system():
     return {
         "tms": {
             "connected": bool(settings.tms_api_key),
+            "live": "127.0.0.1" not in settings.tms_base_url and "localhost" not in settings.tms_base_url,
             "error": sync and sync["error"],
             "last_full_pass_at": sync and sync["last_full_pass_at"],
             "page": sync and sync["page"],

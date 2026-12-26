@@ -135,31 +135,39 @@ def test_connect_failure_is_not_uncertain(monkeypatch):
     assert err.value.uncertain
 
 
-def test_rate_limit_is_shared_by_concurrent_callers():
+@pytest.fixture
+def quotas(monkeypatch):
+    monkeypatch.setattr(settings, "tms_rate_limit", 28)
+    monkeypatch.setattr(settings, "tms_background_limit", 16)
+
+
+def test_rate_limit_is_shared_by_concurrent_callers(quotas):
     limiters = [RateLimiter("shared") for _ in range(8)]  # as if in separate processes
     results = []
 
     def call(limiter):
         for _ in range(6):
-            results.append(limiter.acquire(20, time.monotonic() + 0.01))
+            results.append(limiter.acquire(False, time.monotonic() + 0.01))
 
     threads = [threading.Thread(target=call, args=(r,)) for r in limiters]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    assert results.count(True) == 20
+    assert results.count(True) == 28
 
 
-def test_background_leaves_room_for_customers():
-    limiter = RateLimiter("k2")
-    now = time.monotonic()
-    assert sum(limiter.acquire(16, now + 0.01) for _ in range(20)) == 16
-    assert limiter.acquire(28, now + 0.01)
+def test_polling_and_customers_cannot_starve_each_other(quotas):
+    def granted(limiter, background, n=40):
+        return sum(limiter.acquire(background, time.monotonic() + 0.01) for _ in range(n))
+
+    ops_key = TMSClient(settings.tms_api_key).key_id
+    busy_chat = RateLimiter(ops_key)
+    assert granted(busy_chat, False) == 22 and granted(busy_chat, True) == 6
+    assert granted(RateLimiter("other"), True) == 16 and granted(RateLimiter("other"), False) == 12
 
 
-def test_retry_after_blocks_everyone():
-    limiter = RateLimiter("k3")
-    limiter.block(30)
-    assert not RateLimiter("k3").acquire(28, time.monotonic() + 1)
+def test_retry_after_blocks_everyone(quotas):
+    RateLimiter("k3").block(30)
+    assert not RateLimiter("k3").acquire(False, time.monotonic() + 1)
 
 
 def test_exactly_one_reminder_then_the_desk(mock):
@@ -218,3 +226,16 @@ def test_lock_excludes_and_expires(tmp_path):
     t.start()
     t.join()
     assert seen == ["out", "in"]
+
+
+def test_lambda_function_url_event(mock, monkeypatch):
+    from app import lambda_handler
+
+    event = {
+        "version": "2.0", "rawPath": "/api/eval/conversations", "rawQueryString": "", "isBase64Encoded": False,
+        "headers": {"content-type": "application/json", "host": "x"},
+        "requestContext": {"http": {"method": "POST", "path": "/api/eval/conversations", "sourceIp": "1.1.1.1", "protocol": "HTTP/1.1"}, "stage": "$default"},
+        "body": '{"awb": "DLVTEST000001", "tms_api_key": "k"}',
+    }  # fmt: skip
+    res = lambda_handler.web(event, None)
+    assert res["statusCode"] == 200 and "conversation_id" in res["body"]

@@ -26,7 +26,7 @@ CONFIRMING, ACTION_PENDING, RESOLVED, HUMAN, REFUSED, OPTED_OUT, CLOSED = (
 ACTIVE = {WAITING, COLLECTING_SLOT, COLLECTING_ADDRESS, COLLECTING_LANDMARK, CONFIRMING}
 
 DEFAULT_BRAND = {
-    "tone": "warm",
+    "tone": "formal",
     "actions": {"reattempt": True, "address": True, "prepaid": True, "rto": True},
     "languages": ["en", "hi", "hinglish", "ta"],
     "reminder_minutes": 120,

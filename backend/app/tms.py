@@ -61,26 +61,36 @@ class RateLimiter:
 
     def __init__(self, key_id: str):
         self.key_id = key_id
+        self.shares_with_worker = bool(settings.tms_api_key) and key_id == fingerprint(settings.tms_api_key)
 
-    def acquire(self, limit: int, deadline: float) -> bool:
+    def acquire(self, background: bool, deadline: float) -> bool:
         while True:
-            wait = get_store().update("RATE", self.key_id, lambda doc: self._try(doc, limit))
+            wait = get_store().update("RATE", self.key_id, lambda doc: self._try(doc, background))
             if wait <= 0:
                 return True
             if time.monotonic() + wait > deadline:
                 return False
             time.sleep(wait + random.uniform(0, 0.05))
 
-    @staticmethod
-    def _try(doc: dict | None, limit: int):
+    def _try(self, doc: dict | None, background: bool):
         now = time.time()
         doc = doc or {"calls": [], "blocked_until": 0}
         if doc["blocked_until"] > now:
             return None, doc["blocked_until"] - now
-        calls = [t for t in doc["calls"] if t > now - WINDOW_S]
-        if len(calls) >= limit:
-            return None, calls[len(calls) - limit] + WINDOW_S - now + 0.01
-        calls.append(now)
+        calls = [c for c in doc["calls"] if c[0] > now - WINDOW_S]
+        mine = [c for c in calls if c[1] == background]
+        total = settings.tms_rate_limit
+        # Only the pilot's own key is polled in the background, so only that key keeps a reserve.
+        reserve = settings.tms_background_reserve if self.shares_with_worker else 0
+        share = settings.tms_background_limit if background else total - reserve
+        waits = [
+            group[len(group) - cap][0] + WINDOW_S - now
+            for group, cap in ((calls, total), (mine, share))
+            if len(group) >= cap
+        ]
+        if waits:
+            return None, max(waits) + 0.01
+        calls.append([now, background])
         return {"calls": calls, "blocked_until": 0}, 0
 
     def block(self, seconds: float) -> None:
@@ -156,12 +166,11 @@ class TMSClient:
         headers = {"Authorization": f"Bearer {self._key}", "Accept": "application/json"}
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
-        limit = settings.tms_background_limit if self.background else settings.tms_rate_limit
         deadline = time.monotonic() + self.deadline_s
         attempts, uncertain, last = 0, False, "no attempt was possible"
 
         while attempts < 7:
-            if not self.limiter.acquire(limit, deadline):
+            if not self.limiter.acquire(self.background, deadline):
                 last = "rate limit budget exhausted"
                 break
             attempts += 1

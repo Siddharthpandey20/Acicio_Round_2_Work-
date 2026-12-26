@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+
+/* Ink for structure, warm paper for surfaces. Colour is reserved for state:
+   teal = fixed, amber = needs attention, red = risk or failure. */
+@theme {
+  --font-sans: 'IBM Plex Sans Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --color-ink: #14213a;
+  --color-ink-2: #22314f;
+  --color-ink-3: #3a4a69;
+  --color-body: #2b3548;
+  --color-muted: #5d6779;
+  --color-faint: #6f788a;
+  --color-paper: #f7f5f0;
+  --color-paper-2: #efece4;
+  --color-card: #fffefb;
+  --color-line: #e3dfd4;
+  --color-line-2: #cfc9ba;
+  --color-teal: #0c6e61;
+  --color-teal-2: #0a594f;
+  --color-teal-soft: #e0f0ec;
+  --color-teal-bright: #3fbfa8;
+  --color-amber: #8f5200;
+  --color-amber-mark: #d48a1c;
+  --color-amber-soft: #fbeed6;
+  --color-red: #a8322a;
+  --color-red-soft: #f9e5e1;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-body font-sans text-sm antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  :lang(hi), :lang(ta) { line-height: 1.65; }
+  button, a, [role='tab'] { @apply cursor-pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; border-radius: 4px; }
+  input, select, textarea { @apply bg-card; }
+}
+
+@layer components {
+  .field {
+    @apply border-line-2 text-ink placeholder:text-faint h-9 w-full rounded-md border bg-card px-3 text-sm;
+  }
+  .field:focus-visible { outline-offset: 0; }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+.rise { animation: rise 160ms ease-out; }
+@keyframes pulse-soft { 50% { opacity: 0.5; } }
+.skeleton { @apply bg-paper-2 rounded; animation: pulse-soft 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

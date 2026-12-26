@@ -1,0 +1,81 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Dellivery Rescue Desk. Lambda function URL, DynamoDB, and an EventBridge schedule.
+
+Parameters:
+  TmsApiKey: { Type: String, NoEcho: true }
+  EncryptionKey: { Type: String, NoEcho: true, Description: Fernet key. Keep a copy. }
+  GeminiApiKey: { Type: String, NoEcho: true, Default: "" }
+  OpsPasscode: { Type: String, NoEcho: true, Default: "" }
+  WebhookSecret: { Type: String, NoEcho: true, Default: "" }
+  TmsBaseUrl: { Type: String, Default: "https://em6eedf3kv.ap-south-1.awsapprunner.com" }
+
+Globals:
+  Function:
+    Runtime: python3.13
+    CodeUri: ../build/lambda
+    MemorySize: 1024
+    Environment:
+      Variables:
+        STORE: dynamo
+        DYNAMO_TABLE: !Ref Table
+        STATIC_DIR: /var/task/dist
+        RUN_WORKER: "false"
+        ENABLE_EVAL_API: "true"
+        TMS_BASE_URL: !Ref TmsBaseUrl
+        TMS_API_KEY: !Ref TmsApiKey
+        APP_ENCRYPTION_KEY: !Ref EncryptionKey
+        GEMINI_API_KEY: !Ref GeminiApiKey
+        OPS_PASSCODE: !Ref OpsPasscode
+        WEBHOOK_SECRET: !Ref WebhookSecret
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      SSESpecification: { SSEEnabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+
+  Web:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.lambda_handler.web
+      Timeout: 180 # an evaluator reply waits for the TMS write, retries included
+      FunctionUrlConfig: { AuthType: NONE }
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+
+  # Function URLs need this second permission as well as the one SAM creates.
+  WebInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Web
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.lambda_handler.scheduled
+      Timeout: 240
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        EveryMinute:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(1 minute)
+            RetryPolicy: { MaximumRetryAttempts: 0 }
+
+Outputs:
+  Url: { Value: !GetAtt WebUrl.FunctionUrl }

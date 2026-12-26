@@ -1,0 +1,27 @@
+# Deploy from the Actions tab, no laptop needed. Add these repository secrets first:
+# AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, TMS_API_KEY, APP_ENCRYPTION_KEY
+# and optionally GEMINI_API_KEY, OPS_PASSCODE, WEBHOOK_SECRET.
+name: Deploy to AWS
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ap-south-1
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      TMS_API_KEY: ${{ secrets.TMS_API_KEY }}
+      APP_ENCRYPTION_KEY: ${{ secrets.APP_ENCRYPTION_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPS_PASSCODE: ${{ secrets.OPS_PASSCODE }}
+      WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: scripts/deploy_aws.sh
