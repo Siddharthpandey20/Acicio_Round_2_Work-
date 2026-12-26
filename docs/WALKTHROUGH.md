@@ -48,14 +48,14 @@ Open `/demo`, choose Hindi or Tamil, and write:
 
 The TMS can book a slot and still answer 500. The record is saved with its key before sending. We repeat with the same key, then read the shipment back. Only then does the customer hear "booked". If the TMS stays silent, the customer hears that we are still confirming it, the desk sees "TMS unconfirmed", and the worker finishes the job.
 
-To show it: Agent Lab, Results, the "lost answer" cases. The live sandbox fails at random, so a receipt with more than one try may also appear in the demo.
+To show it: Agent Lab, Results, case "Booked, but the answer is lost". The live sandbox fails at random, so a receipt with more than one try may also appear in the demo.
 
 ## E. Role-play: "Your agent moved a parcel to the wrong time"
 
-Open Agent Lab, Incident drill. It runs in the simulator and touches no real shipment.
+Open Agent Lab, Incident drill. It runs in the simulator and touches no real shipment. The misreading is scripted, so it happens every time. Say so.
 
 **Operations head: "A customer said tomorrow evening is difficult, and your agent booked tomorrow evening."**
-Let us look at that exact message. Here the model did misread it, with 97% confidence.
+Let us play that exact message. Here the model misreads it as a yes, with 97% confidence.
 
 **"So your AI was wrong."**
 Yes, and it will be again. That is why it cannot book. The rules did not read a yes, so nothing was sent. The page shows what the TMS would have received, and that it received nothing.
@@ -64,7 +64,7 @@ Yes, and it will be again. That is why it cannot book. The rules did not read a 
 Was asked for another time, and got Wednesday morning after a plain yes.
 
 **"What if one gets through anyway?"**
-Take over, so the agent stops writing. Read Decisions: what was written, who read it, what released it. Ask the hub to move the booking and tell the customer. Set the pilot to assisted, so a person approves every change. Then the sentence becomes a test, and the next release cannot ship without passing it.
+Take over, so the agent stops writing. Read Decisions: what was written, who read it, what released it. Ask the hub to move the booking and tell the customer. Set the pilot to assisted, so a person approves every change. Then the sentence becomes a test, so we see at once if it ever comes back.
 
 **"Can you promise it never happens?"**
 No. In 211 conversations the agent had not seen, one wrong address was written, and we fixed the cause. That is why we start with one brand in shadow.

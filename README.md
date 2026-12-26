@@ -45,7 +45,7 @@ _Screenshots of the app running locally on a stand-in for the TMS, without a mod
 
 ## Status of the language model
 
-Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On this release (26 Dec 2026) it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 18 of 20 correctly, where the rules alone placed 12. Median 0.7 s. It released no TMS write by itself.
+Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On this release (26 Dec 2026) it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 16 to 18 of 20 correctly, depending on the run, where the rules alone placed 12. Median 0.7 to 0.8 s. It released no TMS write by itself.
 
 If Gemini is slow or fails, the rules answer alone and the desk shows it. Before a message leaves for Google, names, numbers, addresses and every word outside a list of everyday words are removed.
 
@@ -73,7 +73,8 @@ The pilot data holds names, phones and addresses, so it is not in this repositor
 | `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 875 passed |
 | `python scripts/live_check.py` | 13 conversations through the evaluator API against the real TMS sandbox, checked in the TMS | 13 of 13 on the live URL with keys from each official sandbox address, 26 Dec 2026 |
 | `python scripts/run_eval.py --ndr … --conversations …` | All 300 pilot-pack conversations with 10% failed calls and 10% lost responses, on the local stand-in | 300 of 300, no double booking |
-| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 18 right, 26 Dec 2026 |
+| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 16 to 18 right depending on the run, 26 Dec 2026 |
+| `python scripts/desk_check.py` | Signs in to the live desk: numbers, filters, timeline, takeover, incident drill. Pilot shipments are only read | 13 of 13 on the live URL, 26 Dec 2026 |
 | `cd backend && python -m tests.test_heldout` | 211 conversations written by a separate AI tester that had not seen the code, rules only | First run 102 of 111, then 91 of 100. One wrong address write in the first set, none in the second. Fixed since, so now a regression test |
 | Agent Lab, "Run all cases" | 79 hard cases: negation, unclear consent, disputes, abuse, prompt injection, TMS faults | 79 of 79, rules only. The first version passes 46 |
 

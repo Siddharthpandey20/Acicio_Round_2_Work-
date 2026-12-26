@@ -25,6 +25,7 @@ The TMS sandbox answers on two addresses with separate keys: `https://d2fx6o52qv
 
 - [ ] `GET /api/health` answers `ok: true`, `eval_api: true`, `tms_configured: true`
 - [ ] `live_check.py --app URL` passes: 13 conversations, pages load, `/api/ops` answers 401 without a session
+- [ ] `desk_check.py --app URL` passes: 13 signed-in checks. It runs in every deployment
 - [ ] `/demo` completes a booking and shows its TMS receipt
 - [ ] Desk opens with the passcode. FDE Studio, "Run pre-deployment checks" passes
 - [ ] If a Gemini key is set, the integration check shows the model as answering

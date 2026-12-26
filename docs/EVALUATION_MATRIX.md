@@ -17,7 +17,8 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 | Live check | `python scripts/live_check.py --app <live URL>` | 13 of 13 conversations against each of the two official sandbox addresses. Every result is read back from the TMS |
 | Pilot replay | `python scripts/run_eval.py --ndr … --conversations …` | 300 of 300, no double booking, no write without a key. Local TMS stand-in with 10% failed calls and 10% lost answers |
 | Unseen conversations | `cd backend && python -m tests.test_heldout` | First run: 102 of 111 and 91 of 100. See M3 |
-| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), model right on 18, rules alone 12, median 0.7 s |
+| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers in every run (the other is a STOP and is never sent). Model right on 16 to 18, depending on the run, rules alone 12. Median 0.7 to 0.8 s |
+| Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13 on the live desk, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
 | Browser | Playwright on a local copy | Desk pages open without errors |
 
 ## Summary
@@ -28,7 +29,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 | M2 TMS integration | 15 | VERIFIED | Failures under load were tested locally, not by hurting the shared sandbox |
 | M3 Conversation agent | 20 | VERIFIED | No native speaker has reviewed the Hindi and Tamil |
 | M4 Write-back and timeline | 15 | VERIFIED | A booked slot is changed by a person, not by the agent |
-| M5 Operations console | 15 | IMPLEMENTED, NOT LIVE-VERIFIED | Signed-in pages were checked locally. Rescue rate needs delivery data |
+| M5 Operations console | 15 | VERIFIED, except rescued % | The data behind the signed-in pages was checked live, how they look only locally. Rescue rate needs delivery data |
 | M6 Safety | 10 | VERIFIED | STOP in unusual words can be missed |
 | Engineering | 15 | VERIFIED | One shared desk passcode |
 | Bonus: pincode check | | VERIFIED | |
@@ -114,8 +115,8 @@ Status: VERIFIED. Live check covers English, Hinglish, Hindi script and Tamil sc
 |---|---|---|
 | Slot, address, prepaid, return, opt-out reach the TMS | Live check reads each shipment back | VERIFIED |
 | "Done" only after the TMS accepts | `test_outage_is_not_reported_as_done_and_worker_finishes` | VERIFIED |
-| Timeline with time and actor: NDR, first message, reply, what was understood, checks, request for a yes, the yes, TMS request, answer, read-back, reminder, person, opt-out, result | `test_the_timeline_tells_the_whole_story`, `test_a_lost_answer_shows_its_read_back`. `GET /api/ops/shipments/{awb}`, shipment page | IMPLEMENTED, NOT LIVE-VERIFIED (desk needs sign-in) |
-| Wrong re-schedule shown and explained | Agent Lab, Incident drill, `/lab?tab=drill`, simulator only | IMPLEMENTED, NOT LIVE-VERIFIED |
+| Timeline with time and actor: NDR, first message, reply, what was understood, checks, request for a yes, the yes, TMS request, answer, read-back, reminder, person, opt-out, result | `test_the_timeline_tells_the_whole_story`, `test_a_lost_answer_shows_its_read_back`. `GET /api/ops/shipments/{awb}`, shipment page. The live desk check follows a booking from NDR to TMS answer | VERIFIED. Read-back, reminder and opt-out entries by test |
+| Wrong re-schedule shown and explained | Agent Lab, Incident drill, `/lab?tab=drill`, simulator only. Live desk check: 3 of 3 stopped | VERIFIED |
 
 In the drill a scripted model reads "Tomorrow evening will be difficult for me" as a yes with 97% confidence. The rules do not, so nothing is sent. The refused booking is recorded, the customer is asked again and gets Wednesday morning. Tests: `test_a_misread_yes_is_stopped_recorded_and_recovered_from`, `test_the_drill_is_behind_sign_in_and_leaves_the_real_tms_alone`.
 
@@ -123,11 +124,11 @@ In the drill a scripted model reads "Tomorrow evening will be difficult for me" 
 
 | Requirement | Where | Status |
 |---|---|---|
-| Contacted, resolved, rescued %, time to resolve | Overview, first row, each with its denominator | IMPLEMENTED, NOT LIVE-VERIFIED |
-| Rescued % | Delivered per TMS ÷ contacted. "Not measurable yet" until the TMS reports a delivery | PARTIALLY IMPLEMENTED: the sandbox sends no delivery result |
-| Exceptions | Needs the desk, with the agent, TMS unconfirmed, asked to stop | IMPLEMENTED, NOT LIVE-VERIFIED |
-| Queue | Priority with its reasons, AWB, customer, reason, language, status, waiting, next action. Filters for reason, language, status, brand, replied. Tabs for desk and TMS unconfirmed. Filters and scroll position survive a visit to a shipment | IMPLEMENTED, NOT LIVE-VERIFIED |
-| Takeover | Pauses the agent. Only the person who took over can hand back | IMPLEMENTED, NOT LIVE-VERIFIED. `test_takeover_pauses_automation`, `test_only_the_operator_who_took_over_can_hand_back` |
+| Contacted, resolved, rescued %, time to resolve | Overview, first row, each with its denominator | VERIFIED |
+| Rescued % | Delivered per TMS ÷ contacted. "Not measurable yet" until the TMS reports how a booked attempt ended (`test_a_closed_ndr_is_not_a_delivery_result`) | PARTIALLY IMPLEMENTED: the sandbox sends no delivery result |
+| Exceptions | Needs the desk, with the agent, TMS unconfirmed, asked to stop | VERIFIED |
+| Queue | Priority with its reasons, AWB, customer, reason, language, status, waiting, next action. Filters for reason, language, status, brand, replied. Tabs for desk and TMS unconfirmed. Filters and scroll position survive a visit to a shipment | VERIFIED for reason, language and ranking. The rest checked locally |
+| Takeover | Pauses the agent. Only the person who took over can hand back | VERIFIED. `test_takeover_pauses_automation`, `test_only_the_operator_who_took_over_can_hand_back` |
 
 | Number | Definition |
 |---|---|
@@ -155,7 +156,7 @@ STOP covers every shipment of that customer inside one TMS account.
 | Requirement | Evidence | Status |
 |---|---|---|
 | `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages`, no sign-in, contract unchanged | `test_contract_shape`, `test_contract_errors`, live check | VERIFIED |
-| The second call waits for the TMS result | Slowest live reply 3.3 s. If every TMS call hangs, 48 s by calculation, inside the 180 s limit | VERIFIED |
+| The second call waits for the TMS result | Slowest reply in the last live check 3.6 s. If every TMS call hangs, 48 s by calculation, inside the 180 s limit | VERIFIED |
 | Evaluator's key kept safely | Encrypted per conversation, never logged | VERIFIED by test |
 | Desk is closed to strangers | `test_every_ops_route_is_shut_to_strangers`, live check gets 401 | VERIFIED |
 | Repeatable deployment | GitHub Actions to AWS, live check after each deploy, [rollback steps](DEPLOYMENT.md) | VERIFIED |
