@@ -146,6 +146,9 @@ export function Layout() {
 function Desk({ name }: { name: string }) {
   const queries = useQueryClient()
   const { pathname, search } = useLocation()
+  const nav = useRef<HTMLElement>(null)
+  // On a phone the menu is one row that scrolls: keep the current page in it.
+  useEffect(() => { nav.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [pathname])
   const { data } = useOverview('pilot')
   const page = NAV.find((n) => n.to !== '/' && pathname.startsWith(n.to))?.label ?? (pathname.startsWith('/shipments/') ? pathname.split('/')[2] : 'Overview')
   useEffect(() => { document.title = `${page} · Rescue Desk` }, [page])
@@ -169,7 +172,7 @@ function Desk({ name }: { name: string }) {
           <button type="button" className="text-muted flex items-center gap-1.5 text-xs lg:hidden" onClick={signOut}>Sign out <LogOut size={13} /></button>
         </div>
         <Find />
-        <nav aria-label="Main" className="flex gap-0.5 overflow-x-auto px-2 py-2 lg:flex-col lg:py-0">
+        <nav ref={nav} aria-label="Main" className="flex gap-0.5 overflow-x-auto px-2 py-2 lg:flex-col lg:py-0">
           {NAV.map(({ to, label, icon: Icon }) => {
             const active = to === '/' ? pathname === '/' : pathname.startsWith(to) || (to === '/queue' && pathname.startsWith('/shipments'))
             return (

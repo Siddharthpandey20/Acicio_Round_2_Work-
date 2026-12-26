@@ -158,7 +158,7 @@ def run(by: str) -> dict:
         seen["last_write"] = max(done)
         return (
             "ok",
-            f"{len(done)} shipments changed so far. Not tested now, because a test would change a shipment",
+            f"{len(done)} shipment{'s' if len(done) != 1 else ''} changed so far. Not tested now, because a test would change a shipment",
         )
 
     def budget():

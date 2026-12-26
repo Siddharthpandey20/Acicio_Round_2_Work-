@@ -16,14 +16,14 @@ _YES = r"""yes+|yea|yeah|yep|yup|yas|ys|y|ok+|okay|okey|okie|oky|k|correct|right
 _FITS = r"""(?:it is|it's|its|that is|that's|thats|this is|that time is|this time is|everything is) (?:correct|right|fine|ok|okay|perfect|confirmed)
 |(?:ekdum |bilkul |yahi |ye |yeh )?(?:sahi|theek|thik|tik|ok|pakka|final|confirm|fine|correct) (?:hai|h|he|rahega)|(?:एकदम |बिल्कुल |यही |यह |ये )?(?:सही|ठीक|पक्का) (?:है|रहेगा)|ekdum sahi|एकदम सही
 |sariya iru\w+|சரியா(?:க)? இருக்கு|சரிதான்|சரி தான்"""
-_POLITE = r"""please|pls|plz|sir|madam|ma'?am|mam|bro|bhai|bhaiya|bhaiyya|sar|thanks|thank you|thank u|thx|so much|a lot|very much|dhanyavad|dhanyawad|shukriya|da
-|धन्यवाद|शुक्रिया|कृपया|प्लीज|सर|நன்றி|தயவுசெய்து|சார்"""
+_POLITE = r"""please|pls|plz|sir|madam|ma'?am|mam|bro|bhai|bhaiya|boss|anna|bhaiyya|sar|thanks|thank you|thank u|thx|so much|a lot|very much|dhanyavad|dhanyawad|shukriya|da
+|भाई|भैया|धन्यवाद|शुक्रिया|कृपया|प्लीज|सर|நன்றி|தயவுசெய்து|சார்"""
 _DO = r"""do it|do that|do so|do the needful|go ahead with (?:it|this|that)|(?:kar|kr) ?(?:do|dijiye|dijie|dijiyega|dena|dein)|karo|kardo|krdo|kariye|kijiye
 |(?:samajh|समझ) (?:gaya|gayi|गया|गई)|pannunga|panunga|pannidunga|pannalam|panlam|कर (?:दो|दीजिए|दीजिये|दीजिएगा|देना|दें)|करो|करें|कीजिए|பண்ணுங்க|பண்ணுங்கள்|பண்ணிடுங்க|பண்ணலாம்|செய்யுங்கள்|செய்யவும்|செய்யலாம்"""
 # Said to a booking, an address or a payment link. To "shall I send it back?" most of these mean the opposite.
 _WHO = "(?:i|we|someone|somebody|my (?:mother|father|wife|husband|mom|mum|dad|son|daughter|brother|sister|family))"
 _GOOD = r"""good|sounds good|looks good|all good|sounds good to me|good for me|fine by me|fine with me|works for me|(?:that|this|it) works(?: for me)?|(?:i am|i'm) (?:ok|okay|fine) with (?:it|this|that)
-|not a problem(?: at all)?|book|1000? (?:yes|sure)|go for it|confirm it|proceed with it|confirm (?:kar ?do|karo|kar dijiye|pannunga|pannidunga)|कन्फर्म कर (?:दो|दीजिए|दीजिये)"""
+|suits me|(?:that|it) suits me|not a problem(?: at all)?|book|1000? (?:yes|sure)|go for it|confirm it|proceed with it|confirm (?:kar ?do|karo|kar dijiye|pannunga|pannidunga)|कन्फर्म कर (?:दो|दीजिए|दीजिये)"""
 _COME = rf"""book|book it|book the slot|confirm (?:this|the booking|the slot|my slot)|proceed with this|(?:i )?(?:do )?want it|need it|book (?:kar ?do|karo|kar dijiye|pannunga|pannidunga)|बुक कर (?:दो|दीजिए|दीजिये)
 |(?:you can |u can |do )?(?:deliver|bring|send|come)(?: it| the parcel)?|see you(?: then)?|milte hain|make sure (?:he|you) comes?|(?:ho|हो) (?:jayega|jaega|जाएगा|जायेगा)|(?:that time is )?ok for me
 |bhej ?do|bhejo|bhej dijiye|bhej dena|aa jao|aa jana|aa jaiye|aa jaiyega|aana|aao|aaiye|le aao|le aana|भेज (?:दो|दीजिए|दीजिये|देना)|भेजो|आ (?:जाओ|जाना|जाइए|जाइएगा)|आना|आइए|ले आओ
@@ -38,7 +38,7 @@ _PAY = r"""i will pay (?:now|online)|(?:please )?(?:send|share) (?:me )?(?:the )
 _WHEN = r"on|at|by|in the|only|ko|ke time|hi|me|mein|को|में|ही|is (?:fine|ok|okay|good|perfect|correct)"
 _IT = r"it|this|this order|the order|my order|order|this parcel|the parcel|parcel|the product"
 _NOT_NEXT = r"(?! (?:the |my |this |that )?(?:return|rto|cancel|refus|reject|nahi|nahin|nhi|mat|mt|na|not|vendam|venam)\w*)"
-_SEND_BACK = rf"""cancel (?:{_IT}|the delivery|delivery){_NOT_NEXT}|return (?:{_IT})(?: back)?(?: to (?:the )?seller)?{_NOT_NEXT}|(?:send|take) (?:it|this|the parcel|the order|my order|this order) back(?: to (?:the )?seller)?|take back
+_SEND_BACK = rf"""cancel (?:{_IT}|the delivery|delivery){_NOT_NEXT}|return (?:it|this|this order|the order|the parcel|this parcel)(?: back)?(?: to (?:the )?seller)?{_NOT_NEXT}|(?:send|take) (?:it|this|the parcel|the order|my order|this order) back(?: to (?:the )?seller)?|take back
 |(?:proceed|go ahead) with (?:the )?(?:return|cancellation)|(?:order )?(?:cancel|cancle|return) (?:kar ?do|kr ?do|karo|kardo|kar dijiye|kar dena|kijiye|pannunga|pannidunga|hi karna hai|karna hai)
 |(?:wapas|wapis|waapas|vapas|vapis) (?:le jao|le jaiye|le jana|bhejo|bhej ?do|bhej dijiye|bhej dena|kar ?do|kar dijiye|karo)|lauta (?:do|dijiye|dena)
 |(?:order |ऑर्डर )?(?:कैंसल|कैंसिल|रद्द|रिटर्न) (?:कर (?:दो|दीजिए|दीजिये|देना|दें)|करो|करें|कीजिए)|(?:वापस|वापिस) (?:भेजो|भेज (?:दो|दीजिए|दीजिये|देना|दें)|ले (?:जाओ|जाइए|जाना)|कर (?:दो|दीजिए))|(?:le jao|le jaiye|bhej do|kar do) (?:wapas|wapis|vapas|vapis)|लौटा (?:दो|दीजिए|दीजिये)

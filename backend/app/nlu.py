@@ -237,6 +237,7 @@ NOT_A_TIME = re.compile(
     r"(?<![a-z])(?:good|gud|very good|shubh)\s+(?:morning|mrng|evening|eve|afternoon|noon|night)(?![a-z])"
     r"|(?<![a-z])(?:work|working|duty|shift|office)\s+(?:is\s+)?(?:at|in|till|until|on|during)?\s*(?:the\s+)?(?:night|morning|evening|afternoon)s?(?![a-z])"
     r"|(?<![a-z])(?:night|morning|evening|afternoon)\s+(?:shift|duty)(?![a-z])"
+    r"|(?<![a-z])not\s+(?:after|before)\s+\d{1,2}(?:\s*(?:am|pm))?(?![\d:])"
 )
 
 
@@ -867,6 +868,12 @@ ON_TIME = re.compile(
 )
 
 
+# "Nahi, flat 12 nahi 21 hai": which number is meant is a guess, so the address is asked for again.
+NUMBER_WRONG = re.compile(
+    r"(?<![a-z])(?:flat|house|door|plot|h)\s*(?:no\W*|number\s+)?\d+\w?\s+(?:nahi|nahin|nhi|not|नहीं)\s+\d+|(?<![a-z])not\s+(?:flat|house|door|plot)\s+(?:no\W*|number\s+)?\d+\w?\W+(?:it is\s+|its\s+|it's\s+|but\s+)?(?:flat\s+)?\d+"
+)
+
+
 def understand(text: str, today: date, expecting: str | None = None) -> Understanding:
     folded = fold(text)
     u = Understanding(language=detect_language(text))
@@ -880,11 +887,12 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
         u.intents, u.confidence = ["opt_out"], 1.0
         return u
 
-    for key, value in extract_address(text, expecting).items():
+    corrects = NUMBER_WRONG.search(folded)
+    for key, value in {} if corrects else extract_address(text, expecting).items():
         setattr(u, key, value)
 
     # Everything below ignores the address text, so "Sunday Market Road" is not a date.
-    scan = folded
+    scan = NUMBER_WRONG.sub(" ", folded)
     for part in (u.line1, u.landmark):
         if part:
             scan = scan.replace(fold(part), " ")
@@ -895,6 +903,8 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
     u.date, u.slot = day.isoformat() if day else None, slot
 
     found = u.intents
+    if corrects:
+        found.append("change_address")
     # Phrases that contain an intent word but mean something else are read first and taken out.
     for name, pattern in (("wants", KEEP), ("", OTHER_RETURN), ("complaint", COMPLAINT), ("keep_cash", KEEP_CASH), ("call_first", CALL_FIRST), ("yes", NO_PROBLEM)):  # fmt: skip
         if pattern.search(scan):

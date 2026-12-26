@@ -6,6 +6,7 @@ customer, a shipment or the TMS. Results are saved with the versions that produc
 
 import hashlib
 import json
+import re
 import secrets
 import time
 from collections import Counter
@@ -292,6 +293,11 @@ PREVIEW = (
 )  # fmt: skip
 
 
+def _same_links(played: dict) -> str:
+    # The simulator makes up a new payment link each time. That is not a difference.
+    return re.sub(r"pay\.dellivery\.example/\w+", "", json.dumps(played, ensure_ascii=False, sort_keys=True))
+
+
 def preview(brand: str, now: dict, draft: dict) -> list[dict]:
     """The same six conversations under the published rules and under the draft."""
 
@@ -306,5 +312,5 @@ def preview(brand: str, now: dict, draft: dict) -> list[dict]:
     for title, reason, language, turns in PREVIEW:
         before, after = play(now, reason, language, turns), play(draft, reason, language, turns)
         shown = [mask(t, [ADDRESS["line1"]]) for t in turns]
-        out.append({"title": title, "reason": reason, "language": language, "turns": shown, "before": before, "after": after, "changed": before != after})  # fmt: skip
+        out.append({"title": title, "reason": reason, "language": language, "turns": shown, "before": before, "after": after, "changed": _same_links(before) != _same_links(after)})  # fmt: skip
     return out

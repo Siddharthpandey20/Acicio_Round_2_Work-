@@ -334,7 +334,8 @@ def change_rollout(body: RolloutChange, name: Desk):
 @router.get("/readiness")
 def readiness():
     """Facts for the deployment report. Anything not measured is left empty and shown that way."""
-    offline = next((r for r in lab.runs() if r.get("pilot")), None)
+    recorded = [r for r in lab.runs() if r.get("pilot")]
+    offline = next((r for r in recorded if r["label"] == "This release"), recorded[0] if recorded else None)
     live = next((r for r in lab.runs() if r["kind"] == "live"), None)
     rows = metrics.scoped("pilot")
     return {

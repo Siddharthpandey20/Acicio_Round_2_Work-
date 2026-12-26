@@ -27,7 +27,7 @@ export function TraceView({ t, checks }: { t: SimTrace; checks?: { text: string;
         </div>
       ))}
       <div className="border-line border-t pt-3">
-        <h3 className="text-ink font-medium">What reached the simulated TMS</h3>
+        <h2 className="text-ink font-medium">What reached the simulated TMS</h2>
         <p>{t.tms.writes.length ? [...new Set(t.tms.writes)].map((w) => WRITE[w] ?? w).join(', ') : 'Nothing'}{t.tms.next_attempt && `: ${day(t.tms.next_attempt.date)}, ${SLOT[t.tms.next_attempt.slot].toLowerCase()}`}{new Set(t.tms.writes).size < t.tms.writes.length && `. ${t.tms.writes.length} calls with the same key, ${t.tms.bookings === 1 ? 'one booking' : `${t.tms.bookings} bookings`}`}.</p>
         <p className="text-muted text-[0.8125rem]">Ends as: {(STATE[t.state]?.label ?? t.state).toLowerCase()}{t.needs_human && `. Desk: ${t.needs_human.reason}`}{t.model.calls > 0 && `. Model calls: ${t.model.calls}, ₹${t.model.cost_inr}`}</p>
         {!!checks?.length && <ul className="mt-2 space-y-0.5">{checks.map((c) => <li key={c.text} className="flex gap-1.5">{c.ok ? <Check size={15} className="text-teal mt-0.5 shrink-0" aria-label="Passed" /> : <X size={15} className="text-red mt-0.5 shrink-0" aria-label="Failed" />}{c.text}</li>)}</ul>}

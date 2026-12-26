@@ -283,3 +283,15 @@ def test_a_yes_counts_only_for_the_question_that_was_asked(reply):
 def test_ordinary_ways_to_confirm_an_address(answer):
     address = "Flat 12, Green Park Apartments, near SBI ATM, pincode 411001"
     assert play(address, answer, reason="ADDRESS_ISSUE")["writes"] == ["address"]
+
+
+def test_a_limit_on_the_hour_does_not_move_the_slot():
+    seen = play("tomorrow evening", "ok but not after 8")
+    assert not seen["writes"] and "evening" in seen["replies"][-1][-1]
+
+
+def test_a_corrected_flat_number_is_asked_for_and_not_pasted_into_the_address():
+    address = "Flat 12, Green Park Apartments, near SBI ATM, pincode 411001"
+    seen = play(address, "nahi flat 12 nahi 21 hai", reason="ADDRESS_ISSUE", language="hinglish")
+    assert not seen["writes"] and "nahi flat" not in seen["replies"][-1][-1]
+    print(seen["replies"][-1])
