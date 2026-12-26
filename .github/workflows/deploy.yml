@@ -57,10 +57,11 @@ jobs:
       - name: Check both evaluator endpoints on the live URL
         if: steps.ready.outputs.yes
         run: pip install -q httpx && python scripts/live_check.py --app "${{ steps.deploy.outputs.url }}"
-      - name: Fill the desk with labelled demo replies, once
+      - name: Fill the desk with labelled demo replies once, then check it signed in
         if: steps.ready.outputs.yes
         run: |
           [ -n "$OPS_PASSCODE" ] || OPS_PASSCODE=$(aws ssm get-parameter --region "$AWS_REGION" --name /rescue-desk/OPS_PASSCODE --with-decryption --query Parameter.Value --output text)
           echo "::add-mask::$OPS_PASSCODE"
           export OPS_PASSCODE
           python scripts/replay.py --app "${{ steps.deploy.outputs.url }}"
+          python scripts/desk_check.py --app "${{ steps.deploy.outputs.url }}"

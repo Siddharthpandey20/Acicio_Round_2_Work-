@@ -13,7 +13,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 
 | Name | Command | Result |
 |---|---|---|
-| Tests | `cd backend && pytest -q` | 868 passed |
+| Tests | `cd backend && pytest -q` | 875 passed |
 | Live check | `python scripts/live_check.py --app <live URL>` | 13 of 13 conversations against each of the two official sandbox addresses. Every result is read back from the TMS |
 | Pilot replay | `python scripts/run_eval.py --ndr … --conversations …` | 300 of 300, no double booking, no write without a key. Local TMS stand-in with 10% failed calls and 10% lost answers |
 | Unseen conversations | `cd backend && python -m tests.test_heldout` | First run: 102 of 111 and 91 of 100. See M3 |

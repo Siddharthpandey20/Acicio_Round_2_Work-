@@ -492,3 +492,20 @@ def test_one_bad_record_does_not_stop_the_feed(mock, monkeypatch):
 )
 def test_only_a_delivered_parcel_counts_as_rescued(status, yes):
     assert metrics.is_delivered({"tms_status": status}) is yes
+
+
+@pytest.mark.parametrize(
+    "status,known",
+    [
+        ("closed", False),
+        ("REATTEMPT_SCHEDULED", False),
+        ("out_for_delivery", False),
+        (None, False),
+        ("delivered", True),
+        ("undelivered", True),
+        ("RTO_CONFIRMED", True),
+    ],
+)
+def test_a_closed_ndr_is_not_a_delivery_result(status, known):
+    """Counting "closed" as a result showed a rescue rate of 0% where nothing was known."""
+    assert metrics.has_result({"tms_status": status}) is known

@@ -211,7 +211,7 @@ def ledger(rows: list[dict]) -> dict:
     ]  # fmt: skip
     unresolved = sum(len(groups[k]) for k in ("desk", "open", "new"))
     accepted = sum(len(groups[k]) for k in ("awaiting", "changed"))
-    known = sum(bool(c["tms_status"]) for c in rows if c["booking"])
+    known = sum(metrics.has_result(c) for c in rows if c["booking"])
     return {
         "total": len(rows), "lines": lines, "rate_inr": [low, high],
         "unresolved": {"count": unresolved, "return_cost": [unresolved * low, unresolved * high]},

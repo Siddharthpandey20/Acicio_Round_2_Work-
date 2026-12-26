@@ -1,5 +1,6 @@
 """Every number on the console, computed from persisted cases. No constants, no projections."""
 
+import re
 from collections import Counter
 from datetime import timedelta
 from statistics import median
@@ -43,6 +44,12 @@ def is_fixed(case: dict) -> bool:
 
 def is_delivered(case: dict) -> bool:
     return (case["tms_status"] or "").strip().lower() == "delivered"  # not "undelivered", not "rto_delivered"
+
+
+def has_result(case: dict) -> bool:
+    """The TMS said how the parcel ended. "closed" or "reattempt_scheduled" only says the NDR was handled."""
+    status = (case["tms_status"] or "").strip().lower()
+    return bool(re.search(r"^(?:un|not_|rto_)?delivered$|^rto|returned|^lost$", status))
 
 
 def primary_outcome(case: dict) -> str:
@@ -117,10 +124,10 @@ def overview(scope: str = "pilot") -> dict:
         "delivered": sum(map(is_delivered, rows)),
         # Rescued means the TMS says delivered. Until it reports on a booked attempt there is nothing to divide.
         "rescued_rate": _rate(sum(map(is_delivered, contacted)), len(contacted))
-        if any(c["tms_status"] for c in booked)
+        if any(map(has_result, booked))
         else None,
         "since": min((c["created_at"] for c in rows), default=None),
-        "delivery_known": sum(bool(c["tms_status"]) for c in booked),
+        "delivery_known": sum(map(has_result, booked)),
         "rto_confirmed": len(rto),
         "median_resolve_min": _median(
             _minutes(c["contacted_at"], c["resolved_at"]) for c in rows if c["outcomes"]
