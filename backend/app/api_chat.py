@@ -76,6 +76,7 @@ def _view(case: dict) -> dict:
         "language": case["language"],
         "state": case["state"],
         "with_human": bool(case["takeover"]),
+        "waiting_for_team": bool(case["needs_human"]) and not case["needs_human"].get("silent"),
         "demo": case["source"] == "demo",
         "opted_out": cases.opted_out(case),
         "hint": _hint(case),

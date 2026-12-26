@@ -1,7 +1,9 @@
 """Regressions for defects found by adversarial review. Each one either wrote something the
 customer had not asked for, or lost something they had."""
 
+import re
 from datetime import date, timedelta
+from pathlib import Path
 
 import httpx
 import pytest
@@ -9,6 +11,7 @@ import pytest
 from app import actions, cases, clock, engine, nlu, tms, worker
 from app.nlu import understand
 
+A = "DLVTEST{:06d}".format
 MON = date(2026, 12, 14)
 TUE, WED = "2026-12-15", "2026-12-16"
 
@@ -338,3 +341,51 @@ def test_new_ndr_retires_old_unconfirmed_write(talk, mock):
 def test_llm_only_sees_everyday_words(text, secrets):
     safe = nlu.for_llm(text)
     assert not any(s in safe for s in secrets) and "[WORD]" in safe
+
+
+# Third review: buttons of the customer chat and takeovers ---------------------------------------------
+
+
+def _button(name: str) -> dict:
+    chat = (Path(__file__).parents[2] / "frontend/src/pages/Chat.tsx").read_text(encoding="utf-8")
+    found = re.findall(rf"^  (en|hi|hinglish|ta): \{{.*?\b{name}: '([^']+)'", chat, re.M)
+    assert len(found) == 4
+    return dict(found)
+
+
+@pytest.mark.parametrize("lang", ["en", "hi", "hinglish", "ta"])
+def test_keep_button_never_returns_the_parcel(talk, mock, lang):
+    talk(
+        1,
+        {"en": "I don't want it", "hi": "मुझे नहीं चाहिए", "hinglish": "nahi chahiye", "ta": "எனக்கு வேண்டாம்"}[
+            lang
+        ],
+    )
+    assert (cases.get(A(1))["pending"] or {}).get("rto")
+    engine.handle(A(1), _button("keep")[lang])
+    assert ship(mock, 1)["status"] == "NDR" and not (cases.get(A(1))["pending"] or {}).get("rto")
+
+
+@pytest.mark.parametrize("text", ["இல்லை, வேண்டாம்", "No, I don't want it", "nahi, mat karo cancel"])
+def test_no_dont_is_not_a_yes_to_a_return(talk, mock, text):
+    talk(1, "I don't want it")
+    engine.handle(A(1), text)
+    assert ship(mock, 1)["status"] == "NDR"
+    engine.handle(A(1), "yes")
+    assert ship(mock, 1)["status"] == "RTO_CONFIRMED"
+
+
+def test_stop_during_a_takeover_frees_the_conversation(talk, mock):
+    talk(1, "hello")
+    engine.take_over(A(1), "Asha")
+    engine.handle(A(1), "STOP")
+    assert cases.get(A(1))["takeover"] is None
+    with pytest.raises(engine.NotAllowed):
+        engine.take_over(A(1), "Asha")
+
+
+def test_repeated_no_dont_goes_to_a_person(talk, mock):
+    talk(1, "I don't want it")
+    engine.handle(A(1), "இல்லை, வேண்டாம்")
+    engine.handle(A(1), "இல்லை, வேண்டாம்")
+    assert cases.get(A(1))["needs_human"] and ship(mock, 1)["status"] == "NDR"

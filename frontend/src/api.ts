@@ -229,6 +229,7 @@ export interface Chat {
   language: Lang
   state: string
   with_human: boolean
+  waiting_for_team: boolean
   demo: boolean
   opted_out: boolean
   hint: Hint | null

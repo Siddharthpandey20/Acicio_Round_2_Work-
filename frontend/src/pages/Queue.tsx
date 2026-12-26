@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, type QueuePage, type Row, type Scope } from '../api'
 import { LANG, REASON, STATE, ago, dateTime, inr, num } from '../labels'
+import { queuePlace } from '../nav'
 import { Button, Empty, Failed, PageHead, Skeleton, Tabs, cx, useToast } from '../ui'
 import { ScopePicker, StateTag } from './Overview'
 
@@ -17,6 +18,9 @@ const VIEWS = [
   { key: 'closed', label: 'Closed' },
   { key: 'all', label: 'All' },
 ]
+
+/** Lists opened from the overview's route. They get a tab only while they are open. */
+const EXTRA = [{ key: 'contacted', label: 'Contacted' }, { key: 'booked', label: 'Re-attempt booked' }, { key: 'delivered', label: 'Delivered' }]
 
 const LEVEL = { high: 'bg-red', medium: 'bg-amber-mark', low: 'bg-line-2', none: 'bg-transparent' }
 
@@ -45,13 +49,13 @@ function Head({ label, by, sort, set, className }: { label: string; by?: string;
 function csv(rows: Row[]) {
   const cell = (v: unknown) => { const t = String(v ?? ''); return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replaceAll('"', '""')}"` }
   const lines = [['AWB', 'Customer', 'City', 'Pincode', 'Brand', 'Reason', 'Payment', 'Amount', 'Language', 'Status', 'Next action', 'Priority', 'Failed at'],
-    ...rows.map((r) => [r.awb, r.name_masked, r.city, r.pincode, r.brand, REASON[r.reason] ?? r.reason, r.payment_mode, r.amount, LANG[r.language], STATE[r.state]?.label ?? r.state, r.next_action, r.priority.score, r.attempted_at])]
+    ...rows.map((r) => [r.awb, r.name_masked, r.city, r.pincode, r.brand, REASON[r.reason] ?? r.reason, r.payment_mode, r.amount, LANG[r.language], r.takeover ? `With ${r.takeover.by}` : r.needs_human ? 'Needs the desk' : (STATE[r.state]?.label ?? r.state), r.next_action, r.priority.score, r.attempted_at])]
   const url = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\n')], { type: 'text/csv' }))
   Object.assign(document.createElement('a'), { href: url, download: 'rescue-desk-shipments.csv' }).click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function Selected({ rows, clear }: { rows: Row[]; clear: () => void }) {
+function Selected({ rows, hidden, clear }: { rows: Row[]; hidden: number; clear: () => void }) {
   const toast = useToast()
   const queries = useQueryClient()
   const [busy, setBusy] = useState(false)
@@ -69,7 +73,7 @@ function Selected({ rows, clear }: { rows: Row[]; clear: () => void }) {
   }
   return (
     <div role="region" aria-label="Selected shipments" className="rise bg-ink fixed inset-x-4 bottom-5 z-40 mx-auto flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg py-1.5 pr-1.5 pl-4 text-white shadow-lg [&_button]:rounded-md [&_button]:px-3 [&_button]:py-1.5 [&_button]:font-medium [&_button:hover]:bg-white/12 [&_button:disabled]:opacity-50">
-      <span className="mr-2">{num(rows.length)} selected</span>
+      <span className="mr-2">{num(rows.length)} selected{hidden > 0 && <span className="text-white/65">, {num(hidden)} not on this page</span>}</span>
       <button type="button" disabled={busy || !free.length} onClick={take}>{busy ? 'Taking over…' : `Take over${free.length < rows.length ? ` ${num(free.length)}` : ''}`}</button>
       <button type="button" onClick={() => navigator.clipboard.writeText(rows.map((r) => r.awb).join('\n')).then(() => toast('AWBs copied'), () => toast('The browser did not allow copying', 'error'))}>Copy AWBs</button>
       <button type="button" onClick={() => csv(rows)}>Export CSV</button>
@@ -85,6 +89,15 @@ const Why = ({ p }: { p: Row['priority'] }) => (
   </ul>
 )
 
+function Pick({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={cx('field h-8.5 pl-2.5 text-[0.8125rem] sm:w-auto sm:max-w-36', value && 'border-ink text-ink font-medium')}>
+      <option value="">{label}</option>
+      {options.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+    </select>
+  )
+}
+
 export function Queue() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
@@ -94,6 +107,18 @@ export function Queue() {
   const [text, setText] = useState(get('q'))
   const [why, setWhy] = useState<string | null>(null)
   const [picked, setPicked] = useState<Record<string, Row>>({})
+
+  // The address decides what is listed. When it changes, from here or the sidebar, the search box follows
+  // and the selection is dropped, so an action never reaches rows from another list.
+  const q = get('q')
+  const list = ['view', 'scope', 'reason', 'language', 'brand', 'state', 'replied', 'q'].map((k) => get(k)).join('|')
+  const [shown, setShown] = useState({ q, list })
+  if (shown.list !== list) {
+    setShown({ q, list })
+    setPicked({})
+    if (shown.q !== q) setText(q)
+  }
+  useEffect(() => queuePlace.set(params.toString()), [params])
 
   const set = (changes: Record<string, string>) =>
     setParams(
@@ -127,16 +152,12 @@ export function Queue() {
     setText('')
     set(Object.fromEntries(filters.map((f) => [f, ''])))
   }
-  const Pick = ({ name, label, options }: { name: string; label: string; options: [string, string][] }) => (
-    <select aria-label={label} value={get(name)} onChange={(e) => set({ [name]: e.target.value })} className={cx('field h-8.5 pl-2.5 text-[0.8125rem] sm:w-auto sm:max-w-36', get(name) && 'border-ink text-ink font-medium')}>
-      <option value="">{label}</option>
-      {options.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-    </select>
-  )
+  const filter = (name: string) => ({ value: get(name), onChange: (v: string) => set({ [name]: v }) })
   const pages = data ? Math.max(1, Math.ceil(data.total / data.per_page)) : 1
 
   const sort = get('sort', 'priority')
-  const chosen = Object.values(picked)
+  const here = new Map(data?.rows.map((r) => [r.awb, r]))
+  const chosen = Object.values(picked).map((r) => here.get(r.awb) ?? r)
   const allHere = !!data?.rows.length && data.rows.every((r) => picked[r.awb])
   const pick = (rows: Row[], on: boolean) => setPicked((old) => {
     const next = { ...old }
@@ -147,21 +168,21 @@ export function Queue() {
   return (
     <>
       <PageHead title="NDR queue">
-        <ScopePicker value={get('scope', 'pilot') as Scope} onChange={(s) => { setPicked({}); set({ scope: s === 'pilot' ? '' : s }) }} />
+        <ScopePicker value={get('scope', 'pilot') as Scope} onChange={(s) => set({ scope: s === 'pilot' ? '' : s })} />
       </PageHead>
       <div className="border-line border-b px-2 sm:px-4">
-        <Tabs label="Queue views" value={view} onChange={(v) => set({ view: v })} items={VIEWS.map((v) => ({ ...v, count: data?.counts[v.key] }))} />
+        <Tabs label="Queue views" value={view} onChange={(v) => set({ view: v })} items={[...VIEWS, ...EXTRA.filter((v) => v.key === view)].map((v) => ({ ...v, count: data?.counts[v.key] }))} />
       </div>
       <div className="border-line grid grid-cols-2 items-center gap-2 border-b px-4 py-2.5 sm:flex sm:flex-wrap sm:px-6">
         <div className="relative col-span-2 min-w-48 flex-1 lg:max-w-60">
           <Search size={14} className="text-faint absolute top-2.5 left-2.5" aria-hidden="true" />
           <input type="search" aria-label="Search shipments" placeholder="AWB, name, city, pincode" value={text} onChange={(e) => setText(e.target.value)} className="field h-8.5 pl-8 text-[0.8125rem]" />
         </div>
-        <Pick name="reason" label="Any reason" options={Object.entries(REASON)} />
-        <Pick name="language" label="Any language" options={Object.entries(LANG)} />
-        <Pick name="state" label="Any status" options={Object.entries(STATE).map(([k, v]) => [k, v.label])} />
-        <Pick name="brand" label="Any brand" options={(data?.brands ?? []).map((b) => [b, b])} />
-        <Pick name="replied" label="Replied or not" options={[['true', 'Customer replied'], ['false', 'No reply yet']]} />
+        <Pick {...filter('reason')} label="Any reason" options={Object.entries(REASON)} />
+        <Pick {...filter('language')} label="Any language" options={Object.entries(LANG)} />
+        <Pick {...filter('state')} label="Any status" options={Object.entries(STATE).map(([k, v]) => [k, v.label])} />
+        <Pick {...filter('brand')} label="Any brand" options={(data?.brands ?? []).map((b) => [b, b])} />
+        <Pick {...filter('replied')} label="Replied or not" options={[['true', 'Customer replied'], ['false', 'No reply yet']]} />
         <select aria-label="Sort" className="field h-8.5 pl-2.5 text-[0.8125rem] sm:w-auto" value={sort} onChange={(e) => set({ sort: e.target.value === 'priority' ? '' : e.target.value })}>
           <option value="priority">Sort: priority</option>
           <option value="failed_oldest">Sort: longest waiting</option>
@@ -181,10 +202,10 @@ export function Queue() {
           {view === 'desk' && !filters.length && 'Conversations appear here when the agent hands one over.'}
         </Empty>
       ) : (
-        <div className={cx('transition-opacity', isPlaceholderData && 'opacity-60')}>
-          <table className="hidden w-full table-fixed text-left lg:table">
+        <div className={cx('overflow-x-auto transition-opacity', isPlaceholderData && 'opacity-60')}>
+          <table className="hidden w-full min-w-[60rem] table-fixed text-left lg:table">
             <colgroup>
-              <col className="w-11" /><col className="w-27" /><col className="w-34" /><col className="w-[16%]" /><col className="w-31" /><col className="w-28" /><col className="w-20 max-xl:hidden" /><col className="w-36" /><col className="w-20" /><col />
+              <col className="w-11" /><col className="w-27" /><col className="w-33" /><col className="w-[16%]" /><col className="w-28" /><col className="w-26" /><col className="w-20 max-2xl:hidden" /><col className="w-32" /><col className="w-22" /><col />
             </colgroup>
             <thead className="text-muted text-xs">
               <tr className="border-line border-b">
@@ -194,7 +215,7 @@ export function Queue() {
                 <Head label="Customer" sort={sort} set={set} />
                 <Head label="Why it failed" sort={sort} set={set} />
                 <Head label="Payment" by="amount" sort={sort} set={set} />
-                <Head label="Language" sort={sort} set={set} className="max-xl:hidden" />
+                <Head label="Language" sort={sort} set={set} className="max-2xl:hidden" />
                 <Head label="Status" sort={sort} set={set} />
                 <Head label="Waiting" by="failed_oldest" sort={sort} set={set} />
                 <Head label="Next action" sort={sort} set={set} className="pr-6" />
@@ -210,7 +231,7 @@ export function Queue() {
                     <td title={`${r.name_masked}, ${r.city} ${r.pincode}`}><span className="text-ink">{r.name_masked}</span> <span className="text-muted text-[0.8125rem]">{r.city}</span>{r.unread > 0 && !r.done && <MessageCircle size={13} className="text-amber ml-1.5 inline" aria-label={`${r.unread} unanswered`} />}</td>
                     <td title={r.remark}>{REASON[r.reason] ?? r.reason}</td>
                     <td><span className="text-ink">{inr(r.amount)}</span> <span className="text-muted text-xs">{r.payment_mode === 'COD' ? 'COD' : 'online'}</span></td>
-                    <td className="max-xl:hidden">{LANG[r.language]}</td>
+                    <td className="max-2xl:hidden">{LANG[r.language]}</td>
                     <td><StateTag state={r.state} takeover={r.takeover} desk={!!r.needs_human} /></td>
                     <td title={r.attempted_at ? `Attempt ${r.attempt_no} failed ${dateTime(r.attempted_at)}` : undefined}>{r.done ? <span className="text-muted">Closed</span> : ago(r.attempted_at)}</td>
                     <td className={cx('!pr-6', r.needs_human ? 'text-ink font-medium' : 'text-body')} title={r.needs_human?.reason ?? r.next_action}>{r.next_action}</td>
@@ -244,7 +265,7 @@ export function Queue() {
           </span>
         </footer>
       )}
-      {chosen.length > 0 && <Selected rows={chosen} clear={() => setPicked({})} />}
+      {chosen.length > 0 && <Selected rows={chosen} hidden={chosen.filter((r) => !here.has(r.awb)).length} clear={() => setPicked({})} />}
     </>
   )
 }

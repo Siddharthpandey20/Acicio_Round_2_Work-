@@ -299,6 +299,8 @@ def test_new_failure_during_takeover_keeps_the_agent_silent(http, talk):
         "nobody came yesterday, I waited the whole day",
         "rider nahi aaya tha",
         "कोई नहीं आया",
+        "मैं तो पूरे दिन घर पर ही था, कोई आया ही नहीं",
+        "main ghar par tha, koi aaya hi nahi",
         "யாரும் வரவில்லை",
     ],
 )

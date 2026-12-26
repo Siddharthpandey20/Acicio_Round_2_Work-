@@ -26,6 +26,7 @@ class Understanding:
     pincode: str | None = None
     bad_pincode: str | None = None
     no_landmark: bool = False
+    no_first: bool = False  # opens with a bare "no, ...", which answers our question before anything else
     confidence: float = 0.0
     source: str = "rules"  # rules | llm | both
     why: str = ""  # the model's reason, for the desk
@@ -729,13 +730,13 @@ COMPLAINT = rx(
     r"(?:second|third|2nd|3rd)\s+time", r"wait(?:ed|ing)\s+(?:at\s+home\s+)?(?:all|the\s+whole|whole)\s+day", "complain\\w*", r"(?:bad|poor|terrible)\s+service", "rude",
     r"(?:fake|false|wrong)\s+(?:remark|update|attempt|status)", "lying", "lied",
     r"(?:koi|rider|courier|delivery\s*boy|wo|woh)\s+(?:bhi\s+)?(?:nahi|nahin|nhi)\s+a+y[ai]", r"(?:call|phone)\s+(?:bhi\s+|tak\s+)?(?:nahi|nahin|nhi)\s+(?:kiya|a+ya)", "jhooth\\w*", "jhoot", "shikayat", r"d(?:oo|u)sri\s+baar",
-    r"कोई\s+(?:भी\s+)?नहीं\s+आया", r"(?:कॉल|फोन)\s+(?:भी\s+|तक\s+)?नहीं\s+(?:किया|आया)", "झूठ", "शिकायत", r"दूसरी\s+बार",
+    r"कोई\s+(?:भी\s+)?नहीं\s+आया", r"कोई\s+(?:भी\s+)?आया\s+(?:ही\s+)?नहीं", r"koi\s+(?:bhi\s+)?a+ya\s+(?:hi\s+)?(?:nahi|nahin|nhi)", r"(?:कॉल|फोन)\s+(?:भी\s+|तक\s+)?नहीं\s+(?:किया|आया)", "झूठ", "शिकायत", r"दूसरी\s+बार",
     "யாரும் வரவில்லை", "யாரும் வரல", "அழைக்கவில்லை", "போன் செய்யவில்லை", "புகார்", "இரண்டாவது முறை",
 )  # fmt: skip
 HESITATE = rx(
     "not sure", "don't know", "dont know", r"(?:let|tell)\s+you\s+later", r"pata\s+(?:nahi|nahin|nhi)", r"baad\s+me(?:in)?\s+bata\w*", r"पता\s+नहीं", "unsure", "wait", "later", "maybe", "let me", "think", "not now", "not yet", "hold on", r"ask\s+my", r"check\s+with",
     "ruko", "ruk jao", "ruk jaiye", "sochna", r"soch\w*", r"baad\s+me(?:in)?", r"pooch\w*", r"puch\w*", "dekhta hoon", "dekhti hoon", "pakka nahi",
-    r"सोच\S*", r"बाद\s+में", r"पूछ\S*", "रुकिए", "पक्का नहीं", "யோசி", "அப்புறம்", "பிறகு", "கேட்டு", "தெரியவில்லை", "உறுதியாக இல்லை", "apram", "yosichu",
+    r"सोच\S*", r"बाद\s+में", r"पूछ\S*", "रुकिए", "पक्का नहीं", "யோசி", r"(?<!வந்த )(?<!முடிந்த )(?<!முடிஞ்ச )(?:அப்புறம்|பிறகு)", "கேட்டு", "தெரியவில்லை", "உறுதியாக இல்லை", "apram", "yosichu",
 )  # fmt: skip
 QUESTION = re.compile(
     r"\?|^\W*(?:is|are|am|will|would|can|could|do|does|did|why|what|when|how|kya|kyu|kyun|क्या|क्यों)(?![a-z\u0900-\u097f])"
@@ -770,6 +771,9 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
     if not folded:
         return u
 
+    u.no_first = bool(
+        re.match(r"\W*(?:no|nahi|nahin|nhi|नहीं|illai|illa|இல்லை|இல்ல)\s*[,.!;:]+\s*\w", text.strip().lower())
+    )
     if STOP_WHOLE.search(folded) or OPT_OUT.search(folded):
         u.intents, u.confidence = ["opt_out"], 1.0
         return u

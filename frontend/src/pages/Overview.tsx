@@ -2,7 +2,7 @@ import { ArrowRight, CircleCheck, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { api, useOverview, type Overview as Data, type QueuePage, type Scope } from '../api'
+import { api, useOverview, useSession, type Overview as Data, type QueuePage, type Scope } from '../api'
 import { LANG, REASON, SLOT, STATE, ago, day, inr, minutes, num, since } from '../labels'
 import { Bar, Empty, Failed, PageHead, Section, Skeleton, Tag, cx } from '../ui'
 
@@ -26,11 +26,11 @@ export function RouteLine({ d, scope }: { d: Data; scope: Scope }) {
   const share = (n: number, of: number, what: string) => (of ? `${Math.round((1000 * n) / of) / 10}% of ${what}` : '')
   const stops = [
     { label: 'Failed', value: d.total, note: `${num(d.open)} still open`, to: `/queue?view=all${s}` },
-    { label: 'Contacted', value: d.contacted, note: share(d.contacted, d.total, 'failed'), to: `/queue?view=all${s}` },
+    { label: 'Contacted', value: d.contacted, note: share(d.contacted, d.total, 'failed'), to: `/queue?view=contacted${s}` },
     { label: 'Replied', value: d.replied, note: share(d.replied, d.contacted, 'contacted'), to: `/queue?view=all&replied=true${s}` },
     { label: 'Resolved', value: d.fixed, note: `${share(d.fixed, d.replied, 'replied')}${d.replied ? ', ' : ''}TMS accepted`, to: `/queue?view=resolved${s}` },
-    { label: 'Re-attempt booked', value: d.reattempts_booked, note: 'Has a day and slot', to: `/queue?view=resolved${s}` },
-    { label: 'Delivered', value: d.delivered, note: d.delivered ? 'Reported by the TMS' : 'None reported by the TMS', to: `/queue?view=all${s}` },
+    { label: 'Re-attempt booked', value: d.reattempts_booked, note: 'Has a day and slot', to: `/queue?view=booked${s}` },
+    { label: 'Delivered', value: d.delivered, note: d.delivered ? 'Reported by the TMS' : 'None reported by the TMS', to: `/queue?view=delivered${s}` },
   ]
   const weight = (n: number) => 2 + Math.round(8 * Math.sqrt(d.total ? n / d.total : 0))
   return (
@@ -59,7 +59,7 @@ export function RouteLine({ d, scope }: { d: Data; scope: Scope }) {
           <span className="text-muted group-hover:text-ink block text-[0.8125rem] group-hover:underline">Going back</span>
           <span className={cx('block text-[1.375rem] leading-tight font-semibold tracking-[-0.02em] max-lg:text-lg', d.rto_confirmed ? 'text-red' : 'text-ink')}>{num(d.rto_confirmed)}</span>
           <span aria-hidden="true" className="my-2 flex h-4 items-center max-lg:hidden"><Undo2 size={16} className={d.rto_confirmed ? 'text-red' : 'text-line-2'} /></span>
-          <span className="text-muted block text-xs max-lg:hidden">Return confirmed by the customer</span>
+          <span className="text-muted block text-xs max-lg:hidden">Return accepted by the TMS</span>
         </Link>
       </div>
     </section>
@@ -73,7 +73,7 @@ function Now({ d, scope }: { d: Data; scope: Scope }) {
     { label: 'With the agent', value: d.waiting_reply, note: 'Waiting for the customer. One reminder, then the desk.', to: `/queue?view=waiting${s}` },
     { label: 'TMS changes unconfirmed', value: d.pending_tms, note: d.pending_tms ? 'Being retried with the same key' : 'Every change has an answer', to: `/queue?view=tms${s}`, hot: d.pending_tms > 0 },
     { label: 'Not contacted yet', value: d.not_contacted, note: d.median_first_contact_min === null ? 'No first messages sent yet' : `First message after ${minutes(d.median_first_contact_min).toLowerCase()} (median)`, to: `/queue?view=open&state=NEW${s}` },
-    { label: 'Asked us to stop', value: d.opted_out, note: 'Never messaged again', to: `/queue?view=closed${s}` },
+    { label: 'Asked us to stop', value: d.opted_out, note: 'Never messaged again', to: `/queue?view=all&state=OPTED_OUT${s}` },
   ]
   return (
     <ul className="divide-line divide-y">
@@ -88,6 +88,7 @@ function Now({ d, scope }: { d: Data; scope: Scope }) {
 }
 
 function DeskList({ scope }: { scope: Scope }) {
+  const me = useSession().data?.name
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['queue', 'desk-top', scope],
     queryFn: () => api<QueuePage>(`/ops/shipments?view=desk&per_page=8&scope=${scope}`),
@@ -112,12 +113,12 @@ function DeskList({ scope }: { scope: Scope }) {
               <Link to={`/shipments/${r.awb}`} className="hover:bg-paper group -mx-2 grid grid-cols-[3px_minmax(0,1fr)_auto] items-center gap-x-3 rounded px-2 py-2.5">
                 <span aria-hidden="true" className={cx('h-9 rounded-full', r.priority.level === 'high' ? 'bg-red' : 'bg-amber-mark')} />
                 <span className="min-w-0">
-                  <span className="text-ink block truncate font-medium">{r.needs_human?.reason ?? `With ${r.takeover?.by}`}</span>
+                  <span className="text-ink block truncate font-medium">{r.takeover ? `With ${r.takeover.by === me ? 'you' : r.takeover.by}` : r.needs_human?.reason}</span>
                   <span className="text-muted block truncate text-[0.8125rem]">{r.name_masked}, {r.city} · {r.brand} · {r.payment_mode === 'COD' ? 'COD' : 'Prepaid'} {inr(r.amount)}{extra && ` · ${extra.text}`}</span>
                 </span>
                 <span className="text-right">
-                  <span className="text-ink inline-flex items-center gap-1 text-[0.8125rem] font-medium group-hover:underline">{r.needs_human?.action ?? r.next_action} <ArrowRight size={13} className="text-muted" /></span>
-                  <span className="text-muted block text-xs">{since(r.needs_human?.at ?? r.takeover?.at ?? null)}</span>
+                  <span className="text-ink inline-flex items-center gap-1 text-[0.8125rem] font-medium group-hover:underline">{r.takeover && r.takeover.by !== me ? 'Open' : (r.needs_human?.action ?? r.next_action)} <ArrowRight size={13} className="text-muted" /></span>
+                  <span className="text-muted block text-xs">{since(r.takeover?.at ?? r.needs_human?.at ?? null)}</span>
                 </span>
               </Link>
             </li>
@@ -125,7 +126,7 @@ function DeskList({ scope }: { scope: Scope }) {
         })}
       </ul>
       {data.total > data.rows.length && (
-        <Link to="/queue?view=desk" className="text-teal mt-2 inline-flex items-center gap-1 font-medium hover:underline">
+        <Link to={`/queue?view=desk${scope === 'pilot' ? '' : `&scope=${scope}`}`} className="text-teal mt-2 inline-flex items-center gap-1 font-medium hover:underline">
           See all {num(data.total)} <ArrowRight size={14} />
         </Link>
       )}

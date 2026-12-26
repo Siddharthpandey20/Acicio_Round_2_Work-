@@ -31,7 +31,7 @@ _Screenshots of the app running locally on the real TMS sandbox, without a model
 
 ## Status of the language model
 
-Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On 26 Dec 2026 it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 14 of 20 correctly, where the rules alone placed 8. Median 0.8 s. It released no TMS write by itself.
+Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On 26 Dec 2026 it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 18 of 20 correctly, where the rules alone placed 8. Median 0.8 s. It released no TMS write by itself.
 
 If Gemini is slow or fails, the rules answer alone and the desk shows it. Before a message leaves for Google, names, numbers, addresses and every word outside a list of everyday words are removed.
 
@@ -56,10 +56,10 @@ The pilot data holds names, phones and addresses, so it is not in this repositor
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, and 60 conversations with a model that answers at random | 557 passed |
+| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, and 60 conversations with a model that answers at random | 568 passed |
 | `python scripts/live_check.py` | 13 conversations through the evaluator API against the real TMS sandbox, checked in the TMS | 13 of 13 on the live URL, 26 Dec 2026 |
 | `python scripts/run_eval.py --ndr … --conversations …` | All 300 pilot-pack conversations with 10% failed calls and 10% lost responses, on the local stand-in | 300 of 300, no double booking |
-| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 14 right, 26 Dec 2026 |
+| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 18 right, 26 Dec 2026 |
 
 The pack's conversations are templated, so 300 of 300 is a regression gate, not a forecast for real customers.
 

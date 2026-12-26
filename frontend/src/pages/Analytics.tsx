@@ -109,7 +109,7 @@ export default function Analytics() {
             ['Failed deliveries', num(d.total), `${num(d.open)} still open`],
             ['Customers who replied', num(d.replied), d.reply_rate === null ? 'None contacted yet' : `${d.reply_rate}% of contacted`],
             ['Resolved', num(d.fixed), d.fix_rate_of_replied === null ? 'No replies yet' : `${d.fix_rate_of_replied}% of replied`],
-            ['Returns confirmed', num(d.rto_confirmed), 'Agreed by the customer'],
+            ['Returns confirmed', num(d.rto_confirmed), 'Accepted by the TMS'],
             ['Handed to the desk', num(d.needs_human), `${num(d.needs_human_after_reply)} after a reply`],
             ['Median to resolve', minutes(d.median_resolve_min), 'From first message'],
           ] as const).map(([k, v, note]) => (
@@ -159,7 +159,7 @@ export default function Analytics() {
               </Section>
               <Section title="What returns cost" note={`Estimate, at ${inr(c.rto_cost_inr[0])} to ${inr(c.rto_cost_inr[1])} per return (client figure)`}>
                 <dl className="divide-line divide-y">
-                  <Line label="Returns customers confirmed" value={`${inr(c.rto_exposure_inr[0])} to ${inr(c.rto_exposure_inr[1])}`} note={`${num(d.rto_confirmed)} shipments`} />
+                  <Line label="Confirmed returns" value={`${inr(c.rto_exposure_inr[0])} to ${inr(c.rto_exposure_inr[1])}`} note={`${num(d.rto_confirmed)} shipments`} />
                   <Line label="Return cost riding on resolved shipments" value={`${inr(c.at_stake_inr[0])} to ${inr(c.at_stake_inr[1])}`} note={`${num(d.fixed)} shipments. Not a saving: it is only avoided if the parcels are delivered.`} />
                 </dl>
               </Section>

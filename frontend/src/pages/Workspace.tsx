@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError, api, useSession, useShipment, type Decision, type Message, type Shipment, type TimelineEvent } from '../api'
 import { Decisions, Receipts, extracted, intents, readBy } from '../insight'
 import { ACTION, HTML_LANG, LANG, OUTCOME, REASON, SLOT, TMS_STATUS, clock, dateTime, day, inr, since } from '../labels'
+import { queuePlace } from '../nav'
 import { Button, Dialog, Empty, Failed, Skeleton, Tabs, cx, useToast } from '../ui'
 import { StateTag } from './Overview'
 
@@ -92,9 +93,9 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
         <h2 className="text-ink font-semibold">Conversation <span className="text-muted ml-1 text-[0.8125rem] font-normal">{LANG[s.language]}{!s.last_customer_at && ', assumed until the customer writes'}</span></h2>
         <div className="flex gap-2">
           <a href={`/chat/${s.conversation_id}`} target="_blank" rel="noreferrer" className="text-muted hover:text-ink inline-flex h-9 items-center gap-1.5 px-1 text-[0.8125rem]">Customer view <ExternalLink size={13} /></a>
-          {s.opted_out ? null : s.takeover ? (
+          {s.takeover ? (
             mine && <Button busy={busy} onClick={() => setResuming(true)}><Play size={14} /> Hand back to agent</Button>
-          ) : (
+          ) : s.opted_out ? null : (
             <Button variant="primary" busy={busy} onClick={() => run('takeover', {}, 'You have this conversation. The agent is paused.').catch(() => {})}><Hand size={14} /> Take over</Button>
           )}
         </div>
@@ -269,7 +270,7 @@ function Details({ s }: { s: Shipment }) {
     ['Customer', <>{s.name_masked}<span className="text-muted"> · {s.phone_masked}</span></>],
     ['Address', [s.address?.line1, s.address?.landmark && `near ${s.address.landmark}`, s.address?.city, s.address?.pincode].filter(Boolean).join(', ')],
     ['Order', <>{s.item}<span className="text-muted"> · {s.brand}</span></>],
-    ['Payment', <>{inr(s.amount)}, {s.payment_mode === 'COD' ? 'cash on delivery' : 'online, link sent by the TMS'}</>],
+    ['Payment', <>{inr(s.amount)}, {s.payment_mode === 'COD' ? 'cash on delivery' : s.outcomes.includes('PREPAID_REQUESTED') ? 'online. The TMS sent a link; payment is not confirmed.' : 'prepaid order'}</>],
     ['Courier said', s.remark || 'Nothing recorded'],
     ['Failed attempt', <>Number {s.attempt_no}{s.attempted_at && `, ${dateTime(s.attempted_at)}`}</>],
     ['TMS status', tmsStatus(s)],
@@ -290,10 +291,16 @@ type Tab = 'decisions' | 'receipts' | 'timeline' | 'details'
 /** Five answers, left to right: what happened, what they want, what we understood, what the TMS did, what comes next. */
 function Story({ s, open }: { s: Shipment; open: (t: Tab) => void }) {
   const said = [...s.messages].reverse().find((m) => m.sender === 'customer')
-  // A bare "yes" says little, so show the latest message that carried a wish.
-  const read = s.decisions.find((d) => intents(d.read).some((i) => i !== 'yes') || extracted(d.read).length) ?? s.decisions[0]
-  const parts = read ? [...new Set([...intents(read.read), ...extracted(read.read)])] : []
-  const want = read && s.messages.filter((m) => m.sender === 'customer' && m.at <= read.at).at(-1)
+  const me = useSession().data?.name
+  const other = s.takeover && s.takeover.by !== me ? s.takeover.by : null
+  const says = (d: Decision) => [...new Set([...intents(d.read), ...extracted(d.read)])]
+  // The reading must belong to the quoted message. The agent reads nothing while a person has the chat.
+  const own = said && s.decisions.find((d) => d.at >= said.at)
+  const bareYes = !!own && says(own).length === 1 && says(own)[0] === 'yes'
+  const wish = bareYes ? s.decisions.find((d) => d.at < own.at && says(d).some((i) => i !== 'yes')) : undefined
+  const read = wish ?? own
+  const parts = read ? says(read) : []
+  const quote = wish ? (s.messages.filter((m) => m.sender === 'customer' && m.at <= wish.at).at(-1) ?? said) : said
   const r = s.receipts[0]
   const tms: [string, string, string] = !r
     ? ['Nothing sent yet', s.state === 'CONFIRMING_ACTION' ? 'Waiting for the customer to say yes' : 'No change without a clear yes', 'text-muted']
@@ -307,10 +314,10 @@ function Story({ s, open }: { s: Shipment; open: (t: Tab) => void }) {
   const agreed = s.booking ? slotText(s.booking) : s.pending ? pendingText(s.pending).join('; ') : ''
   const cells: { q: string; a: React.ReactNode; note: React.ReactNode; tone?: string; tab: Tab }[] = [
     { q: 'What happened', a: REASON[s.reason] ?? s.reason, note: `${s.remark ? `${s.remark}. ` : ''}Attempt ${s.attempt_no}, ${since(s.attempted_at)}`, tab: 'details' },
-    { q: 'What the customer said', a: said ? <span lang={HTML_LANG[s.language]}>“{(want ?? said).text}”</span> : 'No reply yet', note: said ? `${LANG[s.language]}, ${since((want ?? said).at)}` : s.contacted_at ? `First message sent ${since(s.contacted_at)}` : 'Not contacted yet', tone: said ? undefined : 'text-muted', tab: 'timeline' },
-    { q: 'What the agent understood', a: parts.length ? parts[0][0].toUpperCase() + parts.join(', ').slice(1) : read ? 'Not understood' : 'Nothing to read yet', note: read ? readBy(read.read) : 'Reads each customer message', tone: read ? undefined : 'text-muted', tab: 'decisions' },
+    { q: 'What the customer said', a: said ? <span lang={HTML_LANG[s.language]}>“{quote!.text}”</span> : 'No reply yet', note: said ? `${LANG[s.language]}, ${since(quote!.at)}${wish ? ', then said yes' : ''}` : s.contacted_at ? `First message sent ${since(s.contacted_at)}` : 'Not contacted yet', tone: said ? undefined : 'text-muted', tab: 'timeline' },
+    { q: 'What the agent understood', a: parts.length ? parts[0][0].toUpperCase() + parts.join(', ').slice(1) : read ? 'Not understood' : s.opted_out ? 'Stop all messages' : said ? 'Not read by the agent' : 'Nothing to read yet', note: read ? readBy(read.read) : s.opted_out ? 'Final. No one can message again.' : said ? (s.takeover ? `${other ?? 'You'} ${other ? 'has' : 'have'} this conversation` : 'See the conversation') : 'Reads each customer message', tone: read ? undefined : 'text-muted', tab: 'decisions' },
     { q: 'What the TMS did', a: tms[0], note: tms[1], tone: tms[2], tab: 'receipts' },
-    { q: 'What comes next', a: s.needs_human?.action ?? s.next_action, note: s.needs_human?.reason ?? (agreed || (s.takeover ? `With ${s.takeover.by}` : 'No action needed from the desk')), tone: s.needs_human ? 'text-amber' : undefined, tab: 'details' },
+    { q: 'What comes next', a: other ? `With ${other}` : (s.needs_human?.action ?? s.next_action), note: other ? 'Only they can reply or hand it back' : (s.needs_human?.reason ?? (agreed || (s.takeover ? 'You have this conversation' : 'No action needed from the desk'))), tone: s.needs_human && !other ? 'text-amber' : undefined, tab: 'details' },
   ]
   return (
     <ol className="border-line max-lg:divide-line grid border-b max-lg:divide-y lg:grid-cols-5">
@@ -334,11 +341,12 @@ export function Workspace() {
   const { awb = '' } = useParams()
   const { data: s, error, isPending, refetch } = useShipment(awb)
   const { run, busy } = useActions(awb)
+  const me = useSession().data?.name
   const [tab, setTab] = useState<Tab>('decisions')
   const panel = useRef<HTMLElement>(null)
   const bar = (children?: React.ReactNode) => (
     <div className="border-line flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 sm:px-6">
-      <Link to="/queue" className="text-muted hover:text-ink text-[0.8125rem] hover:underline">Queue</Link><ChevronRight size={13} className="text-faint" aria-hidden="true" />
+      <Link to={queuePlace.get()} className="text-muted hover:text-ink text-[0.8125rem] hover:underline">Queue</Link><ChevronRight size={13} className="text-faint" aria-hidden="true" />
       {children}
     </div>
   )
@@ -357,10 +365,10 @@ export function Workspace() {
         <>
           <h1 className="text-ink font-mono text-[0.9375rem] font-medium">{s.awb}</h1>
           <StateTag state={s.state} takeover={s.takeover} desk={!!s.needs_human} />
-          <span className="text-muted text-[0.8125rem] sm:ml-auto">{s.name_masked}, {s.city} · {s.brand} · {inr(s.amount)} {s.payment_mode === 'COD' ? 'COD' : 'online'}</span>
+          <span className="text-muted text-[0.8125rem] sm:ml-auto">{s.name_masked}, {s.city} · {s.brand} · {inr(s.amount)} {s.payment_mode === 'COD' ? 'COD' : s.outcomes.includes('PREPAID_REQUESTED') ? 'online' : 'prepaid'}</span>
         </>,
       )}
-      {s.needs_human && (
+      {s.needs_human && (!s.takeover || s.takeover.by === me) && (
         <p role="status" className="bg-amber-soft text-amber flex items-center gap-2 px-4 py-2 font-medium sm:px-6"><CircleAlert size={16} className="shrink-0" /> {s.needs_human.reason}. {s.needs_human.action}.</p>
       )}
       <Story s={s} open={open} />

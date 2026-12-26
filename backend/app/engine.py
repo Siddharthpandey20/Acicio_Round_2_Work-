@@ -445,6 +445,12 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             "question", "hesitate", "human", "promise", "off_topic", "status", "amount", "change_address"
         ) and not (u.has("wants") and pending.get("rto"))
         if pending.get("rto"):
+            if clear and u.no_first and u.has("refuse"):
+                # "No, don't" may mean "do not send it back". A return cannot be undone, so never guess.
+                if case["flags"].get("rto_doubt"):
+                    return _escalate(case, "Unclear if the customer wants a return", "Call customer")
+                case["flags"]["rto_doubt"] = True
+                return [say("confirm_rto", lang)]
             if clear and (u.has("refuse", "not_ordered") or (u.has("yes") and not u.has("no"))):
                 return _confirmed(case)
         elif clear and u.has("yes") and not u.has("no", "refuse", "not_ordered"):
@@ -680,7 +686,7 @@ def _opt_out(case: dict) -> list:
     cases.record_opt_out(case)
     if case["state"] != ACTION_PENDING:
         case["pending"] = None  # a change they already confirmed is still finished, silently
-    case["state"], case["needs_human"] = OPTED_OUT, None
+    case["state"], case["needs_human"], case["takeover"] = OPTED_OUT, None, None
     case["resolved_at"] = case["resolved_at"] or iso()
     cases.event(case, "customer", "opted_out", "Customer opted out of messages")
     if not case["pending"]:
@@ -1112,6 +1118,8 @@ def take_over(awb: str, operator: str) -> dict:
         if case["takeover"] and case["takeover"]["by"] != operator:
             raise NotAllowed(f"{case['takeover']['by']} already has this conversation")
         if not case["takeover"]:
+            if cases.opted_out(case):
+                raise NotAllowed("This customer said STOP. No one can message them again.")
             case["takeover"] = {"by": operator, "at": iso(), "from_state": case["state"]}
             if case["state"] not in (OPTED_OUT, ACTION_PENDING, REFUSED):
                 case["state"] = HUMAN
