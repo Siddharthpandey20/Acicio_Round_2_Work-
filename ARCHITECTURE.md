@@ -100,4 +100,4 @@ The last minute of calls is kept in the store, so all processes share one count.
 - What the live sandbox does, checked on 26 Dec 2026: a second re-attempt silently replaces the first and both stay in the timeline, and it is accepted even after an RTO. So the TMS will not stop a double booking. This app has to.
 - The pincode check returns no city. We take it from the postal prefix, else keep the city on file.
 - STOP applies to the phone number. The exception is NDRs made with `POST /v1/sandbox/ndr`: they all share one template phone, so there it applies to the shipment.
-- The Gemini path has only been tested with a fake server. No key was available while building.
+- Gemini's reading is measured on only 20 messages of our own. It needs a labelled set from real customers.
