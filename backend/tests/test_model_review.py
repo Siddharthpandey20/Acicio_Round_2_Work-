@@ -152,7 +152,7 @@ def test_disagreement_after_the_end_goes_to_the_desk(talk, gemini, n, setup):  #
 def test_model_refusal_against_wants_asks_which(talk, gemini):  # noqa: F811
     gemini.says(intents=["refuse"], confidence=0.95)
     out = talk(1, "I want this parcel buddy")
-    assert "deliver it again, or return" in out[-1][-1] and cases.get(A(1))["pending"] is None
+    assert "deliver it again, or return" in out[-1][-1][-1] and cases.get(A(1))["pending"] is None
 
 
 # What reaches the customer and the model --------------------------------------------------------------------------
