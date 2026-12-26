@@ -1,0 +1,331 @@
+"""The voice call: when it may be made, that it can never be made twice, and that chat rules hold on it."""
+
+import base64
+import hashlib
+import hmac
+from datetime import timedelta
+from urllib.parse import parse_qs
+
+import httpx
+import pytest
+
+from app import actions, cases, clock, engine, playbooks, rollout, voice, worker
+from app.config import settings
+from app.store import get_store
+from tests.conftest import MONDAY, NDRS
+
+NUMBER = "+919000000001"
+
+
+def silent(n: int = 1, source: str = "ops") -> str:
+    """A customer who got the first message and the reminder and never wrote."""
+    awb = f"DLVTEST{n:06d}"
+    clock.frozen = MONDAY
+    case, _ = engine.ingest(next(x for x in NDRS if x["awb"] == awb), "ops-key", source)
+    engine.start(case)
+    clock.frozen = MONDAY + timedelta(hours=2, minutes=1)
+    assert engine.remind(awb) == "reminded"
+    clock.frozen = MONDAY + timedelta(hours=4, minutes=2)
+    assert engine.hand_off_silent(awb) == "handed_off"
+    return awb
+
+
+@pytest.fixture
+def line(mock, monkeypatch):
+    """A phone provider that records what it was asked to dial."""
+    monkeypatch.setattr(settings, "twilio_account_sid", "AC0")
+    monkeypatch.setattr(settings, "twilio_auth_token", "token")
+    monkeypatch.setattr(settings, "voice_from", "+911140000000")
+    monkeypatch.setattr(settings, "public_url", "https://desk.example")
+    monkeypatch.setattr(settings, "voice_allowed", (NUMBER, "+919000000004", "+919000000006"))
+    dialled, answer = [], {"status": 201, "error": None}
+
+    def respond(req: httpx.Request) -> httpx.Response:
+        dialled.append({k: v[0] for k, v in parse_qs(req.content.decode()).items()})
+        if answer["error"]:
+            raise answer["error"]
+        return httpx.Response(answer["status"], json={"sid": "CA1"})
+
+    voice.set_http_client(httpx.Client(transport=httpx.MockTransport(respond)))
+    allow("Plum")
+    yield type("Line", (), {"dialled": dialled, "answer": answer})
+    voice.set_http_client(None)
+
+
+def allow(brand: str) -> None:
+    now = cases.brand(brand)
+    playbooks.publish(brand, {**playbooks.config_of(now), "voice": "after_silence"}, "Ritu", "Allow calls", now["version"])  # fmt: skip
+
+
+def signature(path: str, form: dict) -> str:
+    text = "https://desk.example" + path + "".join(f"{k}{form[k]}" for k in sorted(form))
+    return base64.b64encode(hmac.new(b"token", text.encode(), hashlib.sha1).digest()).decode()
+
+
+def provider(http, path: str, **form):
+    return http.post(path, data=form, headers={"X-Twilio-Signature": signature(path, form)})
+
+
+# When a call may be made ---------------------------------------------------------------------------------------
+
+
+def test_without_an_account_nobody_is_called(mock):
+    awb = silent()
+    allow("Plum")
+    assert voice.phone(awb) is None
+    assert voice.refusal(cases.get(awb)) == "No telephony account is connected"
+    assert not voice.calls(awb)
+
+
+def test_a_silent_customer_is_called_once_and_never_again(line):
+    awb = silent()
+    assert voice.phone(awb)["status"] == "ringing"
+    assert voice.phone(awb) is None and not voice.after_silence(awb)
+    assert [d["To"] for d in line.dialled] == [NUMBER]
+
+
+@pytest.mark.parametrize("error", [httpx.ReadTimeout("x"), httpx.RemoteProtocolError("x")])
+def test_a_lost_answer_from_the_provider_is_not_dialled_again(line, error):
+    line.answer["error"] = error
+    awb = silent()
+    assert voice.phone(awb)["status"] == "unknown"
+    line.answer["error"] = None
+    assert voice.phone(awb) is None and len(line.dialled) == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        (lambda awb: engine.handle(awb, "STOP"), "The customer said STOP"),
+        (lambda awb: engine.handle(awb, "hello"), "The customer is answering in the chat"),
+        (lambda awb: engine.take_over(awb, "Fatima"), "A person has this conversation"),
+        (lambda awb: rollout.change("Ritu", "stop", paused=True), "Automation is switched off"),
+        (lambda awb: setattr(clock, "frozen", MONDAY + timedelta(hours=10)), "Calls are made from 10:00 to 19:00"),
+        (lambda awb: setattr(settings, "voice_allowed", ()), "This number is not on the approved list"),
+    ],
+)  # fmt: skip
+def test_reasons_not_to_call(line, monkeypatch, change, why):
+    awb = silent()
+    monkeypatch.setattr(settings, "voice_allowed", settings.voice_allowed)
+    change(awb)
+    assert voice.refusal(cases.get(awb)) == why
+    assert voice.phone(awb) is None and not line.dialled
+
+
+def test_a_brand_that_did_not_allow_calls_gets_none(line):
+    awb = silent()
+    now = cases.brand("Plum")
+    playbooks.publish(
+        "Plum", {**playbooks.config_of(now), "voice": "off"}, "Ritu", "No calls", now["version"]
+    )
+    assert voice.phone(awb) is None and not line.dialled
+
+
+def test_an_address_problem_is_never_a_call(line):
+    assert voice.refusal(cases.get(silent(2))) == "An address is never asked for on a call"
+
+
+@pytest.mark.parametrize("source", ["demo", "eval", "replay"])
+def test_only_pilot_customers_are_phoned(line, source):
+    assert voice.refusal(cases.get(silent(1, source))) == "Test and demo customers are never phoned"
+
+
+def test_the_daily_limit_holds(line, monkeypatch):
+    monkeypatch.setattr(settings, "voice_daily_limit", 1)
+    a, b = silent(1), silent(4)
+    assert voice.phone(a) and voice.phone(b) is None
+    assert len(line.dialled) == 1
+
+
+def test_the_worker_calls_after_the_reminder_stayed_unanswered(line, monkeypatch):
+    monkeypatch.setattr(settings, "tms_api_key", "")
+    awb = silent()
+    assert worker.tick()["called"] == 1
+    assert worker.tick()["called"] == 0
+    assert [c["status"] for c in voice.calls(awb)] == ["ringing"]
+
+
+# The provider's webhooks ----------------------------------------------------------------------------------------
+
+
+def test_a_phone_call_books_a_slot(line, mock, http):
+    awb = silent()
+    call = voice.phone(awb)
+    base = f"/api/voice/twilio/{call['id']}"
+    first = provider(http, f"{base}/answer", CallSid="CA1", AnsweredBy="human")
+    assert first.status_code == 200 and "automated call" in first.text and "<Gather" in first.text
+    assert f"{base}/turn/1" in first.text
+    ask = provider(http, f"{base}/turn/1", SpeechResult="Wednesday evening", Confidence="0.9")
+    assert "Wednesday, 16 Dec" in ask.text and "press 1" in ask.text
+    assert not mock.shipments[awb]["reattempts"]  # nothing is booked before the yes
+    done = provider(http, f"{base}/turn/2", Digits="1")
+    assert "<Hangup/>" in done.text and "<Gather" not in done.text
+    assert mock.shipments[awb]["reattempts"] == [{"date": "2026-12-16", "slot": "evening"}]
+    provider(http, f"{base}/status", CallStatus="completed")
+    assert voice.calls(awb)[0]["status"] == "completed"
+    assert cases.unseal(actions.history(awb)[0]["payload"])["note"] == "Customer confirmed this slot on call"
+    assert {m.get("channel") for m in cases.messages(cases.get(awb)) if m["sender"] == "customer"} == {"call"}
+
+
+def test_a_repeated_webhook_repeats_the_answer_and_books_once(line, mock, http):
+    awb = silent()
+    base = f"/api/voice/twilio/{voice.phone(awb)['id']}"
+    provider(http, f"{base}/answer", AnsweredBy="human")
+    provider(http, f"{base}/turn/1", SpeechResult="Wednesday evening")
+    a = provider(http, f"{base}/turn/2", Digits="1")
+    b = provider(http, f"{base}/turn/2", Digits="1")
+    assert a.text == b.text and len(mock.shipments[awb]["reattempts"]) == 1
+
+
+def test_an_unsigned_webhook_is_refused(line, mock, http):
+    awb = silent()
+    path = f"/api/voice/twilio/{voice.phone(awb)['id']}/answer"
+    assert http.post(path, data={"AnsweredBy": "human"}).status_code == 403
+    good = signature(path, {"AnsweredBy": "human"})
+    assert http.post(path, data={"AnsweredBy": "x"}, headers={"X-Twilio-Signature": good}).status_code == 403
+
+
+def test_a_machine_hears_nothing(line, mock, http):
+    awb = silent()
+    base = f"/api/voice/twilio/{voice.phone(awb)['id']}"
+    out = provider(http, f"{base}/answer", AnsweredBy="machine_start")
+    assert "<Say" not in out.text and "<Hangup/>" in out.text
+    assert voice.calls(awb)[0]["status"] == "machine"
+    assert cases.get(awb)["needs_human"]  # the desk still has it
+
+
+def test_no_answer_leaves_the_shipment_with_the_desk(line, mock, http):
+    awb = silent()
+    base = f"/api/voice/twilio/{voice.phone(awb)['id']}"
+    provider(http, f"{base}/status", CallStatus="no-answer")
+    assert voice.calls(awb)[0]["status"] == "no_answer" and cases.get(awb)["needs_human"]["silent"]
+
+
+# The same call in the browser -------------------------------------------------------------------------------------
+
+
+def demo(http, reason="CUSTOMER_NOT_REACHABLE", language="en") -> str:
+    res = http.post("/api/chat/demo", json={"reason": reason, "language": language})
+    assert res.status_code == 200, res.text
+    return res.json()["conversation_id"]
+
+
+def ring(http, chat: str) -> str:
+    res = http.post(f"/api/voice/browser/{chat}/ring")
+    assert res.status_code == 200, res.text
+    return f"/api/voice/browser/calls/{res.json()['call_id']}"
+
+
+@pytest.mark.parametrize(
+    ("language", "wish", "locale"),
+    [("en", "Wednesday evening", "en-IN"), ("hi", "बुधवार शाम को", "hi-IN"), ("hinglish", "बुधवार शाम को", "hi-IN"), ("ta", "புதன் மாலை", "ta-IN")],
+)  # fmt: skip
+def test_a_browser_call_in_every_language(http, mock, language, wish, locale):
+    chat = demo(http, language=language)
+    base = ring(http, chat)
+    first = http.post(f"{base}/answer").json()
+    assert first["locale"] == locale and not first["end"] and first["next"] == 1
+    ask = http.post(f"{base}/turn", json={"n": 1, "speech": wish}).json()
+    assert ask["keys"] and not ask["end"]
+    done = http.post(f"{base}/turn", json={"n": 2, "digits": "1"}).json()
+    assert done["end"]
+    case = cases.by_conversation(chat)
+    assert case["booking"]["date"] == "2026-12-16" and case["language"] == language
+    said = " ".join([*first["say"], *ask["say"], *done["say"]])
+    assert not set("•₹*") & set(said) and "STOP" not in said
+
+
+def test_nine_on_the_keypad_is_a_stop_for_good(http, mock):
+    chat = demo(http)
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    out = http.post(f"{base}/turn", json={"n": 1, "digits": "9"}).json()
+    assert out["end"] and cases.opted_out(cases.by_conversation(chat))
+    assert http.post(f"/api/voice/browser/{chat}/ring").status_code == 409
+
+
+def test_zero_reaches_a_person(http, mock):
+    chat = demo(http, language="ta")
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    assert http.post(f"{base}/turn", json={"n": 1, "digits": "0"}).json()["end"]
+    assert cases.by_conversation(chat)["needs_human"]["reason"] == "Customer asked for a person"
+
+
+def test_keys_mean_nothing_before_a_question_they_can_answer(http, mock):
+    base = ring(http, demo(http))
+    http.post(f"{base}/answer")
+    out = http.post(f"{base}/turn", json={"n": 1, "digits": "1"}).json()
+    assert "did not hear" in out["say"][0] and not out["end"]
+
+
+@pytest.mark.parametrize("language", ["en", "hi", "hinglish", "ta"])
+def test_a_return_needs_the_key_after_its_own_question(http, mock, language):
+    chat = demo(http, "CUSTOMER_REFUSED", language)
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    wish = {"en": "I don't want it", "hi": "नहीं चाहिए", "hinglish": "नहीं चाहिए", "ta": "வேண்டாம்"}[language]
+    ask = http.post(f"{base}/turn", json={"n": 1, "speech": wish}).json()
+    case = cases.by_conversation(chat)
+    assert ask["keys"] and mock.shipments[case["awb"]]["status"] == "NDR"
+    assert http.post(f"{base}/turn", json={"n": 2, "digits": "1"}).json()["end"]
+    assert mock.shipments[case["awb"]]["status"] == "RTO_CONFIRMED"
+
+
+def test_an_address_said_on_a_call_is_left_to_the_chat(http, mock):
+    chat = demo(http)
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    out = http.post(f"{base}/turn", json={"n": 1, "speech": "my address is wrong"}).json()
+    case = cases.by_conversation(chat)
+    assert out["end"] and "cannot take an address" in out["say"][0] and case["needs_human"]
+    assert not actions.history(case["awb"])
+
+
+def test_three_silences_end_the_call_and_the_desk_keeps_it(http, mock):
+    chat = demo(http)
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    outs = [http.post(f"{base}/turn", json={"n": n}).json()["end"] for n in (1, 2, 3)]
+    assert outs == [False, False, True] and cases.by_conversation(chat)["needs_human"]["silent"]
+
+
+def test_the_browser_call_is_only_for_demo_parcels(http, mock, talk):
+    cid, _ = talk(1)
+    assert http.post(f"/api/voice/browser/{cid}/ring").status_code == 409
+
+
+def test_a_customer_who_wrote_meanwhile_is_not_asked_again(http, mock):
+    chat = demo(http)
+    base = ring(http, chat)
+    http.post(f"/api/chat/{chat}/messages", json={"text": "tomorrow morning"})
+    out = http.post(f"{base}/answer").json()
+    assert out["end"] and len(out["say"]) == 1
+
+
+def test_a_slow_tms_is_not_reported_as_done(http, mock):
+    chat = demo(http)
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    http.post(f"{base}/turn", json={"n": 1, "speech": "Wednesday evening"})
+    mock.fail_before = 1.0
+    out = http.post(f"{base}/turn", json={"n": 2, "speech": "yes"}).json()
+    case = cases.by_conversation(chat)
+    assert case["state"] == cases.ACTION_PENDING and out["end"] and "booked for" not in " ".join(out["say"])
+
+
+def test_only_the_demo_page_may_use_the_microphone(http):
+    assert "microphone=()" in http.get("/api/health").headers["permissions-policy"]
+    assert "microphone=(self)" in http.get("/demo").headers["permissions-policy"]
+
+
+def test_an_address_said_in_one_breath_is_not_read_back_or_kept_in_clear(http, mock):
+    chat = demo(http)
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    said = "My flat is 77 Falcon Towers, MG Road, near City Mall, pincode 411045"
+    out = http.post(f"{base}/turn", json={"n": 1, "speech": said}).json()
+    assert out["end"] and "Falcon" not in " ".join(out["say"]) and "411045" not in " ".join(out["say"])
+    assert "Falcon" not in str(get_store().get("CALL", base.rsplit("/", 1)[1]))
+    case = cases.by_conversation(chat)
+    assert case["needs_human"] and not case["pending"] and not case["outcomes"]

@@ -34,6 +34,7 @@ FIELDS = tuple(cases.DEFAULT_BRAND)
 LABEL = {
     "tone": "Greeting", "actions": "Allowed actions", "languages": "Languages", "reminder_minutes": "Reminder after", "mode": "Rollout mode",
     "desk_reasons": "Reasons left to the desk", "disputes": "Disputed attempts", "unclear_limit": "Unclear messages before the desk",
+    "voice": "Voice call after no reply",
 }  # fmt: skip
 
 
@@ -106,6 +107,8 @@ def check(config: Any, now: dict | None = None) -> tuple[dict, list[dict], list[
         clean["desk_reasons"] = [r for r in REASONS if r in reasons]
         if len(clean["desk_reasons"]) == len(REASONS):
             warnings.append("Every reason goes to the desk, so the agent only sends the first message.")
+    if clean["voice"] not in ("off", "after_silence"):
+        bad("voice", "Voice calls must be off or after_silence")
     if clean["disputes"] not in ("continue", "desk"):
         bad("disputes", "Disputed attempts must be continue or desk")
     return clean, problems, warnings

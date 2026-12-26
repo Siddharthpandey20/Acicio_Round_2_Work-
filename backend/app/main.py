@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import api_chat, api_eval, api_ops, api_studio, auth, worker
+from . import api_chat, api_eval, api_ops, api_studio, api_voice, auth, worker
 from .clock import iso
 from .config import settings
 from .store import get_store
@@ -44,6 +44,7 @@ app = FastAPI(
     openapi_url=None,  # the two public endpoints are described in the README
 )
 app.include_router(api_chat.router)
+app.include_router(api_voice.router)
 app.include_router(auth.router)
 app.include_router(api_ops.router)
 app.include_router(api_studio.router)
@@ -72,7 +73,9 @@ async def headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "no-referrer"  # chat links are secrets
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Content-Security-Policy"] = CSP
-    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    # Only the demo page may ask for the microphone, to let a visitor answer the browser call.
+    mic = "(self)" if request.url.path == "/demo" else "()"
+    response.headers["Permissions-Policy"] = f"camera=(), microphone={mic}, geolocation=()"
     if request.url.scheme == "https":
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
     if request.url.path.startswith("/api"):

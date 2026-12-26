@@ -5,7 +5,20 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import cases, disputes, engine, health, intelligence, lab, llm, metrics, playbooks, rollout, throttle
+from . import (
+    cases,
+    disputes,
+    engine,
+    health,
+    intelligence,
+    lab,
+    llm,
+    metrics,
+    playbooks,
+    rollout,
+    throttle,
+    voice,
+)
 from .api_ops import Desk, _load, _run, shipment
 from .auth import require_ops
 from .lab_cases import CASES, CATEGORIES
@@ -30,7 +43,7 @@ def evidence(awb: str):
     """Reads the shipment from the TMS now, so the list is what the TMS has, not what we hope it has."""
     case = _load(awb)
     try:
-        seen = unwrap(TMSClient(cases.api_key(case), deadline_s=8).shipment(awb).body)
+        seen = unwrap(TMSClient(cases.api_key(case), deadline_s=8).shipment(cases.tms_awb(case)).body)
     except TMSError:
         seen = None
     return {
@@ -300,6 +313,7 @@ def studio():
         "recommendations": {s: sum(p["status"] == s for p in proposals) for s in ("open", "approved", "rejected", "agreed", "disagreed", "superseded")},
         "checks": health.last(),
         "errors": health.errors(),
+        "voice": voice.status(),
     }  # fmt: skip
 
 

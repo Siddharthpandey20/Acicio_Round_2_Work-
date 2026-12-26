@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
-from . import cases, engine, insight, intelligence, llm, metrics, playbooks, rollout, schedule, worker
+from . import cases, engine, insight, intelligence, llm, metrics, playbooks, rollout, schedule, voice, worker
 from .auth import require_ops
 from .clock import now_ist
 from .config import settings
@@ -139,6 +139,7 @@ def shipment(awb: str):
         "llm": {"calls": case["llm_calls"], "cost_inr": case["llm_cost_inr"]},
         "dispute": intelligence.dispute_row(case) if case.get("dispute") else None,
         "proposal": case.get("proposal"),
+        "calls": voice.calls(awb),
         "mode": rollout.mode_for(case),
         "opted_out": cases.opted_out(case),
         "bookable": [

@@ -464,6 +464,49 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Kya hum ise dobara deliver karein ya seller ko wapas bhej dein?",
         "ta": "மீண்டும் டெலிவரி செய்யலாமா, அல்லது விற்பனையாளருக்குத் திருப்பி அனுப்பலாமா?",
     },
+    # A voice call ------------------------------------------------------------------------------
+    "call_hello": {
+        "en": "Hello. This is an automated call from Dellivery about your {brand} order, {item}. We could not deliver it.",
+        "hi": "नमस्ते। यह Dellivery की ओर से एक ऑटोमेटेड कॉल है, आपके {brand} ऑर्डर, {item}, के बारे में। इसकी डिलीवरी नहीं हो पाई।",
+        "hinglish": "Namaste. Yeh Dellivery ki taraf se ek automated call hai, aapke {brand} order, {item}, ke baare mein. Iski delivery nahi ho payi.",
+        "ta": "வணக்கம். இது Dellivery-யிலிருந்து வரும் தானியங்கி அழைப்பு. உங்கள் {brand} ஆர்டர், {item}, டெலிவரி செய்ய முடியவில்லை.",
+    },
+    "call_stop": {
+        "en": "Press 9 if you do not want calls or messages from us. Press 0 to talk to a person.",
+        "hi": "अगर आपको हमारे कॉल या संदेश नहीं चाहिए तो 9 दबाएँ। किसी व्यक्ति से बात करने के लिए 0 दबाएँ।",
+        "hinglish": "Agar aapko hamare calls ya messages nahi chahiye toh 9 dabayein. Kisi vyakti se baat karne ke liye 0 dabayein.",
+        "ta": "எங்கள் அழைப்புகளோ செய்திகளோ வேண்டாம் என்றால் 9 அழுத்தவும். ஒருவரிடம் பேச 0 அழுத்தவும்.",
+    },
+    "call_keys": {
+        "en": "Say yes or press 1. If not, say no or press 2.",
+        "hi": "हाँ कहें या 1 दबाएँ। नहीं चाहिए तो नहीं कहें या 2 दबाएँ।",
+        "hinglish": "Haan kahein ya 1 dabayein. Nahi chahiye toh nahi kahein ya 2 dabayein.",
+        "ta": "ஆம் என்று சொல்லுங்கள் அல்லது 1 அழுத்தவும். வேண்டாம் என்றால் இல்லை என்று சொல்லுங்கள் அல்லது 2 அழுத்தவும்.",
+    },
+    "call_not_heard": {
+        "en": "Sorry, I did not hear that. Please say it again.",
+        "hi": "माफ़ कीजिए, आवाज़ साफ़ नहीं आई। कृपया दोबारा बोलें।",
+        "hinglish": "Maaf kijiye, awaaz saaf nahi aayi. Please dobara boliye.",
+        "ta": "மன்னிக்கவும், சரியாகக் கேட்கவில்லை. மீண்டும் சொல்லுங்கள்.",
+    },
+    "call_address": {
+        "en": "I cannot take an address on a call. Our delivery team will write to you in the chat for it.",
+        "hi": "कॉल पर पता नहीं लिया जा सकता। इसके लिए हमारी डिलीवरी टीम आपको चैट पर लिखेगी।",
+        "hinglish": "Call par address nahi liya ja sakta. Iske liye hamari delivery team aapko chat par likhegi.",
+        "ta": "அழைப்பில் முகவரியைப் பெற முடியாது. அதற்காக எங்கள் டெலிவரி குழு உங்களுக்கு சாட்டில் எழுதும்.",
+    },
+    "call_to_team": {
+        "en": "Our delivery team will contact you.",
+        "hi": "हमारी डिलीवरी टीम आपसे संपर्क करेगी।",
+        "hinglish": "Hamari delivery team aapse contact karegi.",
+        "ta": "எங்கள் டெலிவரி குழு உங்களைத் தொடர்பு கொள்ளும்.",
+    },
+    "call_bye": {
+        "en": "Thank you. Goodbye.",
+        "hi": "धन्यवाद। नमस्ते।",
+        "hinglish": "Dhanyavaad. Namaste.",
+        "ta": "நன்றி. வணக்கம்.",
+    },
 }
 
 _OR = {"en": " or ", "hi": " या ", "hinglish": " ya ", "ta": " அல்லது "}
