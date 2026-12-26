@@ -21,6 +21,7 @@ from .store import get_store
 
 log = logging.getLogger("rescue.tms")
 WINDOW_S = 60.0
+READ_BACK_S = 8.0
 
 
 class TMSError(Exception):
@@ -33,12 +34,17 @@ class TMSError(Exception):
 
 
 class TMSRejected(TMSError):
-    """The TMS understood the request and refused it (4xx). Retrying will not help."""
+    """The TMS understood the request and refused it (4xx). Retrying will not help.
 
-    def __init__(self, status: int, code: str, message: str, attempts: int = 1):
+    `uncertain` is set when an earlier try of the same write got no clear answer, so the
+    refusal does not prove that nothing was applied.
+    """
+
+    def __init__(self, status: int, code: str, message: str, attempts: int = 1, uncertain: bool = False):
         super().__init__(message, attempts)
         self.status = status
         self.code = code
+        self.uncertain = uncertain
 
 
 class TMSUnavailable(TMSError):
@@ -154,7 +160,8 @@ class TMSClient:
         self._key = api_key
         self.key_id = fingerprint(api_key)
         self.background = background
-        self.deadline_s = deadline_s or (settings.tms_deadline_s * (3 if background else 1))
+        # One client serves one turn, and everything it does shares this deadline.
+        self.expires = time.monotonic() + (deadline_s or settings.tms_deadline_s * (3 if background else 1))
         self.limiter = RateLimiter(self.key_id)
 
     def _request(
@@ -166,7 +173,9 @@ class TMSClient:
         headers = {"Authorization": f"Bearer {self._key}", "Accept": "application/json"}
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
-        deadline = time.monotonic() + self.deadline_s
+        # A write leaves time to read the shipment back; a read gets at least one fair try.
+        now = time.monotonic()
+        deadline = self.expires - READ_BACK_S if write else max(self.expires, now + 2)
         attempts, uncertain, last = 0, False, "no attempt was possible"
 
         while attempts < 7:
@@ -197,7 +206,9 @@ class TMSClient:
                 elif res.status_code >= 500 or res.status_code == 408:
                     last, uncertain = f"HTTP {res.status_code}", uncertain or write
                 else:
-                    raise TMSRejected(res.status_code, *_error_parts(res), attempts=attempts)
+                    raise TMSRejected(
+                        res.status_code, *_error_parts(res), attempts=attempts, uncertain=uncertain
+                    )
             log.info("tms %s attempt=%d outcome=%s", method, attempts, last)
             if time.monotonic() + delay > deadline:
                 break

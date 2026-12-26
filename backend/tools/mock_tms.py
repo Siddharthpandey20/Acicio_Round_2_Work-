@@ -1,4 +1,4 @@
-"""A local stand-in for the Dellivery TMS, built from its documented contract.
+"""A local stand-in for the Dellivery TMS. Response shapes were recorded from the live sandbox.
 
 For tests and offline development only. It misbehaves on purpose: random 500s, writes that
 commit and then lose their response, 429s with Retry-After, and no dedupe without a key.
@@ -28,8 +28,9 @@ class MockTMS:
         self.ndrs = {n["awb"]: {**n, "status": n.get("status", "open")} for n in ndrs}
         self.shipments = {
             n["awb"]: {
-                "awb": n["awb"], "status": "ndr", "payment_mode": n["payment_mode"], "address": dict(n["address"]),
-                "customer": n["customer"], "reattempts": [], "opted_out": False,
+                "awb": n["awb"], "status": "NDR", "payment_mode": n["payment_mode"], "address": dict(n["address"]),
+                "cod_amount": n["cod_amount"], "next_attempt": None, "opted_out": False,
+                "reattempts": [],  # kept to count double bookings, never sent to the client
             }
             for n in ndrs
         }  # fmt: skip
@@ -46,16 +47,16 @@ class MockTMS:
     ) -> tuple[int, dict, dict]:
         with self.lock:
             if auth in ("", "Bearer bad"):
-                return 401, {"error": {"code": "unauthorized", "message": "Unknown API key"}}, {}
+                return 401, {"error": {"code": "UNAUTHORIZED", "message": "Missing or invalid API key"}}, {}
             now = time.time()
             self.calls = [t for t in self.calls if t > now - 60]
             if len(self.calls) >= self.rate_limit:
                 self.rate_limited += 1
-                return 429, {"error": {"code": "rate_limited", "message": "Slow down"}}, {"Retry-After": "1"}
+                return 429, {"error": {"code": "RATE_LIMITED", "message": "Slow down"}}, {"Retry-After": "1"}
             self.calls.append(now)
             self.requests.append((method, path, key))
             if self.rng.random() < self.fail_before:
-                return 500, {"error": "internal"}, {}
+                return 500, {"error": {"code": "INTERNAL", "message": "Upstream timeout"}}, {}
             if key and (path, key) in self.idempotent:
                 status, answer = self.idempotent[(path, key)]
             else:
@@ -63,7 +64,7 @@ class MockTMS:
                 if key and status < 300:
                     self.idempotent[(path, key)] = (status, answer)
             if method == "POST" and self.rng.random() < self.fail_after:
-                return 500, {"error": "internal"}, {}
+                return 500, {"error": {"code": "INTERNAL", "message": "Upstream timeout"}}, {}
             return status, answer, {}
 
     def _route(self, method, parts, params, body):
@@ -73,9 +74,8 @@ class MockTMS:
         if parts[0] == "pincodes":
             pin = parts[1]
             if len(pin) != 6 or not pin.isdigit():
-                return bad("invalid_pincode", "Pincode must have 6 digits", 400)
-            city = CITY_BY_PREFIX.get(pin[:3])
-            return 200, {"pincode": pin, "serviceable": bool(city), "city": city}
+                return 200, {"pincode": pin, "valid": False, "serviceable": False}
+            return 200, {"pincode": pin, "valid": True, "serviceable": pin[:3] in CITY_BY_PREFIX}
         if parts[0] == "ndr":
             if params.get("awb"):
                 hits = [n for n in self.ndrs.values() if n["awb"] == params["awb"]]
@@ -92,29 +92,39 @@ class MockTMS:
             return 201, {"ok": True}
         shipment = self.shipments.get(parts[1])
         if not shipment:
-            return bad("not_found", "Unknown AWB", 404)
+            return bad("NOT_FOUND", "No such shipment", 404)
+
+        def view():
+            return 200, json.loads(json.dumps({k: v for k, v in shipment.items() if k != "reattempts"}))
+
         if method == "GET":
-            return 200, shipment
+            return view()
         action, ndr = parts[2], self.ndrs[parts[1]]
         if action == "reattempt":
+            if shipment["opted_out"]:
+                return bad("OPTED_OUT", "Customer opted out of messages", 409)
             day = date.fromisoformat(body["date"])
-            if not 0 <= (day - self.today()).days <= 3 or day.weekday() == 6:
-                return bad("invalid_date", "Date must be within 3 days and not a Sunday")
+            if not 0 <= (day - self.today()).days <= 3:
+                return bad("BAD_DATE", "date is out of range")
+            if day.weekday() == 6:
+                return bad("SUNDAY", "No deliveries on Sunday")
+            shipment["next_attempt"] = {"date": body["date"], "slot": body["slot"]}
             shipment["reattempts"].append({"date": body["date"], "slot": body["slot"]})
-            shipment["status"] = "reattempt_scheduled"
+            shipment["status"] = "REATTEMPT_SCHEDULED"
         elif action == "address":
             if body["pincode"][:3] not in CITY_BY_PREFIX or len(body["pincode"]) != 6:
-                return bad("unserviceable_pincode", "Pincode is not serviceable")
+                return bad("NOT_SERVICEABLE", "We do not deliver to this pincode")
             shipment["address"] = {k: body[k] for k in ("line1", "landmark", "city", "pincode")}
         elif action == "payment-mode":
-            shipment["payment_mode"] = "PREPAID"
+            shipment["payment_mode"] = "PREPAID_PENDING"
+            shipment["payment_link"] = f"https://pay.dellivery.example/{parts[1]}"
         elif action == "rto":
-            shipment["status"] = "rto"
+            shipment["status"] = "RTO_CONFIRMED"
         elif action == "opt-out":
             shipment["opted_out"] = True
-            return 200, shipment
+            return view()
         ndr["status"] = "closed"
-        return 200, shipment
+        return view()
 
     # Adapters -----------------------------------------------------------------
     def transport(self) -> httpx.MockTransport:

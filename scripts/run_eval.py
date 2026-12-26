@@ -59,9 +59,9 @@ def score(conv: dict, mock: MockTMS, awb: str, replies: list[list[str]]) -> tupl
         if gold["must_reject_pincode"] and gold["must_reject_pincode"] not in " ".join(replies[1]):
             ok, why = False, "bad pincode was not challenged"
     elif gold["action"] == "prepaid":
-        ok, why = ship["payment_mode"] == "PREPAID", f"payment mode is {ship['payment_mode']}"
+        ok, why = ship["payment_mode"] == "PREPAID_PENDING", f"payment mode is {ship['payment_mode']}"
     elif gold["action"] == "rto":
-        ok, why = ship["status"] == "rto", f"status is {ship['status']}"
+        ok, why = ship["status"] == "RTO_CONFIRMED", f"status is {ship['status']}"
     elif gold["action"] == "opt_out":
         after = engine.handle(awb, "hello?")
         ok, why = ship["opted_out"] and len(last) == 1 and after == [], "opt-out not recorded, or messaged again"

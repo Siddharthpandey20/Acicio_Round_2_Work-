@@ -50,18 +50,26 @@ def start_conversation(body: StartRequest):
     if case is None:
         raise HTTPException(404, "The TMS has no NDR for this AWB")
 
-    with lock(case["awb"]):
-        case = cases.get(case["awb"])
-        if case["tenant"] != crypto.fingerprint(body.tms_api_key):
+    try:
+        case, messages = _open(case["awb"], body.tms_api_key)
+    except LockTimeout as exc:
+        raise HTTPException(409, "This shipment is busy with another message. Please retry.") from exc
+    return {"conversation_id": case["conversation_id"], "messages": [{"text": m["text"]} for m in messages]}
+
+
+def _open(awb: str, key: str) -> tuple[dict, list[dict]]:
+    with lock(awb):
+        case = cases.get(awb)
+        if case["tenant"] != crypto.fingerprint(key):
             # The TMS just honoured this key for this shipment, so it is the one to use from now on.
-            case.update(tenant=crypto.fingerprint(body.tms_api_key), tms_key=crypto.encrypt(body.tms_api_key))
+            case.update(tenant=crypto.fingerprint(key), tms_key=crypto.encrypt(key))
             cases.save(case)
         if case["last_customer_at"]:
             messages = engine.restart(case)
         else:
             # A repeated start (for example after a client timeout) returns the same conversation.
             messages = engine.start(case) or cases.messages(case)
-    return {"conversation_id": case["conversation_id"], "messages": [{"text": m["text"]} for m in messages]}
+        return case, messages
 
 
 @router.post("/conversations/{conversation_id}/messages", response_model=MessageResponse)

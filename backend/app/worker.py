@@ -52,7 +52,8 @@ def _tick(deadline: float) -> dict:
             return done
         awb = case["awb"]
         if case["state"] == cases.ACTION_PENDING or (
-            case["state"] == cases.OPTED_OUT and actions.open_actions(awb)
+            # An unfinished write can be left behind by a crash or an opt-out.
+            case["state"] in (cases.OPTED_OUT, cases.CONFIRMING) and actions.open_actions(awb)
         ):
             guard(engine.resume_pending, awb)
             done["retried"] += 1

@@ -112,7 +112,7 @@ def test_everything_in_one_message(talk, mock):
 
 def test_prepaid_never_claims_payment(talk, mock):
     _, out = talk(4, "UPI se pay kar sakta hoon?", "haan", "payment kar diya")
-    assert ship(mock, 4)["payment_mode"] == "PREPAID"
+    assert ship(mock, 4)["payment_mode"] == "PREPAID_PENDING" and "https://pay" in out[2][0]
     assert "received" not in " ".join(out[2] + out[3]).lower() and case(4)["needs_human"]
 
 
@@ -120,12 +120,12 @@ def test_not_ordered_needs_insistence(talk, mock):
     _, out = talk(5, "I never ordered this")
     assert "family" in out[1][0] and posts(mock, 5) == []
     talk(5, "I never ordered this", "I told you I did not order it", "yes")
-    assert ship(mock, 5)["status"] == "rto"
+    assert ship(mock, 5)["status"] == "RTO_CONFIRMED"
 
 
 def test_refusal_can_be_taken_back(talk, mock):
     talk(5, "cancel it", "no, I want it. tomorrow morning", "yes")
-    assert ship(mock, 5)["status"] == "reattempt_scheduled"
+    assert ship(mock, 5)["status"] == "REATTEMPT_SCHEDULED"
 
 
 def test_no_after_rto_question(talk, mock):

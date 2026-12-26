@@ -6,7 +6,7 @@ retry, by the same process, a worker or an operator, finds that record and re-us
 
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import cases
 from .clock import iso
@@ -30,6 +30,7 @@ class Outcome:
     record: dict
     message: str = ""
     code: str = ""
+    body: dict = field(default_factory=dict)  # the shipment as the TMS returned it
 
 
 def _pk(awb: str) -> str:
@@ -47,6 +48,10 @@ def open_actions(awb: str) -> list[dict]:
 def _claim(case: dict, kind: str, payload: dict, actor: str) -> tuple[dict, bool]:
     """Find the stored intent for this logical action or create it. Returns (record, conflict)."""
     prefix = f"{case['ndr_id']}#{kind}#"
+    if kind != "opt_out" and (
+        stuck := [r for r in open_actions(case["awb"]) if r["kind"] not in (kind, "opt_out")]
+    ):
+        return stuck[0], True  # never stack one change on another whose fate is unknown
     sealed = cases.seal(payload)
     while True:
         previous = get_store().query(_pk(case["awb"]), prefix)
@@ -84,6 +89,13 @@ def _claim(case: dict, kind: str, payload: dict, actor: str) -> tuple[dict, bool
             return record, False
 
 
+def supersede(awb: str, ndr_id: str) -> None:
+    """A newer failed attempt makes unconfirmed writes for the older one moot. They are never sent again."""
+    for record in open_actions(awb):
+        if record["ndr_id"] != ndr_id:
+            _save(record, status="superseded", resolved_at=iso())
+
+
 def _summary(kind: str, payload: dict) -> str:
     if kind == "reattempt":
         return f"{payload['date']}, {payload['slot']}"
@@ -92,7 +104,14 @@ def _summary(kind: str, payload: dict) -> str:
     return ""
 
 
-def perform(case: dict, kind: str, payload: dict, actor: str = "agent", background: bool = False) -> Outcome:
+def perform(
+    case: dict,
+    kind: str,
+    payload: dict,
+    actor: str = "agent",
+    background: bool = False,
+    client: TMSClient | None = None,
+) -> Outcome:
     record, conflict = _claim(case, kind, payload, actor)
     if conflict:
         cases.event(
@@ -111,13 +130,19 @@ def perform(case: dict, kind: str, payload: dict, actor: str = "agent", backgrou
             detail=record["summary"],
         )
 
-    client = TMSClient(cases.api_key(case), background=background)
+    client = client or TMSClient(cases.api_key(case), background=background)
+    seen: dict = {}
     try:
         result = client.write(case["awb"], kind, payload, record["idempotency_key"])
     except TMSRejected as exc:
-        # A conflict can mean "this is already so" after a lost response. Look before believing it.
-        if exc.status == 409 and _applied(client, case, kind, payload):
-            return _accept(case, record, exc.attempts, reconciled=True)
+        # After a lost response, a refusal of the retry does not mean the first try was not applied.
+        doubtful = exc.uncertain or record["attempts"] > 0
+        if exc.status == 409 or doubtful:
+            applied = _applied(client, case, kind, payload, seen)
+            if applied:
+                return _accept(case, record, exc.attempts, reconciled=True, body=seen)
+            if applied is None and doubtful:
+                return _still_unknown(case, record, exc)
         _save(
             record,
             status="rejected",
@@ -136,19 +161,28 @@ def perform(case: dict, kind: str, payload: dict, actor: str = "agent", backgrou
         )
         return Outcome("rejected", record, exc.message, exc.code)
     except TMSUnavailable as exc:
-        if exc.uncertain and _applied(client, case, kind, payload):
-            return _accept(case, record, exc.attempts, reconciled=True)
-        _save(record, attempts=record["attempts"] + exc.attempts, error=exc.message)
-        cases.event(
-            case, "tms", "tms_no_answer", f"{LABELS[kind]} not confirmed yet", action=kind,
-            detail="Will retry with the same idempotency key", attempts=exc.attempts,
-        )  # fmt: skip
-        return Outcome("uncertain", record, exc.message)
-    return _accept(case, record, result.attempts, http=result.status)
+        if exc.uncertain and _applied(client, case, kind, payload, seen):
+            return _accept(case, record, exc.attempts, reconciled=True, body=seen)
+        return _still_unknown(case, record, exc)
+    return _accept(case, record, result.attempts, http=result.status, body=unwrap(result.body))
+
+
+def _still_unknown(case: dict, record: dict, exc: TMSRejected | TMSUnavailable) -> Outcome:
+    _save(record, attempts=record["attempts"] + exc.attempts, error=exc.message)
+    cases.event(
+        case, "tms", "tms_no_answer", f"{LABELS[record['kind']]} not confirmed yet", action=record["kind"],
+        detail="Will retry with the same idempotency key", attempts=exc.attempts,
+    )  # fmt: skip
+    return Outcome("uncertain", record, exc.message)
 
 
 def _accept(
-    case: dict, record: dict, attempts: int, http: int | None = None, reconciled: bool = False
+    case: dict,
+    record: dict,
+    attempts: int,
+    http: int | None = None,
+    reconciled: bool = False,
+    body: dict | None = None,
 ) -> Outcome:
     _save(
         record,
@@ -167,7 +201,7 @@ def _accept(
         case, "tms", "tms_accepted", f"{LABELS[record['kind']]} accepted by TMS", action=record["kind"],
         detail=detail, attempts=record["attempts"], http=http, reconciled=reconciled,
     )  # fmt: skip
-    return Outcome("accepted", record)
+    return Outcome("accepted", record, body=body or {})
 
 
 def _save(record: dict, **changes) -> None:
@@ -175,48 +209,25 @@ def _save(record: dict, **changes) -> None:
     get_store().put(_pk(record["awb"]), f"{record['ndr_id']}#{record['kind']}#{record['n']:04d}", record)
 
 
-def _applied(client: TMSClient, case: dict, kind: str, payload: dict) -> bool:
-    """Reconciliation: does the shipment itself already show this change?"""
+def _applied(client: TMSClient, case: dict, kind: str, payload: dict, seen: dict) -> bool | None:
+    """Reconciliation: does the shipment itself already show this change? None when it cannot be read."""
     try:
-        shipment = unwrap(client.shipment(case["awb"]).body)
+        seen.update(unwrap(client.shipment(case["awb"]).body))
     except (TMSRejected, TMSUnavailable):
-        return False
-    return shows(shipment, kind, payload)
-
-
-def _find(obj, names: tuple[str, ...]):
-    """First non-empty value for any of these keys, at any depth."""
-    if isinstance(obj, dict):
-        for name in names:
-            if obj.get(name) not in (None, "", [], {}):
-                return obj[name]
-        for value in obj.values():
-            if (hit := _find(value, names)) is not None:
-                return hit
-    elif isinstance(obj, list):
-        for value in reversed(obj):
-            if (hit := _find(value, names)) is not None:
-                return hit
-    return None
+        return None
+    return shows(seen, kind, payload)
 
 
 def shows(shipment: dict, kind: str, payload: dict) -> bool:
-    status = str(shipment.get("status") or "").lower()
+    """Compare with `GET /v1/shipments/{awb}` as the live sandbox returns it."""
     if kind == "reattempt":
-        booked = _find(shipment, ("reattempt", "reattempts", "scheduled_reattempt", "next_attempt"))
-        if isinstance(booked, list):
-            booked = booked[-1]
-        booked = booked if isinstance(booked, dict) else shipment
-        when = _find(booked, ("date", "reattempt_date", "scheduled_date"))
-        slot = _find(booked, ("slot", "reattempt_slot", "scheduled_slot"))
-        return str(when or "")[:10] == payload["date"] and slot == payload["slot"]
+        booked = shipment.get("next_attempt") or {}
+        return booked.get("date") == payload["date"] and booked.get("slot") == payload["slot"]
     if kind == "address":
         address = shipment.get("address") or {}
         return str(address.get("pincode")) == payload["pincode"] and address.get("line1") == payload["line1"]
     if kind == "prepaid":
-        return str(shipment.get("payment_mode") or "").lower() == "prepaid"
+        return str(shipment.get("payment_mode") or "").upper().startswith("PREPAID")  # PREPAID_PENDING
     if kind == "rto":
-        return status.startswith(("rto", "return"))
-    if kind == "opt_out":
-        return bool(_find(shipment, ("opted_out", "opt_out", "do_not_contact", "opted_out_at")))
-    return False
+        return str(shipment.get("status") or "").upper().startswith("RTO")  # RTO_CONFIRMED
+    return kind == "opt_out" and shipment.get("opted_out") is True

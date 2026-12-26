@@ -6,6 +6,7 @@ Personal data (name, phone, address, message text, TMS key) is encrypted before 
 import itertools
 import json
 import logging
+import re
 import secrets
 import threading
 import time
@@ -75,6 +76,16 @@ def opening_language(ndr: dict) -> str:
     return CITY_LANGUAGE.get(((ndr.get("address") or {}).get("city") or "").lower(), "en")
 
 
+def _customer_id(ndr: dict, phone: str) -> str:
+    """Who an opt-out applies to: the phone number, so STOP covers every parcel of that customer.
+
+    NDRs made with `POST /v1/sandbox/ndr` (ids NDRS + 8 hex digits) all carry one template phone
+    number, so there the shipment is the only thing that tells two test customers apart.
+    """
+    shared = re.fullmatch(r"NDRS[0-9A-F]{8}", str(ndr.get("ndr_id") or ""))
+    return crypto.fingerprint(ndr["awb"] if shared or not phone else phone)
+
+
 def from_ndr(ndr: dict, tms_key: str, source: str) -> dict:
     customer, address = ndr.get("customer") or {}, ndr.get("address") or {}
     phone, name = str(customer.get("phone") or ""), str(customer.get("name") or "")
@@ -95,14 +106,14 @@ def from_ndr(ndr: dict, tms_key: str, source: str) -> dict:
         "remark": ndr.get("courier_remark") or "",
         "attempt_no": int(ndr.get("attempt_no") or 1),
         "attempted_at": ndr.get("attempted_at"),
-        "payment_mode": str(ndr.get("payment_mode") or "COD").upper(),
+        "payment_mode": str(ndr.get("payment_mode") or "COD").upper().removesuffix("_PENDING"),
         "amount": ndr.get("cod_amount") or 0,
         "item": (items[0].get("name") if items else None) or "parcel",
         "city": address.get("city") or "",
         "pincode": str(address.get("pincode") or ""),
         "name_masked": mask_name(name),
         "phone_masked": mask_phone(phone),
-        "customer_id": crypto.fingerprint(phone) if phone else crypto.fingerprint(ndr["awb"]),
+        "customer_id": _customer_id(ndr, phone),
         "private": seal({"name": name, "phone": phone, "address": address}),
         "tms_key": crypto.encrypt(tms_key),
         "language": language,

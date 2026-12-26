@@ -281,6 +281,12 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Kya aap delivery ka time bhi chunna chahenge? Hum {days} ko aa sakte hain: subah, dopahar ya shaam.",
         "ta": "டெலிவரி நேரத்தையும் தேர்வு செய்ய விரும்புகிறீர்களா? {days} ஆகிய நாட்களில் வரலாம்: காலை, மதியம் அல்லது மாலை.",
     },
+    "done_prepaid_link": {
+        "en": "Your order has been switched to online payment. You can pay here: {link}\nPlease never share your UPI PIN or OTP with anyone.",
+        "hi": "आपका ऑर्डर ऑनलाइन भुगतान में बदल दिया गया है। आप यहाँ भुगतान कर सकते हैं: {link}\nअपना UPI PIN या OTP किसी को न बताएँ।",
+        "hinglish": "Aapka order online payment mein change ho gaya hai. Aap yahan pay kar sakte hain: {link}\nApna UPI PIN ya OTP kisi ko na batayein.",
+        "ta": "உங்கள் ஆர்டர் ஆன்லைன் கட்டணத்திற்கு மாற்றப்பட்டது. இங்கே செலுத்தலாம்: {link}\nஉங்கள் UPI PIN அல்லது OTP-ஐ யாரிடமும் பகிர வேண்டாம்.",
+    },
     "pending": {
         "en": "Thank you, I have your request but our system has not confirmed it yet. I will message you here as soon as it does. You do not need to send it again.",
         "hi": "धन्यवाद, आपका अनुरोध मिल गया है, लेकिन हमारे सिस्टम ने अभी इसकी पुष्टि नहीं की है। पुष्टि होते ही मैं यहीं संदेश भेजूँगा। दोबारा भेजने की ज़रूरत नहीं है।",

@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 SLOTS = ("morning", "afternoon", "evening")
-# Hour (IST) at which each slot starts. A slot that has already started today is not offered.
-SLOT_START = {"morning": 9, "afternoon": 12, "evening": 16}
+# The TMS accepts any slot for today, even one that is over. We stop offering a slot at this hour
+# (IST), while the courier still has about half of it left. Our assumption, for the client to confirm.
+LAST_CALL = {"morning": 10, "afternoon": 14, "evening": 18}
 MAX_DAYS_AHEAD = 3
 
 
@@ -21,7 +22,7 @@ def is_bookable(day: date, slot: str | None, now: datetime) -> bool:
     if ahead < 0 or ahead > MAX_DAYS_AHEAD or day.weekday() == 6:
         return False
     if ahead == 0:
-        return any(now.hour < SLOT_START[s] for s in ([slot] if slot else SLOTS))
+        return any(now.hour < LAST_CALL[s] for s in ([slot] if slot else SLOTS))
     return True
 
 
