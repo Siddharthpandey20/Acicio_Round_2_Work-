@@ -4,7 +4,7 @@ One AWS stack in `ap-south-1`: a Lambda with a function URL (pages and API), a L
 
 ## Deploy from GitHub
 
-1. In AWS, create an IAM user with only the policy in [`infra/deploy-policy.json`](../infra/deploy-policy.json), then an access key for it. Administrator rights are not needed. The first real deployment ran on 26 December 2026.
+1. In AWS, create an IAM user with only the policy in [`infra/deploy-policy.json`](../infra/deploy-policy.json), then an access key for it. Administrator rights are not needed. The first real deployment ran on 26 December 2026. The policy covers this stack only, but it does let the user write the permissions of the stack's own roles, so delete the key when the pilot is set up.
 2. In GitHub, Settings, Secrets and variables, Actions, add:
 
 | Secret | |
