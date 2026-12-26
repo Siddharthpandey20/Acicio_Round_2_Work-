@@ -320,7 +320,8 @@ def _say(case: dict, lines: list[str], end: str = "") -> dict:
     asking = not end and case["state"] == cases.CONFIRMING
     spoken_lines = [spoken(x, lang) for x in lines]
     if asking:
-        spoken_lines.append(say("call_keys", lang))
+        rto = (case["pending"] or {}).get("rto")
+        spoken_lines.append(say("call_keys_return" if rto else "call_keys", lang))
     return {
         "say": [x for x in spoken_lines if x],
         "locale": LOCALE[lang],

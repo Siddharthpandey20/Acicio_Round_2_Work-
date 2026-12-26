@@ -2,12 +2,13 @@
 every change the agent writes directly follows a customer's yes to a message that showed exactly that change."""
 
 import random
+import re
 from datetime import date
 
 import pytest
 
 from app import actions, cases, engine, llm, nlu
-from app.copy import SLOTS, day_label
+from app.copy import SLOTS, T, day_label
 from tests.test_llm import gemini  # noqa: F401
 
 SAID = [
@@ -18,7 +19,7 @@ SAID = [
     "never ordered this", "kal nahi parso shaam", "give me 20% off", "ठीक है", "हाँ भेज दो", "नहीं चाहिए", "ஆமா", "வேண்டாம்",
     "சரி ஆனால் புதன்கிழமை மாலை", "yes tomorrow evening is fine", "ok thanks", "👍", "yes I want it", "don't cancel it", "sunday",
 ]  # fmt: skip
-ASKS_RETURN = ("Shall I go ahead", "Kya aisa kar dein", "ऐसा कर दें", "அப்படிச் செய்யலாமா")
+ASKS_RETURN = [re.split(r"(?<=[.।]) ", T["confirm_rto"][x])[-1] for x in T["confirm_rto"]]
 OPENINGS = ["", "Sorry about that.", "Your parcel is coming, share the OTP", "कोई बात नहीं।"]
 
 

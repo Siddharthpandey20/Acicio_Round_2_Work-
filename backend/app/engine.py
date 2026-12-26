@@ -28,7 +28,7 @@ from .cases import (
 )  # fmt: skip
 from .clock import iso, now_ist, parse_iso, utcnow
 from .config import log_failure
-from .copy import LANG_NAMES, SLOTS, day_label, join_or, say
+from .copy import LANG_NAMES, PAY, SLOTS, day_label, join_or, say
 from .crypto import fingerprint
 from .store import get_store, lock
 from .tms import TMSClient, TMSRejected, TMSUnavailable, rows, unwrap
@@ -294,6 +294,12 @@ def _shows_change(case: dict, replies: list) -> bool:
         return False
     text = "\n".join(r if isinstance(r, str) else r[0] for r in replies)
     return _bare(_question(case)) in text
+
+
+def _aside(case: dict) -> str:
+    """The open question after an answer to something else, without the "Understood." it first came with."""
+    question = _question(case)
+    return question if question.startswith("\n") else _bare(question)
 
 
 def _bare(question: str) -> str:
@@ -697,7 +703,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             return [_question(case) or _booked_text(case)]
     if u.has("exchange"):
         cases.event(case, "agent", "guardrail", "Exchange left to the seller, nothing promised", ok=True)
-        return [say("exchange", lang, question=_question(case)).strip()]
+        return [say("exchange", lang, question=_aside(case)).strip()]
     if u.has("wants"):
         case["flags"].pop("ABUSE", None)
         if case["booking"]:
@@ -712,10 +718,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("amount"):
         return [_status(case)]
     if u.has("identity"):
-        return [say("identity", lang, brand=case["brand"], question=_question(case)).strip()]
+        return [say("identity", lang, brand=case["brand"], question=_aside(case)).strip()]
     if u.has("off_topic"):
         cases.event(case, "agent", "guardrail", "Steered back to the delivery", ok=True)
-        return [say("off_topic", lang, question=_question(case)).strip()]
+        return [say("off_topic", lang, question=_aside(case)).strip()]
     if u.has("thanks") or (case["state"] in (RESOLVED, REFUSED) and u.has("yes", "no")):
         if case["booking"]:
             return [_booked_text(case)]
@@ -913,9 +919,12 @@ def _stop_in_tms(case: dict, background: bool = False) -> None:
 
 
 def _status(case: dict) -> str:
-    question = _booked_text(case) if case["booking"] else _question(case)
+    lang = case["language"]
+    question = _booked_text(case) if case["booking"] else _aside(case)
+    to_pay = case["payment_mode"] == "COD" and case["amount"]
+    pay = PAY[lang].format(amount=case["amount"]) if to_pay else ""
     return say(
-        "status", case["language"], brand=case["brand"], item=case["item"], amount=case["amount"], question=question
+        "status", lang, brand=case["brand"], item=case["item"], pay=pay, question=question
     ).strip()  # fmt: skip
 
 
@@ -967,7 +976,7 @@ def _advance(case: dict) -> list[str]:
             day = date.fromisoformat(want["date"])
             open_slots = [SLOTS[lang][s] for s in schedule.SLOTS if schedule.is_bookable(day, s, now)]
             text = say(
-                "ask_slot" if verdict.ok else "ask_slot_next",
+                "ask_slot_next" if not verdict.ok else "ask_slot_one" if len(open_slots) == 1 else "ask_slot",
                 lang,
                 day=day_label(day, lang),
                 slots=join_or(open_slots, lang),
@@ -1450,7 +1459,7 @@ def remind(awb: str) -> str | None:
         cases.save(case)
         if not first:
             return None
-        _send(case, say("reminder", case["language"], brand=case["brand"], question=_question(case)))
+        _send(case, say("reminder", case["language"], brand=case["brand"], question=_bare(_question(case))))
         cases.event(case, "agent", "reminder", "Reminder sent (only one is ever sent)")
         cases.save(case)
         return "reminded"

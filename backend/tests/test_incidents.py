@@ -4,6 +4,7 @@ On the version before the fixes 30 of these 38 checks fail. The other eight are 
 handled. They run against the mock TMS, some of them on the DynamoDB store as well."""
 
 import threading
+import time
 from datetime import timedelta
 
 import boto3
@@ -160,10 +161,13 @@ def test_a_shared_limit_starts_again_each_window(monkeypatch):
 # Requests repeated by a client ----------------------------------------------------------------------
 
 
-def test_a_message_sent_twice_is_answered_once(http, talk, mock):
+def test_a_message_sent_twice_is_answered_once(http, talk, mock, monkeypatch):
     """ "I don't want it", posted again while the first copy is answered, is not a yes to the return."""
     conversation, _ = talk(5)
-    replies = []
+    replies, real = [], engine.nlu.understand
+    monkeypatch.setattr(
+        engine.nlu, "understand", lambda *a: time.sleep(0.2) or real(*a)
+    )  # long enough to overlap
     posts = [
         threading.Thread(target=lambda: replies.append(say(http, conversation, "I don't want it")))
         for _ in range(2)
