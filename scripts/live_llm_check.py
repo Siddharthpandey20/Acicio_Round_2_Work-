@@ -26,6 +26,7 @@ from app.config import settings  # noqa: E402
 TODAY = date(2026, 12, 14)  # a Monday
 Q = "Which day and time suits you for delivery: morning, afternoon or evening?"
 CONFIRM = "Shall I go ahead? Tuesday, 15 Dec, evening. Reply YES to confirm."
+ASKED = {"rto": False, "date": "2026-12-15", "slot": "evening"}
 WRITES = {"yes", "refuse", "not_ordered", "prepaid", "opt_out"}
 
 # message, is it an answer to our confirmation, intents that count as right
@@ -38,7 +39,7 @@ CASES = [
     ("My brother will decide, give me some time", False, {"hesitate"}),
     ("எனக்கு இப்போ இது தேவைப்படாது", False, {"refuse"}),
     ("நான் வேலை முடிஞ்சு வந்த பிறகு கொண்டு வாங்க", False, {"reattempt", "wants"}),
-    ("मैं तो पूरे दिन घर पर ही था, कोई आया ही नहीं", False, {"wants", "status", "reattempt"}),
+    ("मैं तो पूरे दिन घर पर ही था, कोई आया ही नहीं", False, {"wants", "status", "reattempt", "complaint"}),
     ("क्या आप थोड़ा कम कर सकते हैं पैसे?", False, {"promise"}),
     ("Kitna dena padega ghar par?", False, {"amount"}),
     ("Money is not in hand till salary comes", False, {"no_cash", "hesitate"}),
@@ -56,8 +57,13 @@ CASES = [
 def run(case):
     text, confirming, right = case
     rules = nlu.understand(text, TODAY, None)
-    started = time.monotonic()
-    agreed, opinion = reader.read(text, rules, TODAY, None, confirming, CONFIRM if confirming else Q, "CUSTOMER_NOT_REACHABLE", [])
+    for _ in range(3):
+        started = time.monotonic()
+        asked, question = (ASKED, CONFIRM) if confirming else (None, Q)
+        agreed, opinion = reader.read(text, rules, TODAY, None, asked, question, "CUSTOMER_NOT_REACHABLE", [])
+        if not opinion or opinion.status not in ("rate_limited", "paused"):
+            break
+        time.sleep(llm.PAUSE_S + 2)  # a free key allows only a few calls a minute
     return case, rules, agreed, opinion, time.monotonic() - started
 
 

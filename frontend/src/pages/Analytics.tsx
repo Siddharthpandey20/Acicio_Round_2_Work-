@@ -102,7 +102,7 @@ export default function Analytics() {
   return (
     <>
       {head}
-      {demo && <p className="bg-amber-soft text-amber mb-5 rounded-md px-4 py-2.5">Includes demo data: {num(d.replayed)} shipments have customer replies replayed from the pilot pack, sent within seconds. Reply, speed and resolution figures are not a forecast.</p>}
+      {demo && <p className="bg-amber-soft text-amber mb-5 rounded-md px-4 py-2.5">Includes demo data: {num(d.replayed)} shipments have customer demo replies played by a script, sent within seconds. Reply, speed and resolution figures are not a forecast.</p>}
       <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
         {!d.total ? <Section title="No shipments in this view"><Empty title="Nothing to analyse yet">Numbers appear once shipments are read from the TMS.</Empty></Section> : (
           <>

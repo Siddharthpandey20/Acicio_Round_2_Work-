@@ -218,6 +218,22 @@ def test_operator_conversations_are_not_sent_to_the_model(http, gemini, talk):
     assert not gemini.requests
 
 
+def test_live_check_script_runs(gemini, monkeypatch):
+    """The script is only used once a key exists, so make sure it still fits the code."""
+    import runpy
+    from pathlib import Path
+
+    monkeypatch.setattr("os.environ", dict(__import__("os").environ))
+    path = Path(__file__).resolve().parents[2] / "scripts" / "live_llm_check.py"
+    script = runpy.run_path(str(path), run_name="check")
+    gemini.says(intents=["yes"], confidence=0.99)
+    for case in script["CASES"]:
+        _, rules, agreed, opinion, _ = script["run"](case)
+        assert opinion is None or opinion.status == "ok"
+        if case[1]:
+            assert not (set(agreed.intents) & script["WRITES"]) - set(rules.intents)
+
+
 def test_logs_never_hold_the_message(talk, gemini, caplog):
     gemini.answer = "not json: secret words"
     talk(1, "please come some other day my zebra")

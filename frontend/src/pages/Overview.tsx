@@ -205,7 +205,7 @@ export function Overview() {
         </div>
       </div>
       {d.replayed > 0 && (
-        <p className="text-muted mt-4 text-[0.8125rem]">Demo data: on {num(d.replayed)} of these shipments the customer's side was replayed from the pilot pack's sample conversations. The agent and the TMS writes are real.</p>
+        <p className="text-muted mt-4 text-[0.8125rem]">Demo data: on {num(d.replayed)} of these shipments the customer's side is invented and played by a script. The agent and the TMS writes are real.</p>
       )}
     </>
   )
