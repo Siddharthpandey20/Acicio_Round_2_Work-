@@ -238,5 +238,5 @@ def test_agreement_takes_the_model_slot_but_not_its_calendar():
     rules = nlu.understand("tomorrow after office", date(2026, 12, 14))
     rules.slot = None
     model = llm.Reading(**{**GOOD, "date": "2026-12-17"})
-    out = reader.agree(rules, model, "tomorrow after office", date(2026, 12, 14), False)
+    out = reader.agree(rules, model, "tomorrow after office", date(2026, 12, 14), None)
     assert (out.date, out.slot, out.source) == ("2026-12-15", "evening", "both")

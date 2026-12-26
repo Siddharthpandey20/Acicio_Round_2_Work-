@@ -60,15 +60,15 @@ def login(body: Login, request: Request, response: Response):
     if len(settings.ops_passcode) < MIN_PASSCODE:
         raise HTTPException(503, f"The desk is locked: set OPS_PASSCODE to {MIN_PASSCODE} characters or more")
     who = throttle.client(request)
-    if not (throttle.allowed("login", who, 8, 900) and throttle.allowed("login", "everyone", 100, 900)):
-        raise HTTPException(429, "Too many wrong passcodes. Try again in 15 minutes.", {"Retry-After": "900"})
     name = re.sub(r"[^\w .'-]", "", body.name).strip()
     if not name:
         raise HTTPException(422, "Enter your name")
+    if not (throttle.take("login", who, 8, 900) and throttle.take("login", "everyone", 100, 900)):
+        raise HTTPException(429, "Too many wrong passcodes. Try again in 15 minutes.", {"Retry-After": "900"})
     if not hmac.compare_digest(body.passcode.encode(), settings.ops_passcode.encode()):
-        throttle.count("login", who, 900)
-        throttle.count("login", "everyone", 900)
         raise HTTPException(401, "That passcode is not right")
+    throttle.give_back("login", who)
+    throttle.give_back("login", "everyone")
     token = secrets.token_urlsafe(32)
     get_store().put(
         "SESSION",

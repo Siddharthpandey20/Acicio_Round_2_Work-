@@ -9,6 +9,7 @@ import re
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
+from itertools import groupby
 
 DEV = "\u0900-\u0963\u0966-\u097f"
 TAM = "\u0b80-\u0bff"
@@ -912,12 +913,19 @@ def redact(text: str, known: list[str] = (), u: Understanding | None = None) -> 
     pieces += [w for k in known if k for w in re.split(r"[\s,]+", k) if len(w) > 2 and not w.isdigit()]
     for piece in sorted(set(pieces), key=len, reverse=True):
         out = re.sub(rf"(?i)(?<!\w){re.escape(piece)}(?!\w)", "[PRIVATE]", out)
-    out = re.sub(r"\+?\d[\d\s-]{3,}\d", "[NUMBER]", out)
-    return re.sub(r"\b\d{3,}\b", "[NUMBER]", out)
+    return hide_numbers(out)
+
+
+def hide_numbers(text: str) -> str:
+    """Any number of three digits or more, and any six digits held together by spaces or punctuation."""
+    text = "".join(str(unicodedata.digit(c, c)) for c in text)
+    text = re.sub(r"\+?\d(?:(?:[^\w\[\]]|_){0,3}\d){5,}", "[NUMBER]", text)
+    text = re.sub(r"\+?\d[\d\s-]{3,}\d", "[NUMBER]", text)
+    return re.sub(r"\d{3,}", "[NUMBER]", text)
 
 
 _COMMON = """
-a about above after again all already also am an and any anyone anything are around as ask at away back be because been before being
+a about above after again all already also am pm bje बजे மணி an and any anyone anything are around as ask at away back be because been before being
 both but by came can cannot come coming could courier customer day days delay delayed deliver delivered delivery did do does doing done
 door early either else even every everything evening family father few first for free friend from get getting give go going gone good got
 guy had happen happened has have he hello her here him his home hour hours house how husband i if in into is it its just keep kept know
@@ -945,8 +953,7 @@ def for_llm(text: str, known: list[str] = (), u: Understanding | None = None) ->
     """Redact, then keep only everyday words. Anything unknown may be a name or a place, so it stays here."""
     safe = redact(text, known, u)
 
-    def keep(m: re.Match) -> str:
-        word = m.group()
+    def keep(word: str) -> str:
         if (
             word in ("PRIVATE", "NUMBER", "EMAIL")
             or fold(word) in VOCABULARY
@@ -955,7 +962,9 @@ def for_llm(text: str, known: list[str] = (), u: Understanding | None = None) ->
             return word
         return "[WORD]"
 
-    return re.sub(rf"[a-zA-Z{DEV}{TAM}'’]+", keep, safe)
+    # Letters of every script, not only the three we read: a name in Telugu or Urdu must stay here too.
+    runs = groupby(safe, key=lambda c: c in "'’" or unicodedata.category(c)[0] in "LM")
+    return "".join(keep("".join(run)) if letters else "".join(run) for letters, run in runs)
 
 
 # Single words the rules already know: days, slots, and the intents we ask the model about.
@@ -965,6 +974,7 @@ KNOWN_TERMS = re.compile(
         for p in (
             *(p for _, p in DAY_WORDS),
             *WEEKDAYS,
+            *MONTHS,
             *SLOT_WORDS.values(),
             YES,
             NO,

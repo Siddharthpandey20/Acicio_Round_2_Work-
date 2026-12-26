@@ -176,7 +176,7 @@ def handle(awb: str, text: str) -> list[dict]:
             cases.save(case)
             return []
 
-        before, had = case["state"], len(case["outcomes"])
+        before, had = case["state"], case.get("writes", 0)
         waiting = bool(case["needs_human"])
         try:
             replies = _polish(case, reading, _decide(case, reading))
@@ -198,7 +198,7 @@ def handle(awb: str, text: str) -> list[dict]:
             # Someone who goes quiet halfway is worth a call. They get no second automatic message.
             minutes = cases.brand(case["brand"])["reminder_minutes"]
             case["handoff_at"] = iso(utcnow() + timedelta(minutes=minutes))
-        did, why = _explain(case, len(case["outcomes"]) > had, bool(case["needs_human"]) and not waiting)
+        did, why = _explain(case, case.get("writes", 0) > had, bool(case["needs_human"]) and not waiting)
         cases.event(case, "agent", "decision", did, reason=why, state=case["state"], missing=_missing(case))
         cases.save(case)
         return [m for text_out in replies for m in _send_reply(case, text_out)]
@@ -307,7 +307,7 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
             reading,
             today,
             expecting or ("address" if draft else None),
-            case["state"] == CONFIRMING,
+            _asked(case),
             _question(case),
             case["reason"],
             [known.get("name", ""), address.get("line1", ""), address.get("landmark", "")],
@@ -328,6 +328,14 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
         case["language_confirmed"] = True
     cases.event(case, "agent", "understood", _describe(reading), model=status, **reading.public())
     return reading
+
+
+def _asked(case: dict) -> dict | None:
+    """The change we are waiting for a yes on."""
+    if case["state"] != CONFIRMING:
+        return None
+    pending = case["pending"] or {}
+    return {"rto": bool(pending.get("rto")), **(pending.get("reattempt") or {})}
 
 
 def _describe(u: nlu.Understanding) -> str:
@@ -351,20 +359,25 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     allowed = cases.brand(case["brand"])["actions"]
     pending = case["pending"] or {}
 
-    if u.has("opt_out"):
+    # If our last question was "stop these messages?", a bare yes answers that and nothing older.
+    asked_stop = case["flags"].pop("asked_stop", False)
+    if u.has("opt_out") or (asked_stop and u.intents == ["yes"]):
         return _opt_out(case)
 
     if u.has("maybe_stop") and len(u.intents) == 1:
+        case["flags"]["asked_stop"] = True
         return [say("stop_check", lang)]
-    if u.has("torn"):
-        return _ask(case, WAITING, say("q_refused", lang))
+    if asked_stop and set(u.intents) <= {"no", "yes", "thanks"} and case["state"] in cases.ACTIVE:
+        if case["state"] == CONFIRMING and not pending.get("rto"):
+            return [_summary(case)]
+        return [_question(case) or _booked_text(case)]
 
     if u.has("call_first"):
         case["flags"]["call_first"] = True
     if case["state"] == ACTION_PENDING:
         same = {"date": u.date, "slot": u.slot}
         same = all(v in (None, (pending.get("reattempt") or {}).get(k)) for k, v in same.items())
-        if u.has("refuse", "not_ordered", "human", "address", "paid_claim", "no", "keep_cash") or (
+        if u.has("refuse", "not_ordered", "human", "address", "paid_claim", "no", "keep_cash", "torn") or (
             u.has("reattempt") and not same
         ):
             # The first change must settle before another is sent, so a person takes this one.
@@ -373,15 +386,20 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             )
         return [say("pending", lang)]
     if "RTO_CONFIRMED" in case["outcomes"]:
-        if u.has("human", "reattempt", "wants", "address", "prepaid", "paid_claim"):
+        if u.has("human", "reattempt", "wants", "address", "prepaid", "paid_claim", "torn"):
             return _escalate(
                 case, "Customer wrote after confirming a return", "Check if return can be stopped"
             )
         return [say("thanks" if u.has("thanks") else "rto_already", lang)]
     if case["state"] == CLOSED and "ABUSE" not in case["flags"]:
-        if u.has("human", "reattempt", "address", "refuse", "prepaid", "not_ordered", "wants"):
+        if u.has("human", "reattempt", "address", "refuse", "prepaid", "not_ordered", "wants", "torn"):
             return _escalate(case, "Customer replied on a closed NDR", "Review request")
         return [say("already_closed", lang)]
+    if u.has("torn"):
+        if case["booking"]:
+            return _booked_again(case, {"cancel": True})
+        case["pending"] = {k: v for k, v in pending.items() if k != "rto"} or None
+        return _ask(case, WAITING, say("q_refused", lang))
 
     confirming = case["state"] == CONFIRMING
     want = pending.get("reattempt") or {}
@@ -405,8 +423,8 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if confirming and not new_info:
         # A write needs a plain yes: no question, no doubt, no condition attached.
         clear = not u.has(
-            "question", "hesitate", "wants", "human", "promise", "off_topic", "status", "amount"
-        )
+            "question", "hesitate", "human", "promise", "off_topic", "status", "amount", "change_address"
+        ) and not (u.has("wants") and pending.get("rto"))
         if pending.get("rto"):
             if clear and (u.has("refuse", "not_ordered") or (u.has("yes") and not u.has("no"))):
                 return _confirmed(case)
@@ -575,7 +593,9 @@ def _refuse(case: dict, reason: str, allowed: dict) -> list:
 
 def _change_mind(case: dict, u: nlu.Understanding) -> list[str]:
     lang, pending = case["language"], case["pending"] or {}
-    case["pending"] = None
+    # A wrong address says nothing about the time they already chose.
+    keep = pending.get("reattempt") if u.has("change_address") and not u.has("no") else None
+    case["pending"] = {"reattempt": keep} if keep else None
     if pending.get("rto"):
         case["flags"].pop("denied_order", None)
         return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang)))
@@ -936,6 +956,7 @@ def _follow_up(case: dict) -> str:
 def _record(case: dict, kind: str, payload: dict, shipment: dict) -> None:
     if OUTCOME[kind] not in case["outcomes"]:
         case["outcomes"].append(OUTCOME[kind])
+    case["writes"] = case.get("writes", 0) + 1
     case["pending"] = {k: v for k, v in case["pending"].items() if k != kind}
     case["resolved_at"] = case["resolved_at"] or iso()
     if kind == "reattempt":
@@ -1050,6 +1071,7 @@ def take_over(awb: str, operator: str) -> dict:
             case["takeover"] = {"by": operator, "at": iso(), "from_state": case["state"]}
             if case["state"] not in (OPTED_OUT, ACTION_PENDING, REFUSED):
                 case["state"] = HUMAN
+            case["flags"].pop("asked_stop", None)
             case["next_reminder_at"] = case["handoff_at"] = None
             cases.event(case, "human", "takeover", f"{operator} took over, automation paused")
             cases.save(case)
@@ -1072,22 +1094,33 @@ def release(awb: str, operator: str, ask: bool = False) -> dict:
                 previous = RESOLVED
             elif previous in (NEW, HUMAN, CLOSED):
                 previous = WAITING
+            live = set(case["pending"] or {}) & {"address", "prepaid", "reattempt", "rto"}
+            if previous in cases.ACTIVE and case["outcomes"] and not live:
+                previous = COLLECTING_SLOT  # the desk settled the open question, only the time is left
+            elif previous == CONFIRMING and not live:
+                previous = WAITING
             case["state"] = previous
         case["takeover"], case["needs_human"], case["unread"] = None, None, 0
         cases.event(case, "human", "released", f"{operator} resumed automation")
         if case["state"] == CONFIRMING and not ask:
-            talked = any(m["sender"] == "human" and m["at"] >= since for m in cases.messages(case))
+            talked = any(
+                m["sender"] in ("human", "customer") and m["at"] >= since for m in cases.messages(case)
+            )
             if talked:
-                # A later "yes" would answer the operator, not our old summary. Collect and ask again.
+                # A later "yes" would answer that talk, not our old summary. Collect and ask again.
                 pending = case["pending"] or {}
                 case["state"] = COLLECTING_ADDRESS if pending.get("address") else COLLECTING_SLOT
                 if pending.get("rto"):
                     case["state"], case["pending"] = WAITING, None
+        if ask and case["state"] in cases.ACTIVE:
+            minutes = cases.brand(case["brand"])["reminder_minutes"]
+            case["handoff_at"] = iso(utcnow() + timedelta(minutes=minutes))
         cases.save(case)
         if ask and case["state"] in cases.ACTIVE:
             pending = case["pending"] or {}
             again = case["state"] == CONFIRMING and not pending.get("rto")
-            _send_reply(case, _summary(case) if again else _question(case))
+            text = _summary(case) if again else _question(case)
+            _send_reply(case, text or say("ask_when", case["language"], days=_days(case["language"])))
         return case
 
 
@@ -1169,8 +1202,15 @@ def ingest(ndr: dict, tms_key: str, source: str) -> tuple[dict, bool]:
     if existing:
         # The courier failed again: a new NDR on the same shipment gets a new conversation.
         with lock(ndr["awb"]):
+            existing = cases.get(ndr["awb"])
+            if existing["ndr_id"] == fresh["ndr_id"]:
+                return existing, False
             if cases.opted_out(existing):
                 fresh["state"] = OPTED_OUT
+            elif existing["takeover"]:
+                # The operator keeps the conversation. The agent stays silent until they hand it back.
+                fresh["takeover"] = {**existing["takeover"], "from_state": NEW}
+                fresh["state"] = HUMAN
             actions.supersede(fresh["awb"], fresh["ndr_id"])
             cases.link(fresh)
             cases.save(fresh)

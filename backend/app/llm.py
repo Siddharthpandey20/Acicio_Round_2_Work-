@@ -7,6 +7,7 @@ status, so the caller can fall back to rules and the desk can see why.
 
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import date
@@ -93,9 +94,10 @@ language: the language and script they wrote in. hinglish is Hindi in Latin lett
 confidence: below 0.6 when it could mean two different things.
 why: for our staff, in English, under 20 words. What in the message shows the intent.
 opening: one short, kind sentence in the customer's language that shows you understood what they told you. Write Hindi in
-Devanagari, Hinglish in Latin letters, Tamil in Tamil script. No question, no number, no date. Never say what we will do, can do or
-have done, and never mention a booking, refund, discount or payment. Empty string if the message is a plain answer.
-Good openings: "Sorry you had to wait at home for this." "Koi baat nahi, main samajh sakta hoon." """
+Devanagari, Hinglish in Latin letters, Tamil in Tamil script. Speak only about their feelings, wait or trouble, in simple words. No
+question or number. Never mention the parcel, courier, a day, money or what we do: such a sentence is thrown away. Empty string if
+the message is a plain answer.
+Good openings: "Sorry you had to wait at home for this." "Koi baat nahi, main samajh sakta hoon." "इसके लिए माफ़ी।" "சிரமத்திற்கு மன்னிக்கவும்." """
 
 
 @dataclass
@@ -184,7 +186,9 @@ class GeminiProvider:
             if exc.code == 400 and self._thinking and "thinking" in str(exc.message).lower():
                 self._thinking = False  # not every model has the setting
                 return self.complete(system, user, schema)
-            raise ProviderError(_status_for(exc.code)) from exc
+            # A wrong key comes back as 400 INVALID_ARGUMENT, reason API_KEY_INVALID.
+            wrong_key = exc.code == 400 and re.search(r"API.KEY", str(exc), re.IGNORECASE)
+            raise ProviderError("refused_key" if wrong_key else _status_for(exc.code)) from exc
         except httpx2.TimeoutException as exc:
             raise ProviderError("timeout") from exc
         except httpx2.HTTPError as exc:

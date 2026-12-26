@@ -12,15 +12,18 @@ def client(request: Request) -> str:
     return fingerprint(request.client.host if request.client else "unknown")
 
 
-def allowed(what: str, who: str, limit: int, window_s: float) -> bool:
-    doc = get_store().get("THROTTLE", f"{what}#{who}") or {"at": []}
-    return sum(t > time.time() - window_s for t in doc["at"]) < limit
-
-
-def count(what: str, who: str, window_s: float) -> None:
+def take(what: str, who: str, limit: int, window_s: float) -> bool:
+    """Use one of `limit` tries. Check and count are one step, so parallel requests cannot share a try."""
     now = time.time()
 
     def fn(doc):
-        return {"at": [t for t in (doc or {"at": []})["at"] if t > now - window_s][-500:] + [now]}, None
+        recent = [t for t in (doc or {"at": []})["at"] if t > now - window_s]
+        return ({"at": [*recent, now]}, True) if len(recent) < limit else (None, False)
 
-    get_store().update("THROTTLE", f"{what}#{who}", fn)
+    return get_store().update("THROTTLE", f"{what}#{who}", fn)
+
+
+def give_back(what: str, who: str) -> None:
+    get_store().update(
+        "THROTTLE", f"{what}#{who}", lambda doc: ({"at": (doc or {"at": []})["at"][:-1]}, None)
+    )

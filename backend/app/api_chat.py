@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import cases, crypto, engine, insight, schedule, throttle, tms
+from . import cases, crypto, engine, insight, nlu, schedule, throttle, tms
 from .clock import now_ist
 from .copy import SLOTS, day_label
 from .store import LockTimeout, get_store, lock
@@ -89,11 +89,11 @@ def _view(case: dict) -> dict:
 DEMOS_PER_HOUR = 30
 
 
-def _demo_key() -> str:
+def _demo_key(refused: str | None = None) -> str:
     """Demo chats live in their own sandbox tenant, so they never touch pilot shipments or numbers."""
     with lock("demo-tenant"):
         saved = get_store().get("DEMO", "tenant")
-        if saved is None:
+        if saved is None or crypto.decrypt(saved["key"]) == refused:
             saved = {"key": crypto.encrypt(tms.new_sandbox_tenant("Rescue Desk demo"))}
             get_store().put("DEMO", "tenant", saved)
     return crypto.decrypt(saved["key"])
@@ -103,15 +103,24 @@ def _demo_key() -> str:
 def demo(body: DemoRequest, request: Request):
     """Create a fresh failed delivery in the TMS sandbox and open the chat as its customer."""
     who = throttle.client(request)
-    if not throttle.allowed("demo", who, DEMOS_PER_HOUR, 3600):
+    if not throttle.take("demo", who, DEMOS_PER_HOUR, 3600):
         raise HTTPException(429, "That is a lot of demo chats. Please try again in an hour.")
-    throttle.count("demo", who, 3600)
+
+    def create(key: str) -> dict:
+        return tms.TMSClient(key).new_sandbox_ndr(body.reason, body.language, "Demo Customer")
+
     try:
         key = _demo_key()
-        ndr = tms.TMSClient(key).new_sandbox_ndr(body.reason, body.language, "Demo Customer")
+        try:
+            ndr = create(key)
+        except tms.TMSRejected as exc:
+            if exc.status not in (401, 403):
+                raise
+            key = _demo_key(refused=key)  # the sandbox forgot our tenant
+            ndr = create(key)
         case, _ = engine.ingest(ndr, key, "demo")
         engine.start(case)
-    except tms.TMSError as exc:
+    except (tms.TMSError, LockTimeout) as exc:
         raise HTTPException(503, "The TMS sandbox did not answer. Please try again.") from exc
     return {"conversation_id": case["conversation_id"]}
 
@@ -122,12 +131,15 @@ def trace(conversation_id: str):
     case = _find(conversation_id)
     if case["source"] != "demo":
         raise HTTPException(404, "Not available")
-    messages = cases.messages(case)
+    receipts = insight.receipts(case, cases.messages(case))
+    for r in receipts:
+        if r["basis"] and r["basis"]["by"] != "customer":
+            r["basis"] = {**r["basis"], "by": "operator"}  # staff names stay inside the desk
     return {
         "state": case["state"],
-        "next_action": cases.next_step(case),
+        "next_action": "With the desk" if case["takeover"] else cases.next_step(case),
         "decisions": insight.decisions(case, cases.timeline(case["awb"])),
-        "receipts": insight.receipts(case, messages),
+        "receipts": receipts,
     }
 
 
@@ -139,9 +151,9 @@ def read(conversation_id: str):
 @router.post("/{conversation_id}/messages")
 def send(conversation_id: str, body: Inbound):
     case = _find(conversation_id)
-    if not throttle.allowed("chat", conversation_id, 60, 3600):
+    stop = nlu.understand(body.text, now_ist().date()).has("opt_out")  # STOP always gets through
+    if not throttle.take("chat", conversation_id, 60, 3600) and not stop:
         raise HTTPException(429, "Too many messages in this chat. Please try again later.")
-    throttle.count("chat", conversation_id, 3600)
     try:
         engine.handle(case["awb"], body.text)
     except LockTimeout as exc:

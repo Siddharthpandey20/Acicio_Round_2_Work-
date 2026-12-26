@@ -56,25 +56,26 @@ def read(
     rules: Understanding,
     today: date,
     expecting: str | None,
-    confirming: bool,
+    asked: dict | None,
     question: str,
     reason: str,
     known: list[str],
 ) -> tuple[Understanding, llm.Opinion | None]:
-    """The agreed reading, and what the model said if it was asked."""
+    """The agreed reading, and what the model said if it was asked. `asked` is the change we are waiting for
+    a yes on: {"rto": bool, "date": …, "slot": …}, or None when no yes is expected."""
     if not worth_asking(text, rules, expecting):
         return rules, None
     opinion = llm.ask(nlu.for_llm(text, known, rules), today, question, reason)
     if not opinion.reading:
         return rules, opinion
-    agreed = agree(rules, opinion.reading, fold(text), today, confirming)
+    agreed = agree(rules, opinion.reading, fold(text), today, asked)
     agreed.why = tidy_note(opinion.reading.why)
     agreed.opening = safe_opening(opinion.reading.opening, agreed.language or opinion.reading.language)
     return agreed, opinion
 
 
 def agree(
-    rules: Understanding, model: llm.Reading, folded: str, today: date, confirming: bool
+    rules: Understanding, model: llm.Reading, folded: str, today: date, asked: dict | None
 ) -> Understanding:
     """One reading out of two. `note` says which side was followed and why."""
     said, sure = set(model.intents) - {"unclear"}, model.confidence
@@ -85,42 +86,34 @@ def agree(
     language = rules.language or model.language
     out = replace(rules, intents=list(rules.intents), language=language, source="both")
 
-    if confirming and rules.has(*RELEASES_A_WRITE):
-        against = said & DOUBT if rules.has("yes") else said & (KEEPS | {"no", "hesitate"})
-        if rules.has("yes") and said & GIVES_UP:
-            against |= said & GIVES_UP
-        if against and "yes" not in said and sure >= 0.7:
-            return replace(
-                out,
-                intents=["hesitate"],
-                date=None,
-                slot=None,
-                note="Rules read an answer, the model saw doubt. Asked again.",
-            )
-        out.note = (
-            "Both read the same answer."
-            if said & set(rules.intents)
-            else "The model was not sure. Rules decided."
+    if asked and (rules.has("yes") or (asked.get("rto") and rules.has(*GIVES_UP))):
+        new_time = "reattempt" in said and (
+            (day and day.isoformat() != asked.get("date")) or (slot and slot != asked.get("slot"))
         )
+        if asked.get("rto"):
+            against = said & DOUBT
+        else:
+            # Naming the same time again, or saying they want it, is agreement.
+            against = (said & (DOUBT | GIVES_UP)) - KEEPS | ({"reattempt"} if new_time else set())
+        if not against or sure < 0.7:
+            out.note = (
+                "Rules and the model agree."
+                if said & set(rules.intents)
+                else "The model was not sure. Rules decided."
+            )
+            return out
+        # Not a plain answer. The yes goes, whatever else the customer said stays.
+        intents = [i for i in rules.intents if i != "yes"]
+        if asked.get("rto"):
+            intents = [i for i in intents if i not in GIVES_UP]
+        if not intents:
+            intents = [i for i in model.intents if i in against & {"change_address", "human"}]
+        if not intents and new_time:
+            intents = ["reattempt"]
+            out.date, out.slot = rules.date or (day.isoformat() if day else None), rules.slot or slot
+        out.intents = intents or ["hesitate"]
+        out.note = "Rules read a yes, the model saw more than that. Nothing is written until they confirm."
         return out
-
-    if rules.confidence < 0.6:
-        useful = [i for i in model.intents if i in said]
-        if "opt_out" in said and sure >= 0.6:
-            note = "The model thinks this means stop. Asked the customer to reply STOP to be sure."
-            return replace(out, intents=["maybe_stop"], source="llm", note=note)
-        if sure < 0.6 or not useful:
-            return replace(out, source="rules", note="Neither rules nor the model could place this message.")
-        note = "Rules did not know this phrase. The model did."
-        if confirming and set(useful) & RELEASES_A_WRITE:
-            useful = [i for i in useful if i not in RELEASES_A_WRITE] or ["hesitate"]
-            note = "Only the model read an answer, which is not enough to change a shipment. Asked again."
-        if "reattempt" in useful and not (day or slot):
-            useful = ["wants" if i == "reattempt" else i for i in useful]
-        found = Understanding(language, useful, confidence=sure, source="llm", note=note)
-        if "reattempt" in useful:
-            found.date, found.slot = day.isoformat() if day else None, slot
-        return found
 
     keeps = bool(KEEPS & set(rules.intents)), bool(KEEPS & said)
     gives_up = bool(GIVES_UP & set(rules.intents)), bool(GIVES_UP & said)
@@ -134,6 +127,25 @@ def agree(
             slot=None,
             note="Rules and the model disagree on keep or return. Asked the customer.",
         )
+
+    if rules.confidence < 0.6:
+        useful = [i for i in model.intents if i in said]
+        if "opt_out" in said and sure >= 0.6:
+            note = "The model thinks this means stop. Asked the customer to reply STOP to be sure."
+            return replace(out, intents=["maybe_stop"], source="llm", note=note)
+        if sure < 0.6 or not useful:
+            return replace(out, source="rules", note="Neither rules nor the model could place this message.")
+        note = "Rules did not know this phrase. The model did."
+        if asked and set(useful) & RELEASES_A_WRITE:
+            useful = [i for i in useful if i not in RELEASES_A_WRITE] or ["hesitate"]
+            note = "Only the model read an answer, which is not enough to change a shipment. Asked again."
+        if "reattempt" in useful and not (day or slot):
+            useful = ["wants" if i == "reattempt" else i for i in useful]
+        found = Understanding(language, useful, confidence=sure, source="llm", note=note)
+        if "reattempt" in useful:
+            found.date, found.slot = day.isoformat() if day else None, slot
+        return found
+
     if rules.has("reattempt") and "reattempt" in said and sure >= 0.7:
         # The calendar is the rules' job. The model only fills what they left open.
         if not rules.date and day:
@@ -153,34 +165,57 @@ def agree(
 
 # What the model wrote, before anyone sees it --------------------------------------------------------------
 
-_CLAIMS = re.compile(
-    r"\d|https?:|www\.|₹|\brs\b|%|\?|\[|\]"
-    r"|\b(?:i|we|they|courier|team|agent)(?:'ll|'ve| will| can| shall| have| has| are going| am going)\b|\bwill\b|\bpromise|\bguarantee|\bensure|\bsure\b"
-    r"|book|schedul|confirm|cancel|return|refund|discount|cashback|compensat|free|\bpaid\b|payment|deliver(?:ed|y is)|\bdone\b|updated|changed|arrang|reschedul"
-    r"|\b(?:karenge|denge|dunga|dungi|sakte|sakta|sakti|karunga|karungi|ho gaya|ho gayi|bhejenge|milega|milegi|aayega|aayenge|wapas|muft)\b"
-    r"|करेंगे|देंगे|दूंगा|दूंगी|सकते|सकता|सकती|भेजेंगे|मिलेगा|आएगा|आएंगे|हो गया|हो गई|वापस|रद्द|छूट|रिफंड|बुक|मुफ्त|पुष्टि|भुगतान"
-    r"|செய்வோம்|செய்கிறோம்|முடியும்|தருவோம்|அனுப்புவோம்|வருவார்|வரும்|கிடைக்கும்|பதிவு|உறுதி|ரத்து|திருப்பி|தள்ளுபடி|இலவச|பணம்|கட்டண",
-    re.IGNORECASE,
+# Every word the opening sentence may use. There is no word here for a parcel, a courier, a day, money, a code
+# or an action of ours, so the sentence can show sympathy but cannot state or ask for anything.
+_SYMPATHY = """
+a about all and annoying any apologies appreciate at be been both bother busy can clear completely confusing confusion day days difficult
+disappointing feel for frustrating glad had happened happens hard have hear home how i i'm im inconvenience is it it's its kind know letting long
+me mix-up must my no of okay on out patience problem really sense so sorry sounds staying telling thank thanks that that's the this to
+totally trouble truly understand understandable understood upsetting us very wait waited waiting was we were when whole with work worries you
+your you're makes tiring
+aap aapka aapke aapki aapko afsos aur baat batane bahut bhar bilkul chahta chahte chahti din dhanyavaad dikkat ghar hai hain ho hoon hu hua hui
+hum humein intezaar intezar is iske ka karna ke kharab khed ki ko koi laga liye maaf maafi main mein mushkil nahi pada padaa par pareshani poora
+pura sakta sakti samajh samajhta samajhte samajhti se shukriya theek thoda ye yeh
+आप आपका आपकी आपके आपको अफसोस और बात बताने बहुत भर बिल्कुल बिलकुल चाहता चाहते चाहती दिन धन्यवाद दिक्कत घर है हैं हो हूं हुआ हुई हम हमें इंतजार
+इंतज़ार इस इसके का करना के खराब खेद की को कोई लगा लिए लिये माफ माफी मैं में मुश्किल नहीं पड़ा पर परेशानी पूरा पूरे सकता सकती समझ समझता समझते समझती से
+शुक्रिया ठीक थोड़ा यह ये असुविधा क्षमा
+மன்னிக்கவும் மன்னிக்க மன்னிப்பு புரிகிறது புரிந்தது நன்றி உங்கள் உங்களுக்கு நீங்கள் சிரமத்திற்கு சிரமத்துக்கு சிரமம் ஏற்பட்ட ஏற்பட்டதற்கு
+காத்திருந்ததற்கு காத்திருந்தது காத்திருக்க வேண்டியிருந்தது வேண்டியிருந்ததற்கு நேரம் நீண்ட நாள் முழுவதும் வீட்டில் பரவாயில்லை எனக்கு நிலைமை சூழ்நிலை
+சொன்னதற்கு தெரிவித்ததற்கு மிகவும் வருத்தம் வருந்துகிறோம் இதற்கு இது அது ஒரு
+"""
+SYMPATHY = {nlu.fold(w) for w in _SYMPATHY.split()}
+_FEELING = re.compile(
+    r"sorry|apolog|understand|understood|thank|worries|problem|frustrat|annoy|upsett|disappoint|difficult|hard|trouble|inconvenience|tiring|sense"
+    r"|samajh|maaf|afsos|khed|shukriya|dhanyavaad|koi baat|dikkat|pareshani|समझ|माफ|अफसोस|खेद|शुक्रिया|धन्यवाद|कोई बात|दिक्कत|परेशानी|क्षमा"
+    r"|மன்னி|புரி|நன்றி|பரவாயில்லை|வருத்த|வருந்து"
 )
+# "wait" is fine when it looks back. "Wait at home" would be an instruction.
+_TELLS_TO_WAIT = re.compile(r"(?<!had to )\bwait\b|\bkarna\b(?! pada)|करना(?! पडा)|காத்திருக்க(?! வேண்டியிருந்த)")
 
 
 def safe_opening(text: str, language: str) -> str:
-    """The model's sentence if it is harmless and in the right script, else nothing."""
+    """The model's sentence if every word is on the list and it is in the right script, else nothing."""
     text = " ".join(text.split()).strip("\"' ")
-    if not text or len(text) > 160 or _CLAIMS.search(fold(text)):
+    folded = nlu.fold(text)
+    if not text or len(text) > 160 or not _FEELING.search(folded) or _TELLS_TO_WAIT.search(folded):
         return ""
-    if len(re.findall(r"[.!।]", text)) > 2:
+    if len(re.findall(r"[.!।]", text)) > 2 or any(
+        w not in SYMPATHY for w in re.split(r"[\s,.!।]+", folded) if w
+    ):
         return ""
     hindi, tamil = bool(re.search(r"[\u0900-\u097f]", text)), bool(re.search(r"[\u0b80-\u0bff]", text))
-    latin = bool(re.search(r"[A-Za-z]{3}", text))
+    latin = bool(re.search(r"[A-Za-z]", text))
+    if hindi + tamil + latin != 1:
+        return ""
+    spoken = nlu.detect_language(text)
     fits = {
-        "hi": hindi and not tamil and not latin,
-        "ta": tamil and not hindi and not latin,
-        "en": latin and not hindi and not tamil and nlu.detect_language(text) in ("en", None),
-        "hinglish": latin and not hindi and not tamil and nlu.detect_language(text) != "en",
+        "hi": hindi,
+        "ta": tamil,
+        "en": latin and spoken in ("en", None),
+        "hinglish": latin and spoken != "en",
     }
     return text if fits.get(language) else ""
 
 
 def tidy_note(text: str) -> str:
-    return re.sub(r"\d{3,}", "[NUMBER]", " ".join(text.split()))[:200]
+    return nlu.hide_numbers(" ".join(text.split()))[:200]

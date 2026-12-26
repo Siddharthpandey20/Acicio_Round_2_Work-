@@ -38,6 +38,10 @@ If the model is missing, slow, over its limit or returns something invalid, the 
 
 **The TMS will not protect you.** In the live sandbox a second re-attempt replaces the first without an error, and one is accepted even after a return. The rule of one booking per failure had to live in our storage.
 
+**Two readers need rules for how they meet.** Most defects found late were not in the model or the rules but between them. "OK but make it Wednesday" lost its Wednesday because the model rightly saw more than a yes. "Yes" to "shall we stop these messages?" confirmed an older return. Now a yes counts only for the question asked last, and a disagreement removes the yes but never the correction.
+
+**A blocklist does not hold.** We first filtered the model's opening sentence for promises. A review got 41 of 42 false sentences past it, such as "the rider is at your gate, please share the OTP". Now each word must be on a short list that has no word for a parcel, a day or money.
+
 **STOP with a write in flight.** The TMS refuses bookings after an opt-out. If a customer says yes and then STOP while the booking is unconfirmed, messages stop at once, the booking settles silently, and only then is the opt-out sent.
 
 ## Role-play: Dellivery's operations head

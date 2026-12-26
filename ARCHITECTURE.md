@@ -34,15 +34,15 @@
 
 | Situation | Result |
 |---|---|
-| Rules read a yes to our question, model sees doubt | Ask again |
+| Rules read a yes, model sees doubt or something more | The yes is dropped, the rest of the message is kept, and we ask again |
 | Only the model reads a yes, a refusal or a payment change | Ask again. It never releases a write |
 | Rules do not know the phrase, model does | Use the model's intent, but drop a day or slot the message does not mention |
 | Rules and model disagree on keep or return | Ask which |
-| Only the model thinks it means STOP | Ask the customer to reply STOP |
+| Only the model thinks it means STOP | Ask. A yes to that stops the messages and cannot confirm an older change |
 | Anything else | Rules decide, the model fills a slot or day they left open |
 | Timeout, rate limit, bad key, invalid JSON | Rules alone, with the cause recorded. Three failures pause the model for a minute |
 
-The model may also write one opening sentence. It is used only before a question of ours, and only if it has the right script, no number, no question and no word of promise or result. Bookings, prices, addresses and outcomes always come from fixed copy.
+The model may also write one opening sentence. It is used only before a question of ours, and only if every word is on a short sympathy list in the right script. The list has no word for a parcel, a day, money, a code or an action. Bookings, prices, addresses and outcomes always come from fixed copy.
 
 ## Writes that may or may not have happened
 
@@ -68,7 +68,7 @@ The last minute of calls is kept in the store, so all processes share one count.
 - Names, phones, addresses, message text and TMS keys are encrypted at rest (Fernet).
 - Phones are matched by keyed hash, so STOP covers all of a customer's shipments.
 - The console shows masked names and phones. Desk staff do see addresses and chats, because they need them.
-- Address messages are handled by rules in our own process. For other text, the model sees only words from a fixed everyday vocabulary. Anything else, such as a name or a place, is replaced with `[WORD]`.
+- Address messages are handled by rules in our own process. For other text, the model sees only words from a fixed everyday vocabulary. Anything else, in any script, is replaced with `[WORD]`.
 - Request bodies are never logged. Validation errors do not echo input. Access logs are off because chat links are secrets.
 
 ## Access
