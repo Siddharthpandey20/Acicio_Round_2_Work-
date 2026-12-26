@@ -57,12 +57,14 @@ def _send(case: dict, text: str, **extra) -> list[dict]:
     return [msg] if msg else []
 
 
-def _question(case: dict) -> str:
-    """The open question for this case, in the customer's language."""
+def _question(case: dict, details: bool = True) -> str:
+    """The open question for this case, in the customer's language. Without `details` it holds no address."""
     lang = case["language"]
     pending = case["pending"] or {}
     if case["state"] == CONFIRMING:
-        return say("confirm_rto", lang) if pending.get("rto") else say("confirm_tail", lang)
+        if pending.get("rto"):
+            return say("confirm_rto", lang)
+        return "\n\n" + _summary(case) if details else say("confirm_tail", lang)
     if case["state"] == COLLECTING_LANDMARK:
         return say("ask_landmark", lang)
     if case["state"] == COLLECTING_SLOT and not case["booking"]:
@@ -200,8 +202,17 @@ def handle(awb: str, text: str) -> list[dict]:
             case["handoff_at"] = iso(utcnow() + timedelta(minutes=minutes))
         did, why = _explain(case, case.get("writes", 0) > had, bool(case["needs_human"]) and not waiting)
         cases.event(case, "agent", "decision", did, reason=why, state=case["state"], missing=_missing(case))
+        case["armed"] = _shows_change(case, replies)
         cases.save(case)
         return [m for text_out in replies for m in _send_reply(case, text_out)]
+
+
+def _shows_change(case: dict, replies: list) -> bool:
+    """Does this reply end by asking for a yes to the pending change? Only then may the next yes release it."""
+    if case["state"] != CONFIRMING:
+        return False
+    text = "\n".join(r if isinstance(r, str) else r[0] for r in replies)
+    return _question(case).strip() in text
 
 
 def _polish(case: dict, u: nlu.Understanding, replies: list) -> list:
@@ -278,7 +289,7 @@ def _explain(case: dict, wrote: bool, escalated: bool) -> tuple[str, str]:
 
 def _send_reply(case: dict, reply) -> list[dict]:
     text, extra = reply if isinstance(reply, tuple) else (reply, {})
-    sent = _send(case, text, **extra)
+    sent = _send(case, text.strip(), **extra)
     cases.save(case)
     return sent
 
@@ -311,7 +322,7 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
             today,
             expecting or ("address" if draft else None),
             _asked(case),
-            _question(case),
+            _question(case, details=False),
             case["reason"],
             [known.get("name", ""), address.get("line1", ""), address.get("landmark", "")],
         )
@@ -424,7 +435,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("paid_claim"):
         return _escalate(case, "Customer says they have paid", "Check payment", "paid_claim")
 
-    # Answers to "is this correct?"
+    # Answers to "is this correct?" If we said something else in between, ask again: a yes or no may
+    # answer that instead.
+    if confirming and not new_info and not case.get("armed", True) and u.has("yes", "refuse", "not_ordered"):
+        return [_question(case).strip()]
     if confirming and not new_info:
         # A write needs a plain yes: no question, no doubt, no condition attached.
         clear = not u.has(
@@ -1146,6 +1160,7 @@ def release(awb: str, operator: str, ask: bool = False) -> dict:
             pending = case["pending"] or {}
             again = case["state"] == CONFIRMING and not pending.get("rto")
             text = _summary(case) if again else _question(case)
+            case["armed"] = case["state"] == CONFIRMING
             _send_reply(case, text or say("ask_when", case["language"], days=_days(case["language"])))
         return case
 

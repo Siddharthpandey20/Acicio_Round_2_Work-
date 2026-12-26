@@ -24,7 +24,8 @@
 4. Unless it is STOP, a short plain answer, or may hold an address, ask the model too.
 5. Agree on one reading (below), merge it into the pending change, and check that: calendar locally, pincode with the TMS.
 6. If something is missing, ask for that one thing. If nothing is, show the exact change and ask for a yes.
-7. On yes, write to the TMS and wait. Reply with what actually happened, and record the decision.
+7. A yes counts only if our last message showed that change. If we said something else in between, we show it again.
+8. On yes, write to the TMS and wait. Reply with what actually happened, and record the decision.
 
 ## The model's place
 

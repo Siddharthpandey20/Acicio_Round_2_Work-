@@ -40,6 +40,20 @@ def test_no_to_stop_question_shows_the_open_change_again(talk, mock, gemini):  #
     assert "booked" in say(1, "yes") and ship(mock, 1)["next_attempt"]["slot"] == "evening"
 
 
+@pytest.mark.parametrize(
+    "n,first,answer", [(5, "I don't want it", "no thanks, cancel"), (1, "tomorrow evening", "yes")]
+)
+def test_an_answer_after_another_reply_does_not_confirm_the_old_change(talk, mock, n, first, answer):
+    """We said something else in between, so the yes or no may answer that."""
+    talk(n, first)
+    assert "discounts" in say(n, "give me 20% off")
+    out = say(n, answer)
+    assert ship(mock, n)["status"] == "NDR" and ship(mock, n)["next_attempt"] is None
+    assert "Shall I go ahead" in out or "Is this correct" in out
+    say(n, "yes")
+    assert ship(mock, n)["status"] != "NDR"
+
+
 # A yes with something attached --------------------------------------------------------------------------
 
 

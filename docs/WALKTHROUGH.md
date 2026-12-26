@@ -38,7 +38,9 @@ If the model is missing, slow, over its limit or returns something invalid, the 
 
 **The TMS will not protect you.** In the live sandbox a second re-attempt replaces the first without an error, and one is accepted even after a return. The rule of one booking per failure had to live in our storage.
 
-**Two readers need rules for how they meet.** Most defects found late were not in the model or the rules but between them. "OK but make it Wednesday" lost its Wednesday because the model rightly saw more than a yes. "Yes" to "shall we stop these messages?" confirmed an older return. Now a yes counts only for the question asked last, and a disagreement removes the yes but never the correction.
+**Two readers need rules for how they meet.** Most defects found late were not in the model or the rules but between them. "OK but make it Wednesday" lost its Wednesday because the model rightly saw more than a yes. "Yes" to "shall we stop these messages?" confirmed an older return. Now a yes counts only when the message just before it showed that exact change, and a disagreement removes the yes but never the correction.
+
+**Test with a model that is always wrong.** We let a fake model answer at random through hundreds of conversations and checked one rule: every write follows a yes to exactly that change. It found a case no reviewer had: after "we cannot offer discounts", a "no" could still confirm the older return.
 
 **A blocklist does not hold.** We first filtered the model's opening sentence for promises. A review got 41 of 42 false sentences past it, such as "the rider is at your gate, please share the OTP". Now each word must be on a short list that has no word for a parcel, a day or money.
 
