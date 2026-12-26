@@ -587,11 +587,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("human") and not new_info and not u.has("refuse", "not_ordered", "prepaid"):
         return _escalate(case, "Customer asked for a person", "Call or reply to customer")
 
-    if (
-        u.has("refuse")
-        and not new_info
-        and not (u.has("not_ordered") and "denied_order" not in case["flags"])
-    ):
+    if u.has("refuse") and not new_info:
         return _refuse(case, "Customer does not want the parcel", allowed)
     if u.has("not_ordered") and not new_info:
         first_time = "denied_order" not in case["flags"]

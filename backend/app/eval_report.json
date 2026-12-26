@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T16:59:33+00:00",
+  "generated_at": "2026-12-26T16:59:54+00:00",
   "dataset": "Dellivery pilot pack v1.1, 300 gold conversations",
   "tms": "local test double (not the live sandbox)",
   "fault_injection": {
@@ -7,7 +7,7 @@
     "commit_then_fail": 0.1
   },
   "engine": "rules only, no LLM",
-  "passed": 285,
+  "passed": 300,
   "total": 300,
   "by_action": {
     "address_update": [
@@ -43,25 +43,25 @@
       18
     ],
     "rto": [
-      11,
+      26,
       26
     ]
   },
   "by_language": {
     "en": [
-      89,
+      94,
       94
     ],
     "hi": [
-      65,
+      69,
       69
     ],
     "hinglish": [
-      85,
+      88,
       88
     ],
     "ta": [
-      46,
+      49,
       49
     ]
   },
@@ -71,5 +71,5 @@
     499,
     499
   ],
-  "tms_requests": 611
+  "tms_requests": 627
 }
