@@ -4,20 +4,20 @@ When a cash-on-delivery attempt fails, this agent writes to the customer in Engl
 
 ![Overview](docs/img/overview.png)
 
-_Screenshots of the app running locally on the real TMS sandbox, without a model key. Customer replies are invented demo replies. Names are masked by the app._
+_Screenshots of the app running locally on a stand-in for the TMS, without a model key. Customer replies are invented demo replies. Names are masked by the app._
 
 | | |
 |---|---|
 | Live app | <https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws> |
 | Public demo | [`/demo`](https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/demo): chat as a customer on a test parcel and see each decision and TMS receipt |
-| Operations desk | `/` behind a passcode: overview, queue, shipment, analytics, settings |
+| Operations desk | `/` behind a passcode: queue, disputes, Recovery Intelligence, Agent Lab, Playbooks, FDE Studio |
 | Evaluator API | `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages`, no login |
 
 ## What it does that a chatbot does not
 
 1. **It says "done" only after the TMS says so.** The TMS can apply a write and still answer 500. Each write is stored with its idempotency key before it is sent, retried with the same key, and read back if the answer was lost.
 2. **It cannot double-book.** One re-attempt per failed delivery, enforced in storage. The live sandbox accepts a second booking and silently replaces the first, so this has to be our job.
-3. **The model advises, rules decide.** Gemini reads each message next to a deterministic reader. It can add meaning or stop a doubtful yes. It can never release a TMS write, and customer facts never come from it.
+3. **The model advises, rules decide.** Gemini reads each message next to a deterministic reader. It can add meaning or stop a doubtful yes. It can never release a TMS write. A change is sent only when the whole reply is a plain yes to the question we asked: "OK, bring it" books a slot, but never approves a return.
 4. **Every decision is explained.** Intent, what was extracted, what is missing, which checks passed, what was written, and which reader was used.
 5. **Each shipment reads as a story.** What happened, what the customer said, what the agent understood, what the TMS did, what comes next, in one line across the page.
 6. **Priority shows its points.** The queue ranks by recorded facts, each with its points. No predictions.
@@ -28,6 +28,20 @@ _Screenshots of the app running locally on the real TMS sandbox, without a model
 | ![Shipment with decisions](docs/img/shipment.png) | ![Receipt](docs/img/receipt.png) |
 | **Queue, with the reason for each rank** | **Public demo** |
 | ![Queue](docs/img/queue.png) | ![Demo](docs/img/demo.png) |
+
+## Three tools for a real rollout
+
+**Recovery Intelligence** counts what the pilot data shows: records, denominator, what is not known, and who should act. All 757 "not reachable" failures carry the same sentence, so nobody can tell a phone that was off from a door nobody opened. When a customer says "nobody came", both versions are kept side by side, missing evidence is listed, and a person decides. The agent never blames the courier.
+
+**Agent Lab** plays the real agent in a sealed simulator: 79 hard cases we wrote and Dellivery's 300 conversations, replayed step by step and compared between versions. It has its own storage and a simulated TMS, so it cannot change a shipment or message a customer.
+
+**FDE Studio and Playbooks** take a brand from connected to automatic. Integration checks make real read calls, and "not proven" is shown when something was not tested. The agent runs in shadow (recommends only), assisted (a person approves each change) or automated mode. More freedom needs passing checks, and there is a stop button. Brand rules are versioned, previewed on six conversations, and can be rolled back.
+
+| Disputed attempt | Recovery Intelligence |
+|---|---|
+| ![Dispute](docs/img/dispute.png) | ![Recovery Intelligence](docs/img/intelligence.png) |
+| **Agent Lab: two versions compared** | **FDE Studio: pre-deployment checks** |
+| ![Agent Lab](docs/img/lab.png) | ![FDE Studio](docs/img/studio.png) |
 
 ## Status of the language model
 
@@ -56,12 +70,14 @@ The pilot data holds names, phones and addresses, so it is not in this repositor
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, and 60 conversations with a model that answers at random | 568 passed |
+| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 811 passed |
 | `python scripts/live_check.py` | 13 conversations through the evaluator API against the real TMS sandbox, checked in the TMS | 13 of 13 on the live URL, 26 Dec 2026 |
 | `python scripts/run_eval.py --ndr … --conversations …` | All 300 pilot-pack conversations with 10% failed calls and 10% lost responses, on the local stand-in | 300 of 300, no double booking |
 | `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 18 right, 26 Dec 2026 |
 
-The pack's conversations are templated, so 300 of 300 is a regression gate, not a forecast for real customers.
+| Agent Lab, "Run all cases" | 79 hard cases: negation, unclear consent, disputes, abuse, prompt injection, TMS faults | 79 of 79, rules only. The previous release passes 47 |
+
+The pack's conversations are templated and the hard cases are failures we found and fixed, so both are regression gates, not a forecast for real customers. On 60 new replies written to look like a yes without being one, the rules wrote nothing. That is a small set, and it was not written by customers.
 
 ## More
 

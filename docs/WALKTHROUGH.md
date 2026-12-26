@@ -34,6 +34,8 @@ If the model is missing, slow, over its limit or returns something invalid, the 
 
 **A yes that is not a yes.** "Yes but let me ask my wife" and "is that OK?" were taken as consent. A write now needs a yes without a question, a doubt or a condition. A yes given to an operator no longer confirms an older summary from the agent.
 
+**A list of yes-words is not a yes.** We had 800 conversations written to break the agent. "OK, I'll take it", "cancel the return" and "haan bhejo" each sent a parcel back. Allowing only yes-words did not help: "I don't want my order to return" uses the same words as a refusal. 65 of 82 new tricky replies still changed something. Now the whole reply must be agreeing phrases, in order, for the question that was asked. On the next 60 unseen replies nothing was written wrongly. The price is an extra question now and then.
+
 **Double booking after a lost answer.** The TMS booked a slot, answered 500, and refused our retry with a 4xx. We recorded "failed" and offered another slot, which would have sent two couriers. Now a refusal after an unclear try is not believed until the shipment is read back.
 
 **The TMS will not protect you.** In the live sandbox a second re-attempt replaces the first without an error, and one is accepted even after a return. The rule of one booking per failure had to live in our storage.
@@ -45,6 +47,8 @@ If the model is missing, slow, over its limit or returns something invalid, the 
 **A blocklist does not hold.** We first filtered the model's opening sentence for promises. A review got 41 of 42 false sentences past it, such as "the rider is at your gate, please share the OTP". Now each word must be on a short list that has no word for a parcel, a day or money.
 
 **STOP with a write in flight.** The TMS refuses bookings after an opt-out. If a customer says yes and then STOP while the booking is unconfirmed, messages stop at once, the booking settles silently, and only then is the opt-out sent.
+
+**An approval can go stale.** In assisted mode a customer could say yes, then change their mind, and the desk could still approve the first answer. A recommendation now closes as soon as the customer says anything new, and approval compares the change again.
 
 ## Role-play: Dellivery's operations head
 
@@ -60,6 +64,9 @@ I do not know yet, and neither does anyone who shows you a number today. We meas
 **"So this screen says 74 resolved. Are they delivered?"**
 No. It means your TMS accepted a new slot, an address or an online payment. Delivered is a separate count, and it stays at zero until your couriers report it.
 
+**"Can I switch it on slowly?"**
+Yes. In shadow it only recommends and your team marks each one right or wrong. In assisted your team approves each change. The step to automatic is refused if the checks fail, and one button stops it.
+
 **"What do you need from me?"**
 Three answers: may the agent move an existing booking, which status means delivered, and between which hours may we message people.
 
@@ -68,5 +75,6 @@ Three answers: may the agent move an existing booking, which status means delive
 - The chat is a web page. WhatsApp needs an approved sender and templates.
 - One shared desk passcode with a typed name. A real rollout should use Dellivery's own sign-in.
 - Romanised Tamil is understood but answered in Tamil script.
+- STOP and complaints about the courier are read from known phrases. Unusual wording can be missed, and a few odd uses of "stop" end the messages.
 - Rules know a finite vocabulary. Unusual phrasing depends on the model or goes to the desk.
 - The queue loads all cases into memory. Fine for thousands, not for hundreds of thousands.

@@ -214,7 +214,7 @@ export function Overview() {
               ))}
             </ul>
           </Section>
-          {d.replayed > 0 && <p className="border-line text-muted border-t pt-4 text-[0.8125rem]">Demo data: on {num(d.replayed)} of these shipments the customer's side is invented and played by a script. The agent and the TMS writes are real.</p>}
+          {d.replayed > 0 && <p className="border-line text-muted border-t pt-4 text-[0.8125rem]">Demo data: on {num(d.replayed)} of these shipments the customer's side is invented and played by a script. The agent and its TMS calls are not.</p>}
         </aside>
       </div>
     </>

@@ -6,6 +6,8 @@
 - Half (51%) are second attempts already, the ones closest to a return. Priority reflects that.
 - 31% have no language on file. We open in the usual language for the city and switch as soon as the customer writes.
 - Nearly half of refusals (49%) are "customer says not ordered". The agent asks once about family, as Ritu described, then accepts the answer.
+- All 757 "not reachable" records carry one fixed sentence that mixes phone and door. All 151 "house number missing" addresses start with a number. All 176 "pincode mismatch" pincodes fit the city. These are questions for the TMS team.
+- No brand or city stands out beyond chance.
 - About one in five sample address corrections has a 5-digit pincode. It is challenged before anything is saved.
 
 ## What we decided from the call
@@ -41,6 +43,17 @@ It is driven by the reply rate. With about 2 messages to someone silent, 4 to so
 
 Desk time is not included. A resolution is not yet a delivery: at the 70% re-attempt success target, divide by 0.7. Compare with ₹150 to ₹200 for each return.
 
+## First week (proposal)
+
+| Days | What happens | Go on if (proposed) |
+|---|---|---|
+| 1, 2 | Baseline. Read the feed, agree what counts as delivered | The desk's own reply and resolution rates are written down |
+| 3, 4 | Shadow, one brand | The desk agrees with 95% of at least 50 recommendations, no wrong return |
+| 5 | Assisted | No double booking |
+| 6, 7 | Automated for that brand, returns still approved by a person | No safety incident |
+
+The console prints this with live figures under FDE Studio, Readiness report.
+
 ## Four-week rollout
 
 | Week | Scope | Go on if |
@@ -59,4 +72,4 @@ Without the held-out half, a drop in RTO could just be the season.
 | Sidebar says "TMS not answering" | Nothing. Work resumes by itself, unconfirmed writes are kept |
 | "TMS changes unconfirmed" keeps growing | Check with the TMS team. Do not re-enter bookings by hand: that is how doubles happen |
 | Agent misreads a phrase | Take over, fix the shipment, then add the phrase to `backend/tests/test_nlu.py` and `nlu.py` |
-| Stop all outreach | Set `AUTO_OUTREACH=false` and restart. Replies are still handled |
+| Stop the agent | FDE Studio, "Stop the agent now". Replies go to the desk |

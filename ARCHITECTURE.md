@@ -24,8 +24,9 @@
 4. Unless it is STOP, a short plain answer, or may hold an address, ask the model too.
 5. Agree on one reading (below), merge it into the pending change, and check that: calendar locally, pincode with the TMS.
 6. If something is missing, ask for that one thing. If nothing is, show the exact change and ask for a yes.
-7. A yes counts only if our last message showed that change. If we said something else in between, we show it again.
-8. On yes, write to the TMS and wait. Reply with what actually happened, and record the decision.
+7. A yes counts only if our last message showed that change, and only if the whole reply is made of agreeing phrases for that question (`consent.py`). Anything else is asked again, and the third time the desk gets it.
+8. The rollout mode decides what a yes may do: recommend, wait for a person, or send.
+9. On a send, write to the TMS and wait. Reply with what actually happened, and record the decision.
 
 ## The model's place
 
@@ -59,6 +60,18 @@ The model may also write one opening sentence. It is used only before a question
 | Connection never opened | Known not to have been applied |
 | Two "yes" at once | Serialised by the case lock, one write |
 | A different re-attempt after one is booked | Refused in storage, sent to the desk |
+
+## Rollout, playbooks and the lab
+
+| Part | Rule |
+|---|---|
+| Mode (`rollout.py`) | Shadow, assisted or automated for the pilot. A brand can be stricter, never looser. Moving up runs the checks on the server. The stop button also holds changes that were agreed but not yet sent |
+| Recommendation | Kept with the exact change the customer agreed to. It is closed when the customer writes something new, opts out, or the TMS moves on, so an old one cannot be approved |
+| Playbook (`playbooks.py`) | Versions are never edited. Unknown settings are refused. Consent, one reminder, STOP, no refunds and access to a person are not settings |
+| Dispute (`disputes.py`) | Stores both versions and what the TMS does not send. Delivery goes on, and a person records the verdict |
+| Lab (`lab.py`) | The same engine with its own in-memory store and simulated TMS, chosen per call. It holds no TMS key |
+
+Evaluator and public demo chats use their own tenants and always run automated.
 
 ## Rate limit
 

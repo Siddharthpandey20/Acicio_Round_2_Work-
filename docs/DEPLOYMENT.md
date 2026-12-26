@@ -24,8 +24,8 @@ Created values are kept in SSM Parameter Store under `/rescue-desk/`. **Never lo
 - [ ] `GET /api/health` answers `ok: true`, `eval_api: true`, `tms_configured: true`
 - [ ] `live_check.py --app URL` passes: 13 conversations, pages load, `/api/ops` answers 401 without a session
 - [ ] `/demo` completes a booking and shows its TMS receipt
-- [ ] Desk opens with the passcode. Settings shows the TMS as connected
-- [ ] If a Gemini key is set, Settings shows the model as answering after the first chat
+- [ ] Desk opens with the passcode. FDE Studio, "Run pre-deployment checks" passes
+- [ ] If a Gemini key is set, the integration check shows the model as answering
 - [ ] The AWS account allows enough parallel Lambda runs. New accounts can be limited to 10, and each customer message holds one while the TMS answers. The deploy prints a note when the limit is low
 
 ## Roll back
@@ -35,7 +35,8 @@ Created values are kept in SSM Parameter Store under `/rescue-desk/`. **Never lo
 | The deploy itself fails | Nothing. CloudFormation returns to the last working version |
 | The new version misbehaves | `git revert` the commit and push to `main`, or re-run the last good "Deploy to AWS" run |
 | The model misbehaves | Remove the `GEMINI_API_KEY` secret and deploy. Rules carry on alone |
-| The agent must stop writing to new customers | Set `AUTO_OUTREACH=false` on the Worker function. Replies still work |
+| The agent must stop now | FDE Studio, "Stop the agent now" |
+| Only first messages must stop | Set `AUTO_OUTREACH=false` on the Worker function. Replies still work |
 | Data was damaged | Restore the table to a point in the last 35 days. Point-in-time recovery is on |
 | Remove everything | Delete the stack. The table is kept on purpose, delete it by hand |
 
