@@ -17,6 +17,7 @@ from typing import Annotated, Literal, Protocol
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from . import isolation
 from .clock import iso, utcnow
 from .config import settings
 from .store import get_store
@@ -323,7 +324,8 @@ def _note(status: str) -> None:
 
 def ask(protected: str, today: date, last_question: str, reason: str) -> Opinion:
     """Read one already protected message. Never raises."""
-    if not provider_name():
+    world = isolation.current()
+    if not provider_name() or (world and not world.use_model):
         return Opinion("off")
     if health()["paused_until"] > utcnow().timestamp():
         return Opinion("paused")

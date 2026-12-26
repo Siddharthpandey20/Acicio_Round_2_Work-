@@ -3,6 +3,8 @@
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
+from . import isolation
+
 IST = ZoneInfo("Asia/Kolkata")
 
 
@@ -10,6 +12,8 @@ frozen: datetime | None = None  # set by tests and the offline evaluation only
 
 
 def utcnow() -> datetime:
+    if world := isolation.current():
+        return world.now
     return frozen or datetime.now(UTC)
 
 

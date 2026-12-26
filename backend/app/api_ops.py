@@ -8,12 +8,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
-from . import cases, engine, insight, llm, metrics, schedule, worker
+from . import cases, engine, insight, intelligence, llm, metrics, playbooks, rollout, schedule, worker
 from .auth import require_ops
 from .clock import now_ist
 from .config import settings
 from .copy import LANGS
-from .store import LockTimeout, get_store, lock
+from .store import LockTimeout, lock
 
 Desk = Annotated[str, Depends(require_ops)]  # the signed-in operator
 router = APIRouter(prefix="/api/ops", tags=["operations"], dependencies=[Depends(require_ops)])
@@ -61,6 +61,8 @@ VIEWS = {
     "returned": lambda c: "RTO_CONFIRMED" in c["outcomes"],
     "tms": lambda c: c["state"] == cases.ACTION_PENDING,
     "closed": lambda c: c["state"] in (cases.CLOSED, cases.OPTED_OUT),
+    "disputed": lambda c: (c.get("dispute") or {}).get("status") == "open",
+    "approval": lambda c: (c.get("proposal") or {}).get("status") == "open",
 }
 
 
@@ -135,6 +137,9 @@ def shipment(awb: str):
         "decisions": insight.decisions(case, events),
         "receipts": insight.receipts(case, messages),
         "llm": {"calls": case["llm_calls"], "cost_inr": case["llm_cost_inr"]},
+        "dispute": intelligence.dispute_row(case) if case.get("dispute") else None,
+        "proposal": case.get("proposal"),
+        "mode": rollout.mode_for(case),
         "opted_out": cases.opted_out(case),
         "bookable": [
             {
@@ -262,8 +267,12 @@ def brands():
 
 
 @router.put("/brands/{name}")
-def save_brand(name: str, body: BrandSettings):
-    get_store().put("BRAND", name, body.model_dump())
+def save_brand(name: str, body: BrandSettings, by: Desk):
+    """The short form of a playbook change. It is published as a version like any other."""
+    now = cases.brand(name)
+    wanted = {**playbooks.config_of(now), **body.model_dump()}
+    if playbooks.diff(playbooks.config_of(now), wanted):
+        playbooks.publish(name, wanted, by, "Rules changed", now["version"])
     return cases.brand(name)
 
 

@@ -12,7 +12,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import api_chat, api_eval, api_ops, auth, worker
+from . import api_chat, api_eval, api_ops, api_studio, auth, worker
+from .clock import iso
 from .config import settings
 from .store import get_store
 
@@ -45,6 +46,7 @@ app = FastAPI(
 app.include_router(api_chat.router)
 app.include_router(auth.router)
 app.include_router(api_ops.router)
+app.include_router(api_studio.router)
 if settings.enable_eval_api:
     app.include_router(api_eval.router)
 
@@ -103,6 +105,7 @@ async def tms_webhook(secret: str, request: Request):
         body = await request.json()
     except ValueError:
         body = {}
+    await anyio.to_thread.run_sync(get_store().put, "TMSLOG", "webhook", {"at": iso()})
     awbs = [a for a in _awbs(body) if a.replace("-", "").replace("_", "").isalnum()][:100]
     for awb in awbs:
         await anyio.to_thread.run_sync(get_store().put, "HOOK", awb, {"awb": awb})

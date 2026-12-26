@@ -765,6 +765,21 @@ NO = rx(
 )  # fmt: skip
 
 
+# "Yes, but not in the evening", "ji nahi" and "haan dekhte hain" start like a yes and are not one.
+BUT_NOT = re.compile(
+    r"\b(?:but|except|only not)\b.*\b(?:not|no|don'?t|can'?t|won'?t|different|other|change|earlier|later|instead|replacement|exchange|refund|money)\b"
+    r"|\b(?:lekin|magar|par|but)\b.*\b(?:nahi|nahin|nhi|mat|badal|dusr\w*|doosr\w*|change)\b|(?:लेकिन|मगर|पर)\s.*(?:नहीं|मत|बदल|दूसर)"
+    r"|(?:ஆனால்|ஆனா)\s.*(?:வேண்டாம்|முடியாது|இல்லை|மாற்ற|வேற)"
+)
+POLITE_NO = re.compile(
+    r"^\W*(?:ji|yeah|well|ok|achha|acha|arre|जी|अरे|अच्छा)[\s,.]+(?:nahi|nahin|nhi|no|nope|not|na|नहीं|ना)\b(?!\s+(?:problem|issue|worries))|^\W*(?:जी|अरे|अच्छा)[\s,.]+(?:नहीं|ना)(?:\s|$)"
+)
+SEE_LATER = re.compile(
+    r"\b(?:dekhte|dekhta|dekhti|dekhenge|dekhunga|dekhungi|dekh lenge|dekh lete|sochte|sochta|sochti|sochenge|sochunga|sochungi)\b"
+    r"|(?:देखते|देखता|देखती|देखेंगे|देखूंगा|देखूँगा|देखूंगी|सोचते|सोचता|सोचती|सोचेंगे|सोचूंगा|सोचकर)|பார்க்கலாம்|பார்ப்போம்|யோசி"
+)
+
+
 def understand(text: str, today: date, expecting: str | None = None) -> Understanding:
     folded = fold(text)
     u = Understanding(language=detect_language(text))
@@ -830,7 +845,11 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
         found.append("yes")
     if u.has("no_cash") and "no" in found:
         found.remove("no")
-    if HESITATE.search(scan):
+    if "yes" in found and (BUT_NOT.search(scan) or POLITE_NO.search(scan)):
+        found[found.index("yes")] = "no"
+        if u.has("refuse") and not re.search(r"cancel|return|wapas|वापस|रद्द|ரத்து|திருப்பி", scan):
+            found.remove("refuse")  # "ok, but not the evening" turns down a time, not the parcel
+    if HESITATE.search(scan) or SEE_LATER.search(scan):
         found.append("hesitate")
     if QUESTION.search(folded):
         found.append("question")

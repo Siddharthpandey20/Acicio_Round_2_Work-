@@ -12,7 +12,7 @@ import threading
 import time
 from datetime import timedelta
 
-from . import crypto, schedule
+from . import crypto, isolation, schedule
 from .clock import iso, now_ist, parse_iso, utcnow
 from .store import get_store
 
@@ -31,6 +31,10 @@ DEFAULT_BRAND = {
     "actions": {"reattempt": True, "address": True, "prepaid": True, "rto": True},
     "languages": ["en", "hi", "hinglish", "ta"],
     "reminder_minutes": 120,
+    "mode": "automated",  # shadow | assisted | automated, never looser than the pilot's own mode
+    "desk_reasons": [],  # failure reasons the agent leaves to people after the first reply
+    "disputes": "continue",  # continue rebooking while the desk investigates, or hand over at once
+    "unclear_limit": 3,
 }
 CITY_LANGUAGE = {
     "chennai": "ta", "coimbatore": "ta",
@@ -48,7 +52,14 @@ def unseal(token: str | None) -> dict:
 
 def brand(name: str) -> dict:
     saved = get_store().get("BRAND", name) or {}
-    merged = {**DEFAULT_BRAND, **saved, "name": name}
+    merged = {
+        **DEFAULT_BRAND,
+        "version": 0,
+        "published_at": None,
+        "published_by": None,
+        **saved,
+        "name": name,
+    }
     merged["actions"] = {**DEFAULT_BRAND["actions"], **saved.get("actions", {})}
     return merged
 
@@ -189,6 +200,8 @@ _cache_lock = threading.Lock()
 
 
 def _cache_put(case: dict) -> None:
+    if isolation.current():
+        return
     with _cache_lock:
         if _cache["at"]:
             _cache["cases"][case["awb"]] = json.loads(json.dumps(case))
@@ -197,6 +210,8 @@ def _cache_put(case: dict) -> None:
 def all_cases(max_age_s: float = 4) -> list[dict]:
     """Every case. Cached for a few seconds because the console polls and the table is small.
     May be a second old: whoever acts on a case reads it again under its lock."""
+    if isolation.current():
+        return get_store().query("CASE")
     if time.monotonic() - _cache["at"] > max_age_s or not _cache["at"]:
         rows = {c["awb"]: c for c in get_store().query("CASE", fresh=False)}
         with _cache_lock:
@@ -332,6 +347,8 @@ def priority(case: dict) -> dict:
                 if left > 0
                 else "The slot they asked for has closed",
             )
+    if _dispute_open(case):
+        add(15, "Customer disputes the courier's reason")
     if case["attempt_no"] >= 2:
         add(20, f"Attempt {case['attempt_no']} has already failed")
     if case["reason"] == "ADDRESS_ISSUE" and "ADDRESS_UPDATED" not in case["outcomes"]:
@@ -355,6 +372,10 @@ def priority(case: dict) -> dict:
         "level": "high" if score >= 60 else "medium" if score >= 30 else "low",
         "reasons": reasons,
     }
+
+
+def _dispute_open(case: dict) -> bool:
+    return (case.get("dispute") or {}).get("status") == "open"
 
 
 def _span(minutes: int) -> str:

@@ -8,7 +8,7 @@ import logging
 import threading
 import time
 
-from . import actions, cases, engine
+from . import actions, cases, engine, rollout
 from .clock import iso, parse_iso, utcnow
 from .config import settings
 from .crypto import fingerprint
@@ -47,17 +47,23 @@ def _tick(deadline: float) -> dict:
             return None
 
     now = iso()
-    known = cases.all_cases(max_age_s=0)
+    known, paused = cases.all_cases(max_age_s=0), rollout.current()["paused"]
     for case in known:
         if time.monotonic() > deadline:
             return done
         awb = case["awb"]
-        if case["state"] == cases.ACTION_PENDING or (
-            # An unfinished write can be left behind by a crash or an opt-out.
-            case["state"] in (cases.OPTED_OUT, cases.CONFIRMING) and actions.open_actions(awb)
+        if (
+            case["state"] == cases.ACTION_PENDING
+            or (
+                # An unfinished write can be left behind by a crash or an opt-out.
+                case["state"] in (cases.OPTED_OUT, cases.CONFIRMING) and actions.open_actions(awb)
+            )
+            or (case["flags"].get("stop_unsent") and rollout.may_write(case, "opt_out"))
         ):
             guard(engine.resume_pending, awb)
             done["retried"] += 1
+        elif paused and case["source"] not in rollout.EXEMPT:
+            continue
         elif case["next_reminder_at"] and case["next_reminder_at"] <= now:
             done["reminded"] += guard(engine.remind, awb) == "reminded"
         elif case["handoff_at"] and case["handoff_at"] <= now:
@@ -66,7 +72,11 @@ def _tick(deadline: float) -> dict:
     if settings.tms_api_key:
         done["webhooks"] = guard(_drain_webhooks, deadline) or 0
         done["ingested"] = guard(_sync, deadline) or 0
-    if settings.auto_outreach and (done["ingested"] or any(c["state"] == cases.NEW for c in known)):
+    if (
+        settings.auto_outreach
+        and not paused
+        and (done["ingested"] or any(c["state"] == cases.NEW for c in known))
+    ):
         for case in cases.all_cases(max_age_s=0):
             if time.monotonic() > deadline:
                 break
@@ -84,7 +94,7 @@ def _drain_webhooks(deadline: float) -> int:
             break
         try:
             if case := engine.fetch_and_ingest(hook["awb"], settings.tms_api_key, "ops"):
-                if settings.auto_outreach:
+                if settings.auto_outreach and not rollout.current()["paused"]:
                     engine.start(case)
         except TMSError as exc:
             log.warning("webhook lookup postponed: %s", exc.message)

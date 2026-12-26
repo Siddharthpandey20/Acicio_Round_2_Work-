@@ -367,6 +367,24 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Pareshani ke liye sorry. Maine ise hamari team ke liye note kar liya hai.",
         "ta": "சிரமத்திற்கு மன்னிக்கவும். எங்கள் குழுவிற்காக இதைப் பதிவு செய்துள்ளேன்.",
     },
+    "sorry": {
+        "en": "Sorry about the trouble.",
+        "hi": "परेशानी के लिए माफ़ी।",
+        "hinglish": "Pareshani ke liye sorry.",
+        "ta": "சிரமத்திற்கு மன்னிக்கவும்.",
+    },
+    "dispute_noted": {
+        "en": "I have noted exactly what you said, and our team will check it with the courier.",
+        "hi": "आपकी बात मैंने वैसे ही दर्ज कर ली है और हमारी टीम कूरियर से इसकी जाँच करेगी।",
+        "hinglish": "Aapki baat maine waise hi note kar li hai, aur hamari team courier se iski jaanch karegi.",
+        "ta": "நீங்கள் சொன்னதை அப்படியே பதிவு செய்துள்ளேன். எங்கள் குழு இதை கூரியரிடம் சரிபார்க்கும்.",
+    },
+    "proposed": {
+        "en": "Thank you. I have passed this to our delivery team for a final check. It is not booked yet. They will confirm here.",
+        "hi": "धन्यवाद। मैंने इसे अंतिम जाँच के लिए हमारी डिलीवरी टीम को भेज दिया है। यह अभी पक्का नहीं हुआ है। टीम यहीं पुष्टि करेगी।",
+        "hinglish": "Dhanyavaad. Maine ise final check ke liye hamari delivery team ko bhej diya hai. Yeh abhi pakka nahi hua hai. Team yahin confirm karegi.",
+        "ta": "நன்றி. இறுதிச் சரிபார்ப்புக்காக இதை எங்கள் டெலிவரி குழுவிடம் அனுப்பியுள்ளேன். இது இன்னும் உறுதியாகவில்லை. குழு இங்கேயே உறுதிப்படுத்தும்.",
+    },
     "take_time": {
         "en": "No problem, take your time. Please reply here when you are ready.",
         "hi": "कोई बात नहीं, आराम से सोच लीजिए। तैयार होने पर यहीं जवाब दें।",

@@ -8,7 +8,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 
-from . import cases
+from . import cases, rollout
 from .clock import iso
 from .store import get_store
 from .tms import TMSClient, TMSRejected, TMSUnavailable, unwrap
@@ -26,7 +26,7 @@ LABELS = {
 
 @dataclass
 class Outcome:
-    status: str  # accepted | rejected | uncertain | conflict
+    status: str  # accepted | rejected | uncertain | conflict | held
     record: dict
     message: str = ""
     code: str = ""
@@ -114,6 +114,10 @@ def perform(
     basis: dict | None = None,
 ) -> Outcome:
     """`basis` says who asked for this and what was checked first. It is stored with the write."""
+    # A write that already left may be finished. A new one needs the rollout's permission.
+    underway = any(r["kind"] == kind and r["attempts"] for r in open_actions(case["awb"]))
+    if actor == "agent" and not underway and not rollout.may_write(case, kind):
+        return Outcome("held", {}, "Held by the rollout mode")
     record, conflict = _claim(case, kind, payload, actor)
     if conflict:
         cases.event(

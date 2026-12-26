@@ -10,7 +10,7 @@ import re
 import secrets
 from datetime import date, timedelta
 
-from . import actions, cases, nlu, reader, schedule
+from . import actions, cases, disputes, nlu, reader, rollout, schedule
 from .cases import (
     ACTION_PENDING,
     CLOSED,
@@ -71,7 +71,9 @@ def _question(case: dict, details: bool = True) -> str:
         return say("ask_when", lang, days=_days(lang))
     if case["outcomes"]:
         return ""
-    if case["reason"] == "ADDRESS_ISSUE" or case["state"] == COLLECTING_ADDRESS:
+    if case["state"] == COLLECTING_ADDRESS or (
+        case["reason"] == "ADDRESS_ISSUE" and not case["flags"].get("address_stands")
+    ):
         return say("ask_address", lang)
     if case["reason"] == "COD_NOT_READY" and cases.brand(case["brand"])["actions"]["prepaid"]:
         return say("q_cod", lang)
@@ -159,7 +161,7 @@ def handle(awb: str, text: str) -> list[dict]:
     """Process one customer message to completion and return the replies."""
     with lock(awb):
         case = cases.get(awb)
-        cases.add_message(case, "customer", text)
+        said = cases.add_message(case, "customer", text)
         case["next_reminder_at"] = None
         case["handoff_at"] = None
         if (case["needs_human"] or {}).get("silent"):
@@ -173,15 +175,51 @@ def handle(awb: str, text: str) -> list[dict]:
 
         reading = _understand(case, text, ask_model=not case["takeover"])
         case["turns"] = case.get("turns", 0) + 1
+        disputed = disputes.note(case, text, said["id"])
+        claimed = disputes.claims(text, case["reason"])
+        if "did_not_refuse" in claimed:
+            reading.intents = [i for i in reading.intents if i not in ("refuse", "not_ordered", "no")] or [
+                "wants"
+            ]
+        if "address_right" in claimed:
+            case["flags"]["address_stands"] = True  # do not ask again for what they say is right
+            if case["state"] == COLLECTING_ADDRESS:
+                case["state"] = WAITING
+        if claimed and not reading.intents:
+            reading.intents, reading.confidence = ["complaint"], 0.8
         if case["takeover"] and not reading.has("opt_out"):
             cases.event(case, "agent", "paused", "Automation paused: operator has this conversation")
+            cases.save(case)
+            return []
+
+        if rollout.mode_for(case) == "paused" and not reading.has("opt_out"):
+            case["needs_human"] = {
+                "reason": "Automation is switched off",
+                "action": "Read the chat and reply",
+                "at": iso(),
+            }
+            cases.event(case, "agent", "paused", "Automation paused: the kill switch is on")
             cases.save(case)
             return []
 
         before, had = case["state"], case.get("writes", 0)
         waiting = bool(case["needs_human"])
         try:
-            replies = _polish(case, reading, _decide(case, reading))
+            playbook = cases.brand(case["brand"])
+            if disputed and playbook["disputes"] == "desk" and not reading.has("opt_out"):
+                replies = _escalate(
+                    case, "Customer disputes the courier's reason", "Check the evidence, then reply"
+                )
+            elif (
+                case["reason"] in playbook["desk_reasons"]
+                and not case["needs_human"]
+                and not reading.has("opt_out")
+            ):
+                replies = _escalate(
+                    case, "This brand's playbook leaves this reason to the desk", "Read the chat and reply"
+                )
+            else:
+                replies = _polish(case, reading, _decide(case, reading), disputed)
         except Exception:
             # Whatever broke, the customer gets a person instead of silence.
             log.exception("could not decide a reply")
@@ -215,7 +253,7 @@ def _shows_change(case: dict, replies: list) -> bool:
     return _question(case).strip() in text
 
 
-def _polish(case: dict, u: nlu.Understanding, replies: list) -> list:
+def _polish(case: dict, u: nlu.Understanding, replies: list, disputed: bool = False) -> list:
     """Let the model's sentence open a question of ours. Facts, offers and results stay in our own words."""
     if not replies or not isinstance(replies[0], str):
         return replies
@@ -241,7 +279,11 @@ def _polish(case: dict, u: nlu.Understanding, replies: list) -> list:
         and not u.has(*own_words)
     ):
         cases.event(case, "agent", "opening", "Reply opens with a sentence written by the model")
-        replies = [f"{u.opening} {replies[0]}", *replies[1:]]
+        noted = say("dispute_noted", case["language"]) + " " if disputed else ""
+        replies = [f"{u.opening} {noted}{replies[0]}", *replies[1:]]
+    elif disputed and case["state"] in cases.ACTIVE and not case["needs_human"]:
+        lang = case["language"]
+        replies = [f"{say('sorry', lang)} {say('dispute_noted', lang)} {replies[0].strip()}", *replies[1:]]
     elif u.has("complaint") and case["state"] in cases.ACTIVE and not case["needs_human"]:
         cases.event(case, "agent", "complaint", "Complaint noted for the desk")
         replies = [f"{say('sorry_trouble', case['language'])} {replies[0]}", *replies[1:]]
@@ -264,6 +306,8 @@ def _missing(case: dict) -> list[str]:
 def _explain(case: dict, wrote: bool, escalated: bool) -> tuple[str, str]:
     """What the agent just did and the rule behind it, in words for the desk."""
     state = case["state"]
+    if (case.get("proposal") or {}).get("status") == "open" and escalated:
+        return "Recommended a change, wrote nothing", case["needs_human"]["reason"]
     if escalated:
         return "Handed to the desk", case["needs_human"]["reason"]
     if state == OPTED_OUT:
@@ -385,6 +429,13 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         if case["state"] == CONFIRMING and not pending.get("rto"):
             return [_summary(case)]
         return [_question(case) or _booked_text(case)]
+
+    if (case.get("proposal") or {}).get("status") == "open":
+        if set(u.intents) <= {"yes", "thanks", "greeting", "call_first"} and not u.has_address:
+            return [say("proposed", lang)]
+        # They have changed their mind or asked something, so nobody may approve the old version.
+        _settle(case, "superseded", "customer", "The customer wrote again")
+        case["needs_human"] = None
 
     if u.has("call_first"):
         case["flags"]["call_first"] = True
@@ -578,8 +629,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         return [_question(case) or _booked_text(case)]
 
     case["unclear_count"] += 1
-    if case["unclear_count"] >= 3:
-        return _escalate(case, "Could not understand three messages", "Read the chat and reply")
+    if case["unclear_count"] >= cases.brand(case["brand"])["unclear_limit"]:
+        return _escalate(
+            case, f"Could not understand {_COUNT[case['unclear_count']]}", "Read the chat and reply"
+        )
     question = _question(case)
     if confirming and not pending.get("rto"):
         return [say("unclear", lang, question="").strip() + "\n\n" + _summary(case)]
@@ -681,6 +734,9 @@ def _escalate(case: dict, reason: str, action: str, key: str = "human", text: st
     return [text or say(key, case["language"])]
 
 
+_COUNT = {1: "one message", 2: "two messages", 3: "three messages", 4: "four messages", 5: "five messages"}
+
+
 def _opt_out(case: dict) -> list:
     # Our own record first: we stop messaging even if the TMS is down.
     cases.record_opt_out(case)
@@ -691,8 +747,18 @@ def _opt_out(case: dict) -> list:
     cases.event(case, "customer", "opted_out", "Customer opted out of messages")
     if not case["pending"]:
         # The TMS refuses bookings after an opt-out, so a confirmed one goes first (see resume_pending).
-        actions.perform(case, "opt_out", {}, actor="agent")
+        _stop_in_tms(case)
     return [(say("opt_out_done", case["language"]), {"opt_out_receipt": True})]
+
+
+def _stop_in_tms(case: dict, background: bool = False) -> None:
+    """We never message them again either way. In shadow mode the TMS learns of the STOP once writes are allowed."""
+    held = actions.perform(case, "opt_out", {}, actor="agent", background=background).status == "held"
+    if held and not case["flags"].get("stop_unsent"):
+        cases.event(
+            case, "agent", "held", "STOP not sent to the TMS yet: writes are held by the rollout mode"
+        )
+    case["flags"]["stop_unsent"] = held
 
 
 def _status(case: dict) -> str:
@@ -917,7 +983,103 @@ def _confirmed(case: dict) -> list[str]:
             return _advance(case)
         if case["flags"].get("call_first"):
             want["note"] = "Customer confirmed this slot on chat. Please call before coming."
+    if not case.get("approval") and (mode := rollout.mode_for(case)) != "automated":
+        return _propose(case, mode)
     return _execute(case)
+
+
+def _change_words(case: dict) -> str:
+    """The pending change in English, without the address, for the desk and the log."""
+    pending, parts = case["pending"] or {}, []
+    if pending.get("rto"):
+        parts.append("return to seller")
+    if pending.get("address"):
+        parts.append(f"new address, pincode {cases.unseal(pending['address'])['pincode']}")
+    if pending.get("prepaid"):
+        parts.append("switch to prepaid")
+    if want := pending.get("reattempt"):
+        parts.append(f"re-attempt {day_label(date.fromisoformat(want['date']), 'en')}, {want['slot']}")
+    return ", ".join(parts)
+
+
+def _propose(case: dict, mode: str) -> list[str]:
+    """The customer agreed, but the rollout does not let the agent write. Record what it would have done."""
+    words = _change_words(case)
+    case["proposal"] = {
+        "id": secrets.token_hex(6),
+        "kinds": [k for k in ("rto", "address", "prepaid", "reattempt") if (case["pending"] or {}).get(k)],
+        "change": words,
+        "mode": mode,
+        "status": "open",
+        "at": iso(),
+        "agreed_at": case["last_customer_at"],
+        "decided_by": None,
+        "decided_at": None,
+        "note": "",
+    }
+    cases.event(
+        case, "agent", "proposed", "Recommended a change, nothing sent to the TMS", detail=words, mode=mode
+    )
+    if mode == "assisted":
+        reason, action = f"Needs approval: {words}", "Approve or reject"
+    else:
+        reason, action = f"Shadow: the agent would have sent {words}", "Say if it is right, then act"
+    return _escalate(case, reason, action, "proposed")
+
+
+def _settle(case: dict, status: str, by: str, note: str = "") -> None:
+    case["proposal"].update(status=status, decided_by=by, decided_at=iso(), note=note)
+    cases.event(
+        case, "customer" if by == "customer" else "human", "proposal", f"Recommendation {status.replace('_', ' ')}",
+        detail=case["proposal"]["change"], by=by, note=note,
+    )  # fmt: skip
+
+
+def decide_proposal(awb: str, operator: str, proposal_id: str, verdict: str, note: str = "") -> dict:
+    """approve and reject in assisted mode; agree and disagree in shadow mode, where nothing is ever sent."""
+    with lock(awb):
+        case = cases.get(awb)
+        proposal = case.get("proposal") or {}
+        if proposal.get("id") != proposal_id or proposal["status"] != "open":
+            raise NotAllowed("This recommendation is no longer open. The customer may have written again.")
+        if case["takeover"] and case["takeover"]["by"] != operator:
+            raise NotAllowed(f"{case['takeover']['by']} has this conversation")
+        shadow = proposal["mode"] != "assisted"
+        if shadow == (verdict in ("approve", "reject")):
+            raise NotAllowed("Shadow recommendations can only be judged. They are never sent to the TMS.")
+        if verdict == "approve":
+            if rollout.mode_for(case) in ("shadow", "paused"):
+                raise NotAllowed("The rollout mode does not allow TMS writes now")
+            if cases.opted_out(case):
+                raise NotAllowed("This customer said STOP")
+            _settle(case, "approved", operator, note)
+            case["needs_human"], case["unread"] = None, 0
+            case["approval"] = {"by": operator, "at": iso(), "proposal": proposal_id}
+            try:
+                replies = _confirmed(case)  # checks the slot again, because approval may come hours later
+            finally:
+                if case["state"] != ACTION_PENDING:
+                    case["approval"] = None
+            case["armed"] = _shows_change(case, replies)
+            cases.save(case)
+            for text in replies:
+                _send_reply(case, text)
+        else:
+            _settle(
+                case,
+                {"reject": "rejected", "agree": "agreed", "disagree": "disagreed"}[verdict],
+                operator,
+                note,
+            )
+            case["pending"], case["state"] = None, HUMAN if case["takeover"] else WAITING
+            todo = "Make the change yourself, then reply" if verdict == "agree" else "Take over and reply"
+            case["needs_human"] = {
+                "reason": f"Recommendation {proposal['status']}: {proposal['change']}",
+                "action": todo,
+                "at": iso(),
+            }
+            cases.save(case)
+        return case
 
 
 PROBLEM = {
@@ -938,7 +1100,10 @@ def _basis(case: dict, kind: str, operator: str | None = None) -> dict:
     """Kept with the write: who agreed to it, when, and what was checked before it was sent."""
     by, at = (operator, iso()) if operator else ("customer", case["last_customer_at"])
     checked = CHECKED[kind][:1] if operator and kind == "rto" else CHECKED[kind]
-    return {"by": by, "at": at, "checked": checked}
+    basis = {"by": by, "at": at, "checked": checked, "playbook": cases.brand(case["brand"]).get("version", 0)}
+    if not operator and case.get("approval"):
+        basis["approved_by"] = case["approval"]["by"]
+    return basis
 
 
 def _execute(case: dict, actor: str = "agent", background: bool = False) -> list[str]:
@@ -958,6 +1123,9 @@ def _execute(case: dict, actor: str = "agent", background: bool = False) -> list
             _record(case, kind, payload, outcome.body)
             said.append(_done_text(case, kind))
             continue
+        if outcome.status == "held":
+            case["state"] = CONFIRMING if before == ACTION_PENDING else before
+            return said + _propose(case, rollout.mode_for(case))
         if outcome.status == "uncertain":
             case["state"] = ACTION_PENDING
             return ["\n\n".join([*said, say("pending", lang)])]
@@ -1041,6 +1209,8 @@ def resume_pending(awb: str) -> None:
         orphan = case["state"] == CONFIRMING and actions.open_actions(awb)
         if (case["state"] == ACTION_PENDING or orphan) and case["pending"]:
             replies = _execute(case, background=True)
+            if case["state"] != ACTION_PENDING:
+                case["approval"] = None
             if case["state"] == ACTION_PENDING:
                 first = parse_iso(actions.history(awb)[-1]["created_at"])
                 if utcnow() - first > timedelta(minutes=30) and not case["needs_human"]:
@@ -1051,7 +1221,9 @@ def resume_pending(awb: str) -> None:
             if not case["takeover"]:
                 for text in replies:
                     _send_reply(case, text)
-        elif case["state"] == OPTED_OUT and (case["pending"] or actions.open_actions(awb)):
+        elif case["state"] == OPTED_OUT and (
+            case["pending"] or case["flags"].get("stop_unsent") or actions.open_actions(awb)
+        ):
             if case["pending"]:
                 _execute(case, background=True)
                 unsettled = case["state"] == ACTION_PENDING
@@ -1059,7 +1231,7 @@ def resume_pending(awb: str) -> None:
                 if unsettled:
                     cases.save(case)
                     return
-            actions.perform(case, "opt_out", {}, background=True)
+            _stop_in_tms(case, background=True)
             cases.save(case)
 
 
@@ -1227,6 +1399,8 @@ def operator_action(awb: str, operator: str, kind: str, payload: dict) -> action
         if outcome.status == "accepted":
             _record(case, kind, payload, outcome.body)
             case["needs_human"] = None
+            if (case.get("proposal") or {}).get("status") == "open":
+                _settle(case, "superseded", operator, "The operator made a change themselves")
             if kind == "rto":
                 case["state"] = REFUSED
         elif outcome.status == "uncertain":

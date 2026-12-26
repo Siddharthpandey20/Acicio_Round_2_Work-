@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
 
+from . import isolation
 from .config import settings
 
 Doc = dict[str, Any]
@@ -196,6 +197,8 @@ _store_lock = threading.Lock()
 
 def get_store() -> Store:
     global _store
+    if world := isolation.current():
+        return world.store
     if _store is None:
         with _store_lock:
             if _store is None:

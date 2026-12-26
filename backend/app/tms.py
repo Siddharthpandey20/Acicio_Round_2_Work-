@@ -16,6 +16,8 @@ from typing import Any
 
 import httpx
 
+from . import isolation
+from .clock import iso
 from .config import settings
 from .crypto import fingerprint
 from .store import get_store
@@ -72,6 +74,8 @@ class RateLimiter:
         self.shares_with_worker = bool(settings.tms_api_key) and key_id == fingerprint(settings.tms_api_key)
 
     def acquire(self, background: bool, deadline: float) -> bool:
+        if isolation.current():
+            return True  # a simulated TMS has no budget to share
         while True:
             wait = get_store().update("RATE", self.key_id, lambda doc: self._try(doc, background))
             if wait <= 0:
@@ -117,6 +121,8 @@ _http_lock = threading.Lock()
 
 def _client() -> httpx.Client:
     global _http
+    if world := isolation.current():
+        return world.http
     with _http_lock:
         if _http is None:
             _http = httpx.Client(
@@ -155,6 +161,16 @@ def _error_parts(res: httpx.Response) -> tuple[str, str]:
     code = body.get("code") if isinstance(body, dict) else None
     message = body.get("message") if isinstance(body, dict) else None
     return str(code or err)[:80], str(message or err)[:300]
+
+
+def _remember(call: str, problem: str) -> None:
+    """The last failures, for the integration page. Never a key, a shipment number or a body."""
+
+    def fn(doc):
+        items = [{"at": iso(), "call": call, "problem": problem}, *((doc or {}).get("items") or [])]
+        return {"items": items[:20]}, None
+
+    get_store().update("TMSLOG", "errors", fn)
 
 
 def new_sandbox_tenant(name: str) -> str:
@@ -227,7 +243,9 @@ class TMSClient:
             log.info("tms %s attempt=%d outcome=%s", method, attempts, last)
             if time.monotonic() + delay > deadline:
                 break
-            time.sleep(delay)
+            if not isolation.current():
+                time.sleep(delay)
+        _remember(f"{method} {path.split('/')[2]}", last)
         raise TMSUnavailable(f"TMS did not answer ({last})", attempts, uncertain)
 
     # Reads
