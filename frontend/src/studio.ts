@@ -191,4 +191,4 @@ export const VERDICT: Record<Verdict, string> = {
   customer_supported: 'The evidence supports the customer', courier_supported: "The evidence supports the courier's reason", not_established: 'Cannot be established from the evidence',
 }
 export const WRITE: Record<string, string> = { reattempt: 'Re-attempt booked', address: 'Address updated', 'payment-mode': 'Switched to prepaid', rto: 'Return confirmed', 'opt-out': 'Opt-out recorded' }
-export const range = ([a, b]: [number, number]) => `₹${a.toLocaleString('en-IN')} to ₹${b.toLocaleString('en-IN')}`
+export const range = ([a, b]: [number, number]) => b === 0 ? '₹0' : `₹${a.toLocaleString('en-IN')} to ₹${b.toLocaleString('en-IN')}`

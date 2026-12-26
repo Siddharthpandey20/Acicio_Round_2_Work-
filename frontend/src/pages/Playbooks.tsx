@@ -143,7 +143,7 @@ function Editor({ book, fixed }: { book: Playbook; fixed: { key: string; text: s
             <li key={v.version} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[5rem_minmax(0,1fr)_auto]">
               <span className="text-ink font-medium">Version {v.version}</span>
               <div><p className="text-ink">{v.note}</p>{v.changes.length > 0 && <div className="text-[0.8125rem]"><Changes items={v.changes} /></div>}{v.at && <p className="text-muted text-xs">{v.by}, {dateTime(v.at)}</p>}</div>
-              {v.version === book.version ? <Tag tone="teal">Running</Tag> : <Button className="h-8" busy={back.isPending && back.variables === v.version} onClick={() => back.mutate(v.version)}>Roll back to this</Button>}
+              {v.version === book.version ? <span><Tag tone="teal">Running</Tag></span> : <Button className="h-8" busy={back.isPending && back.variables === v.version} onClick={() => back.mutate(v.version)}>Roll back to this</Button>}
             </li>
           ))}</ol>
         )}

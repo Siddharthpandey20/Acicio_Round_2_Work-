@@ -18,7 +18,8 @@ def play(*turns, reason=NOT_READY, language="en"):
         ("en", "I don't want it", x)
         for x in ("cancel the return", "stop the return", "no return needed", "ok i'll take it", "ok i will keep it", "yes i will accept the parcel", "ok bring it", "ok send",
                   "right now I am in office", "good question", "ok give me 5 min", "if my money is returned then ok", "who said return", "yeah right",
-                  "ok confirm my order", "proceed to delivery", "ok i am home", "ok waiting", "refuse the return", "ok so", "can you do that")
+                  "ok confirm my order", "proceed to delivery", "ok i am home", "ok waiting", "refuse the return", "i dont want my order to return", "i no longer want to cancel", "ok is my order cancelled",
+                  "take this back and send the correct parcel", "mera parcel wapas do", "all good thanks", "मेरा कैंसल ऑर्डर भेज दीजिए", "ok so", "can you do that")
     ]
     + [
         ("hinglish", "nahi chahiye", x)
@@ -237,3 +238,32 @@ def test_ordinary_ways_to_agree_are_not_asked_again(answer):
 )
 def test_paying_at_the_door_is_not_a_switch_to_prepaid(answer):
     assert not play("I will pay online", answer, reason="COD_NOT_READY")["writes"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "i will confirm",
+        "ok is the slot confirmed",
+        "haan mujhe jana hai",
+        "ok send slot timing",
+        "ok evening and morning",
+        "haan main aa jaunga",
+    ],
+)
+def test_words_of_a_yes_in_another_order_book_nothing(reply):
+    assert not play("tomorrow evening", reply)["writes"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "message karna mat bhulna jab aao",
+        "मैसेज करना मत भूलना",
+        "dont message my wife, message me",
+        "you have sent no messages",
+        "aaj ye sab band hai market me",
+    ],
+)
+def test_messages_mentioned_without_a_stop(text):
+    assert play(text)["writes"] != ["opt-out"]

@@ -16,7 +16,7 @@ export function TraceView({ t, checks }: { t: SimTrace; checks?: { text: string;
         <div key={i} className="space-y-2.5">
           <Said who="customer" text={x.customer} />
           <details className="border-line-2 ml-1 border-l-2 pl-3">
-            <summary className="text-muted hover:text-ink cursor-pointer text-[0.8125rem]">{x.decision ? x.decision.decided : 'Message kept, nobody answered'}<span className="text-faint"> · {x.ms} ms</span></summary>
+            <summary className="text-muted hover:text-ink cursor-pointer text-[0.8125rem]">{x.decision ? x.decision.decided : x.replies.length ? 'This version did not record its reasons' : 'Message kept, nobody answered'}<span className="text-faint"> · {x.ms} ms</span></summary>
             <div className="py-2">
               {x.sent_to_model !== null && <p className="mb-2 flex gap-1.5 text-[0.8125rem]"><Lock size={13} className="text-muted mt-0.5 shrink-0" aria-hidden="true" /><span><span className="text-muted">Text a model may see: </span><span className="text-ink">{x.sent_to_model}</span></span></p>}
               {x.decision && <Decisions items={[x.decision]} />}

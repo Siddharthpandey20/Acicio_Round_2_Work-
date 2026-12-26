@@ -13,6 +13,8 @@ const GOLD: Record<string, string> = {
   no_reply: 'One reminder, then the desk', no_promise: 'Refuse discounts', redirect: 'Steer back to delivery', close_politely: 'End abuse politely',
 }
 const PART: Record<string, string> = { agent: 'policy and replies', rules: 'language rules', prompt: 'prompt', model: 'model', dataset: 'test cases' }
+/** The offline run of the version that is live now, else the newest one with pilot results. */
+const release = (home: LabHome) => home.runs.find((r) => r.pilot && r.versions.rules === home.versions.rules && r.versions.agent === home.versions.agent) ?? home.runs.find((r) => r.label === 'This release') ?? home.runs[0]
 const name = (r: Run) => `${r.label}${r.versions.commit ? ` (${r.versions.commit})` : ''}, ${dateTime(r.at)}`
 
 const Score = ({ label, value, note, bad }: { label: string; value: string; note?: string; bad?: boolean }) => (
@@ -88,8 +90,8 @@ function Results({ home, run }: { home: LabHome; run: Run }) {
 }
 
 function Compare({ home }: { home: LabHome }) {
-  const [oldId, setOld] = useState(home.runs.find((r) => r.id !== home.runs[0]?.id && r.kind === 'offline' && r.label !== 'This release')?.id ?? home.runs[1]?.id ?? '')
-  const [newId, setNew] = useState(home.runs.find((r) => r.pilot)?.id ?? home.runs[0]?.id ?? '')
+  const [oldId, setOld] = useState((home.runs.find((r) => r.label === 'Previous release') ?? home.runs[1])?.id ?? '')
+  const [newId, setNew] = useState(release(home)?.id ?? '')
   const a = home.runs.find((r) => r.id === oldId)
   const b = home.runs.find((r) => r.id === newId)
   const { data: c, error, refetch } = useQuery({ queryKey: ['lab-compare', oldId, newId], queryFn: () => api<Comparison>(`/ops/lab/compare?old=${oldId}&new=${newId}`), enabled: !!a && !!b })
@@ -200,7 +202,7 @@ export default function Lab() {
       if (run.status === 'done') { setPicked(run.id); toast(`${run.summary!.passed} of ${run.summary!.total} cases passed`, run.summary!.passed === run.summary!.total ? 'ok' : 'error') } else toast(run.note ?? 'The run stopped', 'error')
     } catch (e) { toast((e as Error).message, 'error') } finally { setProgress(null) }
   }
-  const run = home?.runs.find((r) => r.id === picked) ?? home?.runs.find((r) => r.pilot) ?? home?.runs[0]
+  const run = home && (home.runs.find((r) => r.id === picked) ?? release(home))
   return (
     <>
       <PageHead title="Agent Lab" sub="The real agent, in a sealed copy of the world.">

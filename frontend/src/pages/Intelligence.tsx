@@ -16,7 +16,7 @@ function Money({ d }: { d: Data }) {
     ['Unresolved exposure', range(l.unresolved.return_cost), `Estimate if all ${num(l.unresolved.count)} unresolved parcels came back`, 'text-amber'],
     ['Changes the TMS accepted', num(l.accepted.count), 'Outcome not known yet, so not a saving'],
     ['Delivered', num(l.delivered), l.delivered ? 'Reported by the TMS' : `The TMS has reported none of ${num(l.booked)} re-attempts yet`, l.delivered ? 'text-teal' : undefined],
-    ['Returns confirmed', num(l.returned), `About ${range([l.returned * l.rate_inr[0], l.returned * l.rate_inr[1]])}`, l.returned ? 'text-red' : undefined],
+    ['Returns confirmed', num(l.returned), l.returned ? `About ${range([l.returned * l.rate_inr[0], l.returned * l.rate_inr[1]])}` : 'The TMS accepted none', l.returned ? 'text-red' : undefined],
   ]
   return (
     <>
