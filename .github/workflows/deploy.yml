@@ -1,6 +1,7 @@
 # Deploys to AWS from GitHub, no laptop needed. Add two repository secrets, AWS_ACCESS_KEY_ID and
 # AWS_SECRET_ACCESS_KEY, then re-run the latest "Deploy to AWS" run. Everything else is optional:
-# TMS_API_KEY and APP_ENCRYPTION_KEY are created on the first run and kept in AWS.
+# TMS_API_KEY, APP_ENCRYPTION_KEY and OPS_PASSCODE are created on the first run and kept in AWS.
+# Add GEMINI_API_KEY to connect the language model: the `model` job then tests it with real calls.
 name: Deploy to AWS
 on:
   workflow_dispatch:
@@ -10,6 +11,22 @@ permissions:
   contents: read
 concurrency: deploy
 jobs:
+  model:
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - id: ready
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Not tested with a real model. Add the GEMINI_API_KEY secret, then re-run this job."; fi
+      - if: steps.ready.outputs.yes
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.yes
+        uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - if: steps.ready.outputs.yes
+        run: pip install -q -r backend/requirements.txt && python scripts/live_llm_check.py --verbose
   deploy:
     runs-on: ubuntu-latest
     env:

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build and deploy to AWS. Needs: aws CLI with credentials, node, python3 with pip.
-# TMS_API_KEY and APP_ENCRYPTION_KEY are optional: on the first run they are created and kept in SSM
-# Parameter Store. Also optional: GEMINI_API_KEY, OPS_PASSCODE, WEBHOOK_SECRET.
+# TMS_API_KEY, APP_ENCRYPTION_KEY and OPS_PASSCODE are optional: on the first run they are created and
+# kept in SSM Parameter Store. Also optional: GEMINI_API_KEY, WEBHOOK_SECRET.
+# infra/deploy-policy.json lists the only permissions it needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REGION=${AWS_REGION:-ap-south-1} STACK=${STACK:-rescue-desk} OUT=build/lambda
@@ -32,9 +33,11 @@ new_tenant() {
   curl -fsS --retry 5 --retry-all-errors -X POST "${TMS_BASE_URL:-https://em6eedf3kv.ap-south-1.awsapprunner.com}/v1/sandbox/tenants" \
     -H 'Content-Type: application/json' -d '{"name":"Dellivery Rescue Desk"}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["api_key"])'
 }
+new_passcode() { python3 -c 'import secrets; print("-".join(secrets.token_hex(3) for _ in range(3)))'; }
 APP_ENCRYPTION_KEY=$(kept APP_ENCRYPTION_KEY "${APP_ENCRYPTION_KEY:-}" new_encryption_key)
 TMS_API_KEY=$(kept TMS_API_KEY "${TMS_API_KEY:-}" new_tenant)
-if [ "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$APP_ENCRYPTION_KEY" && echo "::add-mask::$TMS_API_KEY"; fi
+OPS_PASSCODE=$(kept OPS_PASSCODE "${OPS_PASSCODE:-}" new_passcode)
+if [ "${GITHUB_ACTIONS:-}" ]; then for secret in "$APP_ENCRYPTION_KEY" "$TMS_API_KEY" "$OPS_PASSCODE"; do echo "::add-mask::$secret"; done; fi
 
 BUCKET="rescue-desk-deploy-$(aws sts get-caller-identity --query Account --output text)-$REGION"
 aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null || aws s3 mb "s3://$BUCKET" --region "$REGION"
@@ -42,8 +45,11 @@ aws cloudformation package --region "$REGION" --template-file infra/template.yam
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" --template-file build/packaged.yaml \
   --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset \
   --parameter-overrides TmsApiKey="$TMS_API_KEY" EncryptionKey="$APP_ENCRYPTION_KEY" GeminiApiKey="${GEMINI_API_KEY:-}" \
-  OpsPasscode="${OPS_PASSCODE:-}" WebhookSecret="${WEBHOOK_SECRET:-}" > /dev/null
+  OpsPasscode="$OPS_PASSCODE" WebhookSecret="${WEBHOOK_SECRET:-}" > /dev/null
 URL=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='Url'].OutputValue" --output text)
 echo "Deployed: $URL"
-curl -fsS "${URL}api/health"
+curl -fsS --retry 5 --retry-all-errors "${URL}api/health" && echo
+echo "Desk passcode: the one you gave, or read it with: aws ssm get-parameter --region $REGION --name /$STACK/OPS_PASSCODE --with-decryption --query Parameter.Value --output text"
+LIMIT=$(aws lambda get-account-settings --region "$REGION" --query AccountLimit.ConcurrentExecutions --output text 2>/dev/null || true)
+if [ "${LIMIT:-None}" != None ] && [ "$LIMIT" -lt 50 ]; then echo "Note: this AWS account runs at most $LIMIT requests at once. Ask AWS for more before heavy testing."; fi
 [ -z "${GITHUB_OUTPUT:-}" ] || echo "url=${URL%/}" >> "$GITHUB_OUTPUT"

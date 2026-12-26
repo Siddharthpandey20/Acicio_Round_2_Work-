@@ -116,11 +116,17 @@ if __name__ == "__main__":
     args = args.parse_args()
     client = httpx.Client(base_url=args.app, timeout=120) if args.app else local_client()
     failed = 0
+    if args.app:
+        gates = [("Health", "/api/health", 200), ("Console page", "/", 200), ("Desk API is shut", "/api/ops/overview", 401), ("Demo page", "/demo", 200)]
+        for name, path, want in gates:
+            got = client.get(path).status_code
+            failed += got != want
+            print(f"{'PASS' if got == want else 'FAIL'}  {name:28} {got}")
     with ThreadPoolExecutor(5) as pool:
         for name, ok, slowest, ship, chat in pool.map(lambda s: run(client, s), SCENARIOS):
             failed += not ok
             print(f"{'PASS' if ok else 'FAIL'}  {name:28} slowest reply {slowest:4.1f}s  {ship['status']}")
             if args.verbose or not ok:
                 print("\n".join(f"      {who}: {text}" for who, text in chat), "\n     ", ship["timeline"])
-    print(f"{len(SCENARIOS) - failed}/{len(SCENARIOS)} passed against {TMS}")
+    print(f"{'All checks passed' if not failed else f'{failed} checks failed'}. {len(SCENARIOS)} conversations against {TMS}")
     sys.exit(bool(failed))

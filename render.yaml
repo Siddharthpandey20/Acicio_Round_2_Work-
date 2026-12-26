@@ -11,5 +11,6 @@ services:
       - { key: TMS_API_KEY, sync: false }
       - { key: APP_ENCRYPTION_KEY, sync: false }
       - { key: GEMINI_API_KEY, sync: false }
-      - { key: OPS_PASSCODE, sync: false }
+      - { key: OPS_PASSCODE, generateValue: true }
+      - { key: FORWARDED_ALLOW_IPS, value: "*" } # Render's proxy is the only way in
       - { key: ENABLE_EVAL_API, value: "true" }

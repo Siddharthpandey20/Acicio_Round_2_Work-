@@ -6,7 +6,7 @@ Parameters:
   TmsApiKey: { Type: String, NoEcho: true }
   EncryptionKey: { Type: String, NoEcho: true, Description: Fernet key. Keep a copy. }
   GeminiApiKey: { Type: String, NoEcho: true, Default: "" }
-  OpsPasscode: { Type: String, NoEcho: true, Default: "" }
+  OpsPasscode: { Type: String, NoEcho: true, MinLength: 8, Description: Opens the operations desk. }
   WebhookSecret: { Type: String, NoEcho: true, Default: "" }
   TmsBaseUrl: { Type: String, Default: "https://em6eedf3kv.ap-south-1.awsapprunner.com" }
 
@@ -42,7 +42,6 @@ Resources:
       KeySchema:
         - { AttributeName: pk, KeyType: HASH }
         - { AttributeName: sk, KeyType: RANGE }
-      SSESpecification: { SSEEnabled: true }
       PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
 
   Web:
@@ -74,6 +73,7 @@ Resources:
         EveryMinute:
           Type: ScheduleV2
           Properties:
+            Name: !Sub "${AWS::StackName}-every-minute"
             ScheduleExpression: rate(1 minute)
             RetryPolicy: { MaximumRetryAttempts: 0 }
 
