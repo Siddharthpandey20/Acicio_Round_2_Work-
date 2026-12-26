@@ -1,8 +1,11 @@
-# Deploy from the Actions tab, no laptop needed. Add these repository secrets first:
-# AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, TMS_API_KEY, APP_ENCRYPTION_KEY
-# and optionally GEMINI_API_KEY, OPS_PASSCODE, WEBHOOK_SECRET.
+# Deploys to AWS from GitHub, no laptop needed. Add two repository secrets, AWS_ACCESS_KEY_ID and
+# AWS_SECRET_ACCESS_KEY, then re-run the latest "Deploy to AWS" run. Everything else is optional:
+# TMS_API_KEY and APP_ENCRYPTION_KEY are created on the first run and kept in AWS.
 name: Deploy to AWS
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/keen-knuth-ndpdya]
 permissions:
   contents: read
 concurrency: deploy
@@ -19,9 +22,21 @@ jobs:
       OPS_PASSCODE: ${{ secrets.OPS_PASSCODE }}
       WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - id: ready
+        run: |
+          if [ -n "$AWS_ACCESS_KEY_ID" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Not deployed. Add the AWS secrets, then re-run this job."; fi
+      - if: steps.ready.outputs.yes
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.yes
+        uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - uses: actions/setup-python@v5
+      - if: steps.ready.outputs.yes
+        uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: scripts/deploy_aws.sh
+      - if: steps.ready.outputs.yes
+        id: deploy
+        run: scripts/deploy_aws.sh
+      - name: Check both evaluator endpoints on the live URL
+        if: steps.ready.outputs.yes
+        run: pip install -q httpx && python scripts/live_check.py --app "${{ steps.deploy.outputs.url }}"

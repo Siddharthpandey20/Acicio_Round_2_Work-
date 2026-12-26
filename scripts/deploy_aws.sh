@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Build and deploy to AWS. Needs: aws CLI with credentials, node, python3 with pip.
-# Set TMS_API_KEY and APP_ENCRYPTION_KEY; optionally GEMINI_API_KEY, OPS_PASSCODE, WEBHOOK_SECRET.
+# TMS_API_KEY and APP_ENCRYPTION_KEY are optional: on the first run they are created and kept in SSM
+# Parameter Store. Also optional: GEMINI_API_KEY, OPS_PASSCODE, WEBHOOK_SECRET.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${TMS_API_KEY:?create one with: python scripts/create_tenant.py}"
-: "${APP_ENCRYPTION_KEY:?generate a Fernet key once and keep it (see .env.example)}"
 REGION=${AWS_REGION:-ap-south-1} STACK=${STACK:-rescue-desk} OUT=build/lambda
 
 rm -rf "$OUT" && mkdir -p "$OUT"
@@ -14,6 +13,28 @@ python3 -m pip install -q -r build/requirements.txt -t "$OUT" --platform manylin
 cp -r backend/app "$OUT/app" && cp -r frontend/dist "$OUT/dist"
 find "$OUT" -name __pycache__ -prune -exec rm -rf {} +
 [ "${BUILD_ONLY:-}" ] && { du -sh "$OUT"; exit 0; }
+
+# Reuse a stored value, or store a new one. Losing the encryption key would make saved chats unreadable.
+kept() { # name, value given by the caller, command that makes one
+  local path="/$STACK/$1" value="$2" found
+  if [ -z "$value" ]; then
+    if found=$(aws ssm get-parameter --region "$REGION" --name "$path" --with-decryption --query Parameter.Value --output text 2>&1); then
+      printf %s "$found" && return
+    fi
+    [[ "$found" == *ParameterNotFound* ]] || { echo "Cannot read $path from SSM" >&2; return 1; }
+    value=$($3) && [ -n "$value" ] || { echo "Could not create $1" >&2; return 1; }
+    aws ssm put-parameter --region "$REGION" --name "$path" --type SecureString --value "$value" > /dev/null || return 1
+  fi
+  printf %s "$value"
+}
+new_encryption_key() { python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())'; }
+new_tenant() {
+  curl -fsS --retry 5 --retry-all-errors -X POST "${TMS_BASE_URL:-https://em6eedf3kv.ap-south-1.awsapprunner.com}/v1/sandbox/tenants" \
+    -H 'Content-Type: application/json' -d '{"name":"Dellivery Rescue Desk"}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["api_key"])'
+}
+APP_ENCRYPTION_KEY=$(kept APP_ENCRYPTION_KEY "${APP_ENCRYPTION_KEY:-}" new_encryption_key)
+TMS_API_KEY=$(kept TMS_API_KEY "${TMS_API_KEY:-}" new_tenant)
+if [ "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$APP_ENCRYPTION_KEY" && echo "::add-mask::$TMS_API_KEY"; fi
 
 BUCKET="rescue-desk-deploy-$(aws sts get-caller-identity --query Account --output text)-$REGION"
 aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null || aws s3 mb "s3://$BUCKET" --region "$REGION"
@@ -25,3 +46,4 @@ aws cloudformation deploy --region "$REGION" --stack-name "$STACK" --template-fi
 URL=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='Url'].OutputValue" --output text)
 echo "Deployed: $URL"
 curl -fsS "${URL}api/health"
+[ -z "${GITHUB_OUTPUT:-}" ] || echo "url=${URL%/}" >> "$GITHUB_OUTPUT"

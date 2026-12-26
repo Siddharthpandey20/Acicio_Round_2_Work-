@@ -59,7 +59,7 @@ python scripts/live_check.py                  # or --app https://HOST for a depl
 
 ## Deploy
 
-**AWS** (Lambda, DynamoDB, EventBridge): `scripts/deploy_aws.sh`, or add the secrets listed in `.github/workflows/deploy.yml` and run "Deploy to AWS" from the Actions tab.
+**AWS** (Lambda, DynamoDB, EventBridge): add the repository secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, then re-run the latest "Deploy to AWS" run in the Actions tab. It prints the live URL and tests both evaluator endpoints on it. From a laptop: `scripts/deploy_aws.sh`.
 
 **Any container host**: the `Dockerfile` serves everything on one port. `render.yaml` is a Render blueprint. Mount a disk at `/data` and run a single instance.
 
