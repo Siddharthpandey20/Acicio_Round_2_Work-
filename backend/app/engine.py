@@ -652,7 +652,11 @@ def _booked_again(case: dict, wanted: dict) -> list:
     booking, lang = case["booking"], case["language"]
     if not wanted.get("cancel") and all(booking.get(k) == v for k, v in wanted.items()):
         return [_booked_text(case)]
-    wants = "return instead" if wanted.get("cancel") else " ".join(str(v) for v in wanted.values())
+    if wanted.get("cancel"):
+        wants = "return instead"
+    else:
+        asked_day = [day_label(date.fromisoformat(wanted["date"]), "en")] if wanted.get("date") else []
+        wants = ", ".join(asked_day + ([wanted["slot"]] if wanted.get("slot") else []))
     text = say(
         "change_booked",
         lang,

@@ -87,19 +87,21 @@ export default function Settings() {
   const [name, setName] = useState<string | null>(null)
   const current = data?.brands.find((b) => b.name === name) ?? data?.brands[0]
   return (
-    <div className="max-w-4xl">
+    <>
       <PageHead title="Settings" />
+      <div className="max-w-5xl px-4 py-6 sm:px-6">
       <Connections />
-      <h2 className="text-ink mt-8 text-base font-semibold">Brand rules</h2>
-      <p className="text-muted mb-3">What the agent may do for each brand's customers.</p>
-      {error && !data ? <Failed error={error} retry={refetch} /> : isPending ? <Skeleton className="h-96" /> : !current ? <Section title="No brands yet"><Empty title="Brands appear with their first shipment" /></Section> : (
-        <div className="grid items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)]">
+      <h2 className="text-ink border-line mt-8 border-t pt-7 text-[0.9375rem] font-semibold">Brand rules</h2>
+      <p className="text-muted mb-4 text-[0.8125rem]">What the agent may do for each brand's customers.</p>
+      {error && !data ? <Failed error={error} retry={refetch} /> : isPending ? <Skeleton className="h-96" /> : !current ? <Empty title="Brands appear with their first shipment" /> : (
+        <div className="grid items-start gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
           <ul className="flex gap-1 overflow-x-auto md:flex-col">{data!.brands.map((b) => (
-            <li key={b.name}><button type="button" aria-current={b.name === current.name} onClick={() => setName(b.name)} className={cx('w-full rounded-md px-3 py-2 text-left whitespace-nowrap', b.name === current.name ? 'bg-ink font-medium text-white' : 'hover:bg-paper-2')}>{b.name}</button></li>
+            <li key={b.name}><button type="button" aria-current={b.name === current.name} onClick={() => setName(b.name)} className={cx('w-full rounded-md px-3 py-1.5 text-left whitespace-nowrap', b.name === current.name ? 'bg-paper-2 text-ink font-medium' : 'hover:bg-paper')}>{b.name}</button></li>
           ))}</ul>
           <Section title={current.name}><div className="pt-2"><Form key={JSON.stringify(current)} brand={current} /></div></Section>
         </div>
       )}
-    </div>
+      </div>
+    </>
   )
 }

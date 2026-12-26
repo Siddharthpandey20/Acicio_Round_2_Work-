@@ -35,19 +35,18 @@ export default function Demo() {
   const written = trace?.receipts.filter((r) => r.status === 'accepted').length ?? 0
 
   return (
-    <div className="min-h-dvh">
-      <header className="bg-ink text-white">
-        <div className="mx-auto flex max-w-[90rem] items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+    <div className="bg-card flex min-h-dvh flex-col lg:h-dvh">
+      <header className="border-line bg-paper border-b">
+        <div className="flex items-center justify-between px-4 py-2.5 sm:px-6">
           <Link to="/demo"><Wordmark /></Link>
-          <Link to="/" className="font-medium text-white/80 hover:text-white">Operator sign-in</Link>
+          <Link to="/" className="text-ink font-medium hover:underline">Operator sign-in</Link>
         </div>
       </header>
-      <main className="mx-auto max-w-[90rem] px-4 py-6 sm:px-6 lg:px-8">
-        <h1 className="text-ink text-[1.375rem] font-semibold tracking-[-0.01em]">Chat as a customer</h1>
-        <p className="text-muted mt-1 mb-5 max-w-3xl">Each chat creates a test parcel in the TMS sandbox, so every booking you make here is really written there. This is a web chat, not a WhatsApp connection.</p>
-        <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(20rem,26rem)_minmax(0,1fr)]">
-          <Section title="Failed delivery">
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); start.mutate() }}>
+      <main className="grid min-h-0 flex-1 lg:grid-cols-[17rem_minmax(20rem,28rem)_minmax(0,1fr)]">
+          <div className="px-4 py-5 sm:px-6 lg:overflow-y-auto">
+            <h1 className="text-ink text-lg font-semibold">Chat as a customer</h1>
+            <p className="text-muted mt-1 text-[0.8125rem]">Each chat creates a test parcel in the TMS sandbox, and every booking is really written there. This is a web chat, not a WhatsApp connection.</p>
+            <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); start.mutate() }}>
               <label className="block"><span className="text-ink mb-1 block font-medium">Why it failed</span>
                 <select className="field" value={reason} onChange={(e) => setReason(e.target.value)}>{Object.entries(REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
               </label>
@@ -64,11 +63,11 @@ export default function Demo() {
               ))}
             </ul>
             {say.error && <p role="alert" className="text-red mt-2">{say.error.message}</p>}
-          </Section>
-          <div ref={chat} className={cx('border-line bg-card overflow-hidden rounded-lg border', id ? 'h-[min(44rem,calc(100dvh-10rem))] min-h-[28rem]' : 'max-lg:hidden')}>
+          </div>
+          <div ref={chat} className={cx('border-line min-h-0 border-x max-lg:border-y', id ? 'h-[min(44rem,85dvh)] lg:h-full' : 'bg-paper grid place-items-center max-lg:hidden')}>
             {id ? <ChatPanel key={id} id={id} className="h-full" /> : <Empty title="No chat open yet">Choose why the delivery failed and a language, then start the chat. You can switch language at any time.</Empty>}
           </div>
-          <Section title="What the agent did" note={trace ? `Next: ${trace.next_action.toLowerCase()}` : 'Each message you send is explained here.'}>
+          <Section className="min-h-0 px-4 py-5 sm:px-6 lg:overflow-y-auto" title="What the agent did" note={trace ? `Next: ${trace.next_action.toLowerCase()}` : 'Each message you send is explained here.'}>
             {trace && (
               <>
                 <div className="border-line mb-4 border-b"><Tabs label="Agent record" value={tab} onChange={setTab} items={[{ key: 'decisions', label: 'Decisions', count: trace.decisions.length }, { key: 'receipts', label: 'TMS receipts', count: written }]} /></div>
@@ -76,7 +75,6 @@ export default function Demo() {
               </>
             )}
           </Section>
-        </div>
       </main>
     </div>
   )

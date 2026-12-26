@@ -36,7 +36,7 @@ export function Decisions({ items }: { items: Decision[] }) {
           <li key={d.at} className="py-4 first:pt-0 last:pb-0">
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="text-ink font-semibold">{d.decided}</h3>
-              <span className="text-faint shrink-0 text-xs">{dateTime(d.at)}</span>
+              <span className="text-muted shrink-0 text-xs">{dateTime(d.at)}</span>
             </div>
             <p className="text-muted mb-1.5">{d.reason}.</p>
             <dl className="text-[0.8125rem]">

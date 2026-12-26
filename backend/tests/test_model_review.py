@@ -381,3 +381,26 @@ def test_wrong_gemini_key_is_named(talk, gemini, monkeypatch):  # noqa: F811
     llm.set_provider(None)
     talk(1, "please come some other day my friend")
     assert llm.status()["last_error"] == "refused_key" and llm.status()["paused"]
+
+
+NAMES = """Asha Priya Rahul Vikram Meena Rohit Sneha Karthik Divya Anjali Ganesh Pooja Ravi Lakshmi Murugan Kiran Suman Kamal Jyoti
+Prem Shanti Khushi Andheri Bandra Kothrud Koramangala Saket Rohini Adyar Mylapore Velachery Sion Dadar Rose Lily Grace Hope Mark
+आशा प्रिया राहुल विक्रम सुमन किरण ज्योति खुशी प्रेम शांति दादर रोहिणी அனிதா பிரியா முருகன் லட்சுமி கார்த்திக் கமல் அடையார்""".split()
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_names_and_places_never_pass_the_word_filter(name):
+    assert name not in nlu.for_llm(f"{name} here, please come tomorrow")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "क्या आप थोड़ा कम कर सकते हैं पैसे?",
+        "ठीक है लेकिन मत भेजना अभी",
+        "எனக்கு இப்போ இது தேவைப்படாது",
+        "I'm sick, don't come today",
+    ],
+)
+def test_everyday_sentences_reach_the_model_whole(text):
+    assert "[WORD]" not in nlu.for_llm(text)

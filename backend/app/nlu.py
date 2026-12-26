@@ -955,6 +955,37 @@ thoda to toh tum wala woh yaar ye yeh
 पर पास फिर बाद बाहर बात भी भेजो मत मुझे में मैं मेरा मेरी यह ये रहा रहे रही लिए लेना वह वापस वो शाम सब समय सुबह से हां है हैं हो हूं
 அது அந்த அனுப்பு ஆமாம் இங்கே இது இந்த இன்று இப்போது இல்லை உங்கள் எங்கே என் எனக்கு என்ன ஒரு காலை சரி செய்ய தயவுசெய்து நாங்கள் நாளை நான் நீங்கள்
 பிறகு மாலை மதியம் முடியாது முடியும் வந்து வர வரும் வாங்க வீட்டில் வெளியே வேண்டும் வேண்டாம் வேலை
+actually agree alone although always amount angry anymore arrive arrived asleep bad balance bought boss boy break brought busy buy bring
+calls cancel cancelled card care cash cheap cheaper check child children class clear college complain complaint confirm correct cost couple
+daughter decide decided didn't different doesn't don't drop dropped enough exam expensive fault feel fever fine flatmate forget forgot fully
+guard hand hands hardly hate haven't hear hold holiday hospital i'll i'm i've idea ill important instead isn't it's job kids kindly
+lie lift list locked lost love lunch meet meeting messages mind mistake mood morning's move moved neighbour neighbor nice nobody's normally
+notice opened parents particular pass pick pings placed plan plans play prefer price promise quickly rather receiving refuse regular reject
+remember remove rider ring roommate rude salary school search security service seller she'll shift side sick sleep sleeping slot someone's
+son stand stay step stuck stupid supposed surely that's there's they're till tired tomorrow's touch training trouble trust try trying
+turn upset useless usually visit wasn't watchman wedding weren't whenever whichever whoever whole won won't wouldn't wrongly you'll you're
+aane aaye aayi aisa ajeeb andar apna apne apni bachche badal badla badlo bahut bara bas batana batati batayein beta bola bolo boss bula bye
+chahta chahti chalega chalo chhod chhoti chhutti chhutta dafa dekho dijiye dono dost doosra dusra dusre duty fir galat gaya gayi gussa
+gusse haath har hafte hamare hamari hamesha hota hoti hue hui humko inka intezaar iska iske isko isliye itna itne jaise jata jaungi
+jaunga jaye jayega jo kaam kaafi kaisa kam karein karke karta karte karti karunga karungi karwa khatam khud khula kholo kitni koshish
+kripya kyuki kyunki lagega lekin liya liye lunga lungi maine maloom mana mangaya manga matlab milega mila mile mummy naya nayi
+nikal office's paise paisa pata papa padega phone poora poore pura puri pucho rehna rehta rehne rehte rupaye saath sabhi sahi samay
+samaj sirf sochkar soch sunna suno tabhi tarah thaki thoda thodi time tumhara unka unke uska uske usko wahan wapas waqt warna wahi yahan yahi zaroor zaroorat zyada
+अगर अपना अपनी अपने आएगा आएंगे आऊंगा आएं आई आए इतना इस इसका इसके इसको इसलिए उस उसका उसके उसको उन ऐसा ऑफिस ऑर्डर कभी कम करके करते करता
+करती करेंगे करूंगा करूंगी करें कहा कहां कहीं काफी काम कार्ड कितना कितनी कितने किया कृपया कैसे कैश क्योंकि खुद खत्म गई गए गलत घंटे चाहता चाहती चाहते चाहिये
+छुट्टी छोड़ जल्दी जवाब जाऊंगा जाएगा जाओ जाता जाते जैसे जो ज्यादा ठीक डिलीवरी तब तरह तुम तो थे थोड़ा थोड़ी थोड़े दफ्तर दिया दीजिए दीजिये दूसरा दूसरी दूसरे दे देंगे
+देखो देना देर दोनों दोपहर दोबारा नया नई पता पति पत्नी पहले पापा पार्सल पूरा पूरी पूरे पैसा पैसे फोन बच्चे बजे बताओ बताना बदल बस बहुत बार बिल्कुल बुला बोला भाई
+भेज भेजना भेजें मना मम्मी मंगाया मिला मिलेगा मिलेगी मेरे मैसेज मैंने यहां यही रख रहता रहती रहने रुपये रोज लगता लगेगा लाना ले लेकिन लेंगे लूंगा लूंगी लो वजह वही वहां
+वाला वाली वाले शायद सकता सकती सकते सच सही साथ सिर्फ सोच हम हमारा हमारे हमेशा हर हाथ हुआ हुई हुए ही होगा होगी होता होना
+அங்கே அடுத்த அதனால் அதிகம் அதை அப்பா அப்புறம் அப்போ அப்போது அம்மா அலுவலகம் அல்லது அழைக்க அவர் அனுப்ப அனுப்புங்க ஆனால் ஆனா ஆபீஸ் ஆர்டர் இங்க இதை இப்ப இப்போ இரண்டு
+இருக்கு இருக்கேன் இருக்கிறேன் இருக்கும் இருந்தேன் இருந்து இல்ல இல்லாமல் இன்னும் இன்னொரு உங்க உடனே ஊரில் ஊருக்கு எங்க எதுக்கு எத்தனை எப்போ எப்போது எப்ப எல்லாம் எவ்வளவு எனது
+ஏன் ஏற்கனவே கட்டணம் கண்டிப்பாக காசு காரணம் காத்திருந்தேன் குறைக்க குறைவாக கூட கேட்டேன் கேட்கவில்லை கொஞ்சம் கொடுக்க கொடுங்க கொடுங்கள் கொண்டு கொண்டுவாங்க கையில்
+சீக்கிரம் செய்து செய்யுங்கள் சொல்றேன் சொல்லுங்க சொல்லுங்கள் சொன்னேன் டெலிவரி தப்பு தர தவறு தான் திரும்ப திருப்பி தெரியாது தெரியும் தேவை தேவைப்படாது தேவையில்லை நல்ல நாங்க நாள்
+நிறுத்து நீங்க நேரம் நேற்று பணம் பரவாயில்லை பார்சல் பார்த்து பேச பேசணும் பொருள் போது போய் போன் மட்டும் மறுபடியும் மாற்ற முடிஞ்சு முடிந்ததும் முடியல முன்னாடி மெசேஜ் யாரும் யாரு
+வந்த வந்தால் வந்தாங்க வரல வரவில்லை வராதீங்க வருவேன் வாங்கிக்கிறேன் வாங்கினேன் விட்டு விலை வீடு வேணாம் வேணும் வேண்டியதில்லை வேற
+aana aanaa appuram anniku annikku adhu ama amma anga anuppunga appa ennaku enakku enna epdi eppo evlo ilai illa illai inga innaiku inniku irukken
+irukku ippo konjam kudunga marubadiyum mudiyadhu mudiyum naalaikku naalai naan nalla naanga neenga nethu ooril oorla paisa panam parava podhum
+romba sari seekiram sollunga thaan thappu theriyadhu thirumba vaanga vandhu vara varala varuven veetla veliya venam vendam venum vera yaarum
 """
 VOCABULARY = {fold(w) for w in _COMMON.split()}
 

@@ -1,7 +1,8 @@
 @import 'tailwindcss';
 
-/* Ink for structure, quiet greys for surfaces. Colour is reserved for state:
-   teal = fixed, amber = needs attention, red = risk or failure. */
+/* One white work surface on a warm frame, divided by hairlines instead of floating cards.
+   Ink carries structure and primary actions. Colour is kept for state:
+   teal = settled, amber = needs a person, red = return or failure. */
 @theme {
   --font-sans: 'IBM Plex Sans Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -9,23 +10,23 @@
   --color-ink: #14213a;
   --color-ink-2: #22314f;
   --color-ink-3: #3a4a69;
-  --color-body: #2b3548;
-  --color-muted: #5d6779;
-  --color-faint: #687284;
-  --color-paper: #f4f6f8;
-  --color-paper-2: #ebeef2;
+  --color-body: #333a48;
+  --color-muted: #5c6270;
+  --color-faint: #676d7a;
+  --color-paper: #f5f3ee;
+  --color-paper-2: #ebe8e1;
   --color-card: #ffffff;
-  --color-line: #e0e4ea;
-  --color-line-2: #c5ccd6;
-  --color-teal: #0c6e61;
-  --color-teal-2: #0a594f;
-  --color-teal-soft: #e0f0ec;
+  --color-line: #e5e1d9;
+  --color-line-2: #cbc6bb;
+  --color-teal: #0b6b5e;
+  --color-teal-2: #08574d;
+  --color-teal-soft: #dff0eb;
   --color-teal-bright: #3fbfa8;
-  --color-amber: #8f5200;
+  --color-amber: #8a4f00;
   --color-amber-mark: #d48a1c;
-  --color-amber-soft: #fbeed6;
-  --color-red: #a8322a;
-  --color-red-soft: #f9e5e1;
+  --color-amber-soft: #fcefd5;
+  --color-red: #a5302a;
+  --color-red-soft: #fae6e2;
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -45,9 +46,14 @@
 
 @layer components {
   .field {
-    @apply border-line-2 text-ink placeholder:text-faint h-9 w-full rounded-md border bg-card px-3 text-sm;
+    @apply border-line-2 text-ink placeholder:text-faint h-9 w-full rounded-md border bg-card px-3 text-sm transition-colors;
   }
+  .field:hover:not(:disabled) { border-color: var(--color-ink-3); }
   .field:focus-visible { outline-offset: 0; }
+  select.field {
+    appearance: none; padding-right: 1.75rem; background-repeat: no-repeat; background-position: right 0.6rem center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%235c6270' stroke-width='1.6'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+  }
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
@@ -57,3 +63,8 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+@keyframes dot { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+.dots > i { width: 5px; height: 5px; border-radius: 9px; background: currentColor; animation: dot 1.2s infinite; }
+.dots > i:nth-child(2) { animation-delay: 0.15s; }
+.dots > i:nth-child(3) { animation-delay: 0.3s; }

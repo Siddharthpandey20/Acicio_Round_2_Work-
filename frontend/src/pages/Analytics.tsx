@@ -18,7 +18,7 @@ function Days({ days }: { days: { date: string; total: number; reasons: Record<s
             className="flex h-full max-w-24 flex-1 flex-col items-center justify-end"
           >
             <span className="text-ink mb-1 text-xs">{num(d.total)}</span>
-            <span className={cx('w-full max-w-10 rounded-t-[4px] transition-colors', on === i ? 'bg-ink' : 'bg-ink-3')} style={{ height: `${(100 * d.total) / max}%`, minHeight: 2 }} />
+            <span className={cx('w-full max-w-12 rounded-t-[3px] transition-colors', on === i ? 'bg-ink' : 'bg-ink-3')} style={{ height: `${(100 * d.total) / max}%`, minHeight: 2 }} />
           </button>
         ))}
       </div>
@@ -32,9 +32,9 @@ function Days({ days }: { days: { date: string; total: number; reasons: Record<s
 
 function Table({ rows, name, first }: { rows: Breakdown[]; name: (k: string) => string; first: string }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${first} table`}>
       <table className="w-full min-w-[44rem] text-left">
-        <thead className="text-faint text-xs"><tr className="border-line border-b">
+        <thead className="text-muted text-xs"><tr className="border-line border-b">
           <th className="py-2 pr-3 font-medium">{first}</th>
           {['Shipments', 'Contacted', 'Replied', 'Resolved', 'Re-attempt set', 'Returns'].map((h) => <th key={h} className="px-3 py-2 text-right font-medium">{h}</th>)}
           <th className="px-3 py-2 font-medium">Resolved, of replied</th><th className="py-2 pl-3 text-right font-medium">Median to resolve</th>
@@ -44,7 +44,7 @@ function Table({ rows, name, first }: { rows: Breakdown[]; name: (k: string) => 
             <tr key={r.key}>
               <th scope="row" className="text-ink py-2 pr-3 font-medium whitespace-nowrap">{name(r.key)}</th>
               {[r.total, r.contacted, r.replied, r.fixed, r.booked, r.returned].map((n, i) => <td key={i} className="px-3 py-2 text-right">{num(n)}</td>)}
-              <td className="w-44 px-3 py-2">{r.fix_rate_of_replied === null ? <span className="text-faint">No replies yet</span> : <span className="flex items-center gap-2"><Bar value={r.fix_rate_of_replied} max={100} tone="teal" /><span className="w-12 text-right">{Math.round(r.fix_rate_of_replied)}%</span></span>}</td>
+              <td className="w-44 px-3 py-2">{r.fix_rate_of_replied === null ? <span className="text-muted">No replies yet</span> : <span className="flex items-center gap-2"><Bar value={r.fix_rate_of_replied} max={100} tone="teal" /><span className="w-12 text-right">{Math.round(r.fix_rate_of_replied)}%</span></span>}</td>
               <td className="py-2 pl-3 text-right whitespace-nowrap">{minutes(r.median_resolve_min)}</td>
             </tr>
           ))}
@@ -55,7 +55,7 @@ function Table({ rows, name, first }: { rows: Breakdown[]; name: (k: string) => 
 }
 
 const Line = ({ label, value, note, strong }: { label: string; value: string; note?: string; strong?: boolean }) => (
-  <div className="flex justify-between gap-6 py-2"><dt>{label}{note && <span className="text-faint block text-xs">{note}</span>}</dt><dd className={cx('text-ink text-right whitespace-nowrap', strong && 'text-lg font-semibold')}>{value}</dd></div>
+  <div className="flex justify-between gap-6 py-2"><dt>{label}{note && <span className="text-muted block text-xs">{note}</span>}</dt><dd className={cx('text-ink text-right whitespace-nowrap', strong && 'text-lg font-semibold')}>{value}</dd></div>
 )
 
 const GOLD: Record<string, string> = {
@@ -68,7 +68,7 @@ function Quality() {
   const r = data?.eval_report
   if (!r) return null
   return (
-    <Section title="Agent quality test" note={`Last run ${new Date(r.generated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}. An offline test, separate from the live numbers above.`}>
+    <Section className="border-line border-t pt-8" title="Agent quality test" note={`Last run ${new Date(r.generated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}. An offline test, separate from the live numbers above.`}>
       <div className="grid gap-x-10 gap-y-5 lg:grid-cols-[1fr_1.4fr]">
         <div>
           <p className="text-ink text-[1.75rem] leading-none font-semibold">{r.passed} of {r.total}</p>
@@ -93,31 +93,45 @@ function Quality() {
 export default function Analytics() {
   const [scope, setScope] = useState<Scope>('pilot')
   const { data: d, error, isPending, refetch } = useOverview(scope)
-  const head = <PageHead title="Analytics" sub="Calculated from recorded events. Estimates are labelled."><ScopePicker value={scope} onChange={setScope} /></PageHead>
-  if (error && !d) return <>{head}<Failed error={error} retry={refetch} /></>
-  if (isPending) return <>{head}<div className="grid gap-5 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div></>
+  const head = <PageHead title="Analytics" sub="From recorded events. Estimates are labelled."><ScopePicker value={scope} onChange={setScope} /></PageHead>
+  if (error && !d) return <>{head}<div className="p-6"><Failed error={error} retry={refetch} /></div></>
+  if (isPending) return <>{head}<div className="grid gap-8 p-6 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div></>
   const demo = d.replayed > 0
   const maxOutcome = Math.max(1, ...d.outcomes.map((o) => o.count))
   const c = d.cost
   return (
     <>
       {head}
-      {demo && <p className="bg-amber-soft text-amber mb-5 rounded-md px-4 py-2.5">Includes demo data: {num(d.replayed)} shipments have customer demo replies played by a script, sent within seconds. Reply, speed and resolution figures are not a forecast.</p>}
-      <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
-        {!d.total ? <Section title="No shipments in this view"><Empty title="Nothing to analyse yet">Numbers appear once shipments are read from the TMS.</Empty></Section> : (
+      {demo && <p className="bg-amber-soft text-amber px-4 py-2 text-[0.8125rem] sm:px-6">Includes demo data: {num(d.replayed)} shipments have customer demo replies played by a script, sent within seconds. Reply, speed and resolution figures are not a forecast.</p>}
+      {d.total > 0 && (
+        <dl className="border-line divide-line grid grid-cols-2 border-b max-lg:gap-y-4 max-lg:py-4 sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
+          {([
+            ['Failed deliveries', num(d.total), `${num(d.open)} still open`],
+            ['Customers who replied', num(d.replied), d.reply_rate === null ? 'None contacted yet' : `${d.reply_rate}% of contacted`],
+            ['Resolved', num(d.fixed), d.fix_rate_of_replied === null ? 'No replies yet' : `${d.fix_rate_of_replied}% of replied`],
+            ['Returns confirmed', num(d.rto_confirmed), 'Agreed by the customer'],
+            ['Handed to the desk', num(d.needs_human), `${num(d.needs_human_after_reply)} after a reply`],
+            ['Median to resolve', minutes(d.median_resolve_min), 'From first message'],
+          ] as const).map(([k, v, note]) => (
+            <div key={k} className="px-4 sm:px-6 lg:px-5 lg:py-4 lg:first:pl-6"><dt className="text-muted text-[0.8125rem]">{k}</dt><dd className="text-ink text-xl leading-snug font-semibold tracking-[-0.01em]">{v}<span className="text-muted block text-xs font-normal tracking-normal">{note}</span></dd></div>
+          ))}
+        </dl>
+      )}
+      <div className="grid min-w-0 gap-10 px-4 py-6 sm:px-6 [&>*]:min-w-0">
+        {!d.total ? <Empty title="Nothing to analyse yet">Numbers appear once shipments are read from the TMS.</Empty> : (
           <>
-            <div className="grid min-w-0 gap-5 [&>*]:min-w-0 xl:grid-cols-2">
+            <div className="grid min-w-0 gap-x-12 gap-y-10 [&>*]:min-w-0 xl:grid-cols-2">
               <Section title="Where every shipment stands" note="A booked re-attempt is not a delivery. Deliveries are counted only when the TMS reports them.">
                 <ul className="space-y-2">
                   {d.outcomes.map((o) => (
                     <li key={o.key} className="grid grid-cols-[9.5rem_1fr_4rem] items-center gap-3"><span className="text-ink">{OUTCOME[o.key]?.label ?? o.key}</span><Bar value={o.count} max={maxOutcome} tone={OUTCOME[o.key]?.tone} /><span className="text-right">{num(o.count)}</span></li>
                   ))}
-                  <li className="border-line grid grid-cols-[9.5rem_1fr_4rem] items-center gap-3 border-t pt-2"><span className="text-ink">Delivered</span><span className="text-muted text-[0.8125rem]">{d.delivery_known ? 'Reported by TMS' : 'TMS has not reported a delivery yet'}</span><span className="text-right">{num(d.delivered)}</span></li>
+                  <li className="border-line grid grid-cols-[9.5rem_1fr_4rem] items-center gap-3 border-t pt-2"><span className="text-ink">Delivered</span><span className="text-muted text-[0.8125rem]">{d.delivered ? 'Reported by the TMS' : 'The TMS has not reported a delivery yet'}</span><span className="text-right">{num(d.delivered)}</span></li>
                 </ul>
               </Section>
               <Section title="Failed deliveries by day" note="Day of the failed attempt, India time">{d.ndr_by_day.length ? <Days days={d.ndr_by_day.slice(-8)} /> : <Empty title="No attempt times recorded" />}</Section>
             </div>
-            <div className="grid min-w-0 gap-5 [&>*]:min-w-0 xl:grid-cols-2">
+            <div className="grid min-w-0 gap-x-12 gap-y-10 [&>*]:min-w-0 xl:grid-cols-2">
               <Section title="Speed" note="Medians, from recorded message and TMS times">
                 <dl className="divide-line divide-y">
                   <Line label="NDR read to first message" value={minutes(d.median_first_contact_min)} note={d.contacted_in_30_min === null ? undefined : `${d.contacted_in_30_min}% within 30 minutes`} />
@@ -135,7 +149,7 @@ export default function Analytics() {
             <Section title="By failure reason"><Table rows={d.by_reason} first="Reason" name={(k) => REASON[k] ?? k} /></Section>
             <Section title="By language" note="The language the customer writes in. Until they write, it is the one on file or the usual one for their city."><Table rows={d.by_language} first="Language" name={(k) => LANG[k as keyof typeof LANG] ?? k} /></Section>
             <Section title="By brand"><Table rows={d.by_brand} first="Brand" name={(k) => k} /></Section>
-            <div className="grid min-w-0 gap-5 [&>*]:min-w-0 xl:grid-cols-2">
+            <div className="grid min-w-0 gap-x-12 gap-y-10 [&>*]:min-w-0 xl:grid-cols-2">
               <Section title="What a resolution costs" note="Estimate">
                 <dl className="divide-line divide-y">
                   <Line label="Messages sent" value={`${num(c.messages)} × ${inr(c.message_unit_inr)}`} note="Assumed price per business message. Set MESSAGE_COST_INR to your rate." />

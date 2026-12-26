@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Bot, Check, CircleAlert, ExternalLink, Hand, Play, Send, ShieldCheck, Truck, User, UserRound } from 'lucide-react'
+import { Bot, Check, ChevronRight, CircleAlert, ExternalLink, Hand, Play, Send, ShieldCheck, Truck, User, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, api, useSession, useShipment, type Decision, type Message, type Shipment, type TimelineEvent } from '../api'
-import { Decisions, Receipts, extracted, intents } from '../insight'
+import { Decisions, Receipts, extracted, intents, readBy } from '../insight'
 import { ACTION, HTML_LANG, LANG, OUTCOME, REASON, SLOT, TMS_STATUS, clock, dateTime, day, inr, since } from '../labels'
-import { Button, Dialog, Empty, Failed, Section, Skeleton, Tabs, cx, useToast } from '../ui'
+import { Button, Dialog, Empty, Failed, Skeleton, Tabs, cx, useToast } from '../ui'
 import { StateTag } from './Overview'
 
 /** The feed's own report first, then the status in the latest answer to a change of ours. */
@@ -50,7 +50,7 @@ function useActions(awb: string) {
 function Reading({ e }: { e: TimelineEvent }) {
   const read = e.data as Decision['read']
   const parts = [...intents(read), ...extracted(read)]
-  return <p className="text-muted mt-1 max-w-[85%] text-xs"><span className="text-faint">Read as</span> {parts.length ? [...new Set(parts)].join(', ') : 'not understood'}</p>
+  return <p className="text-muted mt-1 max-w-[85%] text-xs">Read as {parts.length ? [...new Set(parts)].join(', ') : 'not understood'}</p>
 }
 
 function ResumeDialog({ s, run, busy, onClose }: { s: Shipment; run: Run; busy: boolean; onClose: () => void }) {
@@ -87,12 +87,9 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
   }
 
   return (
-    <section aria-label="Conversation" className="border-line bg-card flex min-h-[30rem] flex-col rounded-lg border xl:h-[calc(100dvh-11.5rem)]">
-      <header className="border-line flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
-        <div>
-          <h2 className="text-ink font-semibold">Conversation</h2>
-          <p className="text-muted text-xs">{LANG[s.language]}{!s.last_customer_at && ' (assumed until the customer writes)'}</p>
-        </div>
+    <section aria-label="Conversation" className="flex h-full min-h-[30rem] min-w-0 flex-col">
+      <header className="border-line flex min-h-13 flex-wrap items-center justify-between gap-2 border-b px-4 py-2 sm:px-6">
+        <h2 className="text-ink font-semibold">Conversation <span className="text-muted ml-1 text-[0.8125rem] font-normal">{LANG[s.language]}{!s.last_customer_at && ', assumed until the customer writes'}</span></h2>
         <div className="flex gap-2">
           <a href={`/chat/${s.conversation_id}`} target="_blank" rel="noreferrer" className="text-muted hover:text-ink inline-flex h-9 items-center gap-1.5 px-1 text-[0.8125rem]">Customer view <ExternalLink size={13} /></a>
           {s.opted_out ? null : s.takeover ? (
@@ -103,7 +100,7 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
         </div>
       </header>
 
-      <div ref={box} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" tabIndex={0} role="log" aria-label="Messages">
+      <div ref={box} className="bg-paper/60 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6" tabIndex={0} role="log" aria-label="Messages">
         {!s.messages.length && (
           <Empty title="Not contacted yet" action={!s.opted_out && s.state === 'NEW' && <Button busy={busy} onClick={() => run('start', {}, 'First message sent').catch(() => {})}>Send the first message</Button>}>
             {s.opted_out ? 'This customer has opted out of messages.' : 'The agent will send the first message shortly.'}
@@ -114,21 +111,23 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
           const read = reading(m, i)
           return (
             <div key={m.id} className={cx('flex flex-col', inbound ? 'items-start' : 'items-end')}>
-              <div lang={HTML_LANG[s.language]} className={cx('max-w-[85%] rounded-lg px-3 py-2 break-words whitespace-pre-line', inbound ? 'bg-paper-2 text-ink rounded-bl-sm' : m.sender === 'human' ? 'bg-amber-soft text-ink rounded-br-sm' : 'bg-[#e2e8f2] text-ink rounded-br-sm')}>
+              <div lang={HTML_LANG[s.language]} className={cx('max-w-[85%] rounded-lg px-3 py-2 break-words whitespace-pre-line', inbound ? 'border-line bg-card text-ink rounded-bl-sm border' : m.sender === 'human' ? 'bg-amber-soft text-ink rounded-br-sm' : 'bg-[#dde6f2] text-ink rounded-br-sm')}>
                 {m.text}
               </div>
               {read && <Reading e={read} />}
-              <p className="text-faint mt-0.5 text-2xs">{inbound ? 'Customer' : m.sender === 'human' ? m.by : 'Agent'} · {clock(m.at)}</p>
+              <p className="text-muted mt-0.5 text-2xs">{inbound ? 'Customer' : m.sender === 'human' ? m.by : 'Agent'} · {clock(m.at)}</p>
             </div>
           )
         })}
       </div>
 
       {resuming && <ResumeDialog s={s} run={run} busy={busy} onClose={() => setResuming(false)} />}
-      <footer className="border-line border-t p-3">
+      <footer className="border-line border-t px-4 py-3 sm:px-6">
         {s.opted_out ? (
           <p className="text-muted px-1 py-1.5">This customer said STOP. No one can message them again.</p>
         ) : mine ? (
+          <>
+          {!s.outcomes.includes('RTO_CONFIRMED') && <Tools s={s} run={run} busy={busy} />}
           <form onSubmit={send} className="flex items-end gap-2">
             <textarea
               aria-label="Message to the customer" rows={2} maxLength={1000} value={text}
@@ -138,6 +137,7 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
             />
             <Button type="submit" variant="primary" busy={busy} disabled={!text.trim()}><Send size={14} /> Send</Button>
           </form>
+          </>
         ) : (
           <p className="text-muted flex items-center gap-2 px-1 py-1.5">
             {s.takeover ? <><User size={15} /> {s.takeover.by} has this conversation. The agent is paused.</> : <><Bot size={15} /> The agent answers this customer. Take over to write yourself.</>}
@@ -237,62 +237,96 @@ function ActionDialog({ kind, s, run, busy, onClose }: { kind: 'reattempt' | 'ad
   )
 }
 
-const Item = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="flex justify-between gap-4 py-1.5"><dt className="text-muted shrink-0">{label}</dt><dd className="text-ink text-right break-words">{children}</dd></div>
-)
-
-function Facts({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }) {
+/** Changes an operator can make, next to the message box, once they hold the conversation. */
+function Tools({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }) {
   const [dialog, setDialog] = useState<'reattempt' | 'address' | 'prepaid' | 'rto' | null>(null)
-  const mine = s.takeover?.by === useSession().data?.name
-  const p = s.pending
-  const returned = s.outcomes.includes('RTO_CONFIRMED')
   return (
-    <div className="grid content-start gap-5 md:max-xl:grid-cols-2">
-      <Section title="Customer decision" note={s.outcomes.length ? undefined : 'Nothing confirmed yet'}>
-        {s.outcomes.length > 0 && (
-          <ul className="mb-2 space-y-1.5">
-            {s.outcomes.map((o) => (
-              <li key={o} className="text-ink flex items-start gap-2 font-medium"><Check size={16} className={cx('mt-0.5 shrink-0', o === 'RTO_CONFIRMED' ? 'text-red' : 'text-teal')} />
-                <span>{OUTCOME[o].label}{o === 'REATTEMPT_SCHEDULED' && s.booking && <span className="text-body block font-normal">{day(s.booking.date)}, {SLOT[s.booking.slot].toLowerCase()}. Delivery not yet reported.</span>}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {p && (
-          <div className="border-amber-mark/40 bg-amber-soft/50 rounded-md border px-3 py-2">
-            <p className="text-amber text-xs font-medium">{s.state === 'ACTION_PENDING' ? 'Confirmed by customer, waiting for the TMS' : s.state === 'CONFIRMING_ACTION' ? 'Waiting for the customer to say yes' : 'Collected so far'}</p>
-            <ul className="text-ink mt-1 space-y-0.5">
-              {p.address && <li>{[p.address.line1, p.address.landmark && `near ${p.address.landmark}`, p.address.city, p.address.pincode].filter(Boolean).join(', ')}</li>}
-              {p.reattempt && <li>{[p.reattempt.date && day(p.reattempt.date), p.reattempt.slot && SLOT[p.reattempt.slot].toLowerCase()].filter(Boolean).join(', ')}</li>}
-              {p.prepaid && <li>Pay online instead of cash</li>}
-              {p.rto && <li>Return to seller</li>}
-            </ul>
-          </div>
-        )}
-        {mine && !s.opted_out && !returned && (
-          <div className="border-line mt-3 grid grid-cols-2 gap-2 border-t pt-3">
-            <Button onClick={() => setDialog('reattempt')} disabled={!!s.booking}>Book slot</Button>
-            <Button onClick={() => setDialog('address')}>Fix address</Button>
-            <Button onClick={() => setDialog('prepaid')} disabled={s.payment_mode !== 'COD'}>Go prepaid</Button>
-            <Button variant="danger" onClick={() => setDialog('rto')} disabled={!!s.booking}>Return</Button>
-          </div>
-        )}
-        {!mine && !s.takeover && !returned && !s.opted_out && <p className="text-muted mt-2 text-[0.8125rem]">Take over the conversation to change the shipment yourself.</p>}
-      </Section>
-      <Section title="Shipment">
-        <dl className="divide-line divide-y">
-          <Item label="Customer">{s.name_masked}<span className="text-muted block text-xs">{s.phone_masked}</span></Item>
-          <Item label="Address">{[s.address?.line1, s.address?.landmark && `near ${s.address.landmark}`, s.address?.city, s.address?.pincode].filter(Boolean).join(', ')}</Item>
-          <Item label="Order">{s.item}<span className="text-muted block text-xs">{s.brand}</span></Item>
-          <Item label="Payment">{s.payment_mode === 'COD' ? 'Cash on delivery' : 'Prepaid, link sent by TMS'}, {inr(s.amount)}</Item>
-          <Item label="Courier said">{s.remark || 'Nothing recorded'}</Item>
-          <Item label="Attempt">{s.attempt_no}{s.attempted_at && `, ${dateTime(s.attempted_at)}`}</Item>
-          <Item label="TMS status">{tmsStatus(s)}</Item>
-          {s.next_reminder_at && <Item label="Reminder">{dateTime(s.next_reminder_at)}</Item>}
-        </dl>
-      </Section>
+    <div className="mb-2.5 flex flex-wrap items-center gap-2">
+      <span className="text-muted mr-1 text-[0.8125rem]">Change in the TMS:</span>
+      <Button className="h-8" onClick={() => setDialog('reattempt')} disabled={!!s.booking}>Book slot</Button>
+      <Button className="h-8" onClick={() => setDialog('address')}>Fix address</Button>
+      <Button className="h-8" onClick={() => setDialog('prepaid')} disabled={s.payment_mode !== 'COD'}>Go prepaid</Button>
+      <Button className="h-8" variant="danger" onClick={() => setDialog('rto')} disabled={!!s.booking}>Return</Button>
       {dialog && <ActionDialog kind={dialog} s={s} run={run} busy={busy} onClose={() => setDialog(null)} />}
     </div>
+  )
+}
+
+const slotText = (b: { date?: string; slot?: keyof typeof SLOT }) => [b.date && day(b.date), b.slot && SLOT[b.slot].toLowerCase()].filter(Boolean).join(', ')
+
+/** Agreed or half-agreed details, in words. */
+function pendingText(p: NonNullable<Shipment['pending']>) {
+  return [
+    p.address && [p.address.line1, p.address.landmark && `near ${p.address.landmark}`, p.address.city, p.address.pincode].filter(Boolean).join(', '),
+    p.reattempt && slotText(p.reattempt),
+    p.prepaid && 'Pay online instead of cash',
+    p.rto && 'Return to seller',
+  ].filter(Boolean) as string[]
+}
+
+function Details({ s }: { s: Shipment }) {
+  const items: [string, React.ReactNode][] = [
+    ['Customer', <>{s.name_masked}<span className="text-muted"> · {s.phone_masked}</span></>],
+    ['Address', [s.address?.line1, s.address?.landmark && `near ${s.address.landmark}`, s.address?.city, s.address?.pincode].filter(Boolean).join(', ')],
+    ['Order', <>{s.item}<span className="text-muted"> · {s.brand}</span></>],
+    ['Payment', <>{inr(s.amount)}, {s.payment_mode === 'COD' ? 'cash on delivery' : 'online, link sent by the TMS'}</>],
+    ['Courier said', s.remark || 'Nothing recorded'],
+    ['Failed attempt', <>Number {s.attempt_no}{s.attempted_at && `, ${dateTime(s.attempted_at)}`}</>],
+    ['TMS status', tmsStatus(s)],
+    ...(s.next_reminder_at ? [['Reminder due', dateTime(s.next_reminder_at)] as [string, React.ReactNode]] : []),
+    ...(s.reminder_sent_at ? [['Reminder sent', dateTime(s.reminder_sent_at)] as [string, React.ReactNode]] : []),
+    ['Priority', s.priority.level === 'none' ? 'None, the case is closed' : <>{s.priority.score}<span className="text-muted">: {s.priority.reasons.map((r) => `${r.text.toLowerCase()} +${r.points}`).join(', ')}</span></>],
+    ['Model cost', s.llm.calls ? `${inr(s.llm.cost_inr)} for ${s.llm.calls} ${s.llm.calls === 1 ? 'call' : 'calls'}` : 'No model calls'],
+  ]
+  return (
+    <dl className="divide-line divide-y">
+      {items.map(([k, v]) => <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 py-2 first:pt-0"><dt className="text-muted">{k}</dt><dd className="text-ink break-words">{v}</dd></div>)}
+    </dl>
+  )
+}
+
+type Tab = 'decisions' | 'receipts' | 'timeline' | 'details'
+
+/** Five answers, left to right: what happened, what they want, what we understood, what the TMS did, what comes next. */
+function Story({ s, open }: { s: Shipment; open: (t: Tab) => void }) {
+  const said = [...s.messages].reverse().find((m) => m.sender === 'customer')
+  // A bare "yes" says little, so show the latest message that carried a wish.
+  const read = s.decisions.find((d) => intents(d.read).some((i) => i !== 'yes') || extracted(d.read).length) ?? s.decisions[0]
+  const parts = read ? [...new Set([...intents(read.read), ...extracted(read.read)])] : []
+  const want = read && s.messages.filter((m) => m.sender === 'customer' && m.at <= read.at).at(-1)
+  const r = s.receipts[0]
+  const tms: [string, string, string] = !r
+    ? ['Nothing sent yet', s.state === 'CONFIRMING_ACTION' ? 'Waiting for the customer to say yes' : 'No change without a clear yes', 'text-muted']
+    : r.status === 'accepted'
+      ? [`${ACTION[r.kind]} accepted`, r.resolved_at ? `TMS answered ${since(r.resolved_at)}` : 'Confirmed by the TMS', r.kind === 'rto' ? 'text-red' : 'text-teal']
+      : r.status === 'pending'
+        ? [`${ACTION[r.kind]} not confirmed`, 'Retrying with the same key', 'text-amber']
+        : r.status === 'rejected'
+          ? [`${ACTION[r.kind]} refused`, r.error ?? 'The TMS said no', 'text-red']
+          : [`${ACTION[r.kind]} dropped`, 'A newer failed attempt replaced it', 'text-muted']
+  const agreed = s.booking ? slotText(s.booking) : s.pending ? pendingText(s.pending).join('; ') : ''
+  const cells: { q: string; a: React.ReactNode; note: React.ReactNode; tone?: string; tab: Tab }[] = [
+    { q: 'What happened', a: REASON[s.reason] ?? s.reason, note: `${s.remark ? `${s.remark}. ` : ''}Attempt ${s.attempt_no}, ${since(s.attempted_at)}`, tab: 'details' },
+    { q: 'What the customer said', a: said ? <span lang={HTML_LANG[s.language]}>“{(want ?? said).text}”</span> : 'No reply yet', note: said ? `${LANG[s.language]}, ${since((want ?? said).at)}` : s.contacted_at ? `First message sent ${since(s.contacted_at)}` : 'Not contacted yet', tone: said ? undefined : 'text-muted', tab: 'timeline' },
+    { q: 'What the agent understood', a: parts.length ? parts[0][0].toUpperCase() + parts.join(', ').slice(1) : read ? 'Not understood' : 'Nothing to read yet', note: read ? readBy(read.read) : 'Reads each customer message', tone: read ? undefined : 'text-muted', tab: 'decisions' },
+    { q: 'What the TMS did', a: tms[0], note: tms[1], tone: tms[2], tab: 'receipts' },
+    { q: 'What comes next', a: s.needs_human?.action ?? s.next_action, note: s.needs_human?.reason ?? (agreed || (s.takeover ? `With ${s.takeover.by}` : 'No action needed from the desk')), tone: s.needs_human ? 'text-amber' : undefined, tab: 'details' },
+  ]
+  return (
+    <ol className="border-line max-lg:divide-line grid border-b max-lg:divide-y lg:grid-cols-5">
+      {cells.map((c, i) => (
+        <li key={c.q} className="relative min-w-0">
+          <button type="button" onClick={() => open(c.tab)} className="hover:bg-paper flex h-full w-full flex-col px-4 py-3 text-left -outline-offset-2 transition-colors sm:px-6 lg:px-5 lg:first:pl-6">
+            <span className="text-muted block text-xs">{c.q}</span>
+            <span className={cx('mt-0.5 line-clamp-2 font-medium', c.tone ?? 'text-ink')}>{c.a}</span>
+            <span className="text-muted mt-0.5 line-clamp-2 text-xs">{c.note}</span>
+          </button>
+          {i < cells.length - 1 && (
+            <svg aria-hidden="true" viewBox="0 0 10 100" preserveAspectRatio="none" className="text-line-2 pointer-events-none absolute inset-y-0 -right-[5px] z-10 h-full w-2.5 max-lg:hidden"><path d="M1 0 9 50 1 100" fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke" /></svg>
+          )}
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -300,35 +334,53 @@ export function Workspace() {
   const { awb = '' } = useParams()
   const { data: s, error, isPending, refetch } = useShipment(awb)
   const { run, busy } = useActions(awb)
-  const [tab, setTab] = useState<'decisions' | 'receipts' | 'timeline'>('decisions')
-  const back = <Link to="/queue" className="text-muted hover:text-ink mb-3 inline-flex items-center gap-1.5"><ArrowLeft size={14} /> Queue</Link>
+  const [tab, setTab] = useState<Tab>('decisions')
+  const panel = useRef<HTMLElement>(null)
+  const bar = (children?: React.ReactNode) => (
+    <div className="border-line flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 sm:px-6">
+      <Link to="/queue" className="text-muted hover:text-ink text-[0.8125rem] hover:underline">Queue</Link><ChevronRight size={13} className="text-faint" aria-hidden="true" />
+      {children}
+    </div>
+  )
 
   if (error && !s)
-    return <>{back}{error instanceof ApiError && error.status === 404 ? <Empty title="No shipment with that AWB">It may not have been read from the TMS yet.</Empty> : <Failed error={error} retry={refetch} />}</>
-  if (isPending) return <>{back}<Skeleton className="mb-5 h-14" /><div className="grid gap-5 xl:grid-cols-[17rem_1fr_24rem]"><Skeleton className="h-96" /><Skeleton className="h-96" /><Skeleton className="h-96" /></div></>
+    return <>{bar()}{error instanceof ApiError && error.status === 404 ? <Empty title="No shipment with that AWB">It may not have been read from the TMS yet.</Empty> : <div className="p-6"><Failed error={error} retry={refetch} /></div>}</>
+  if (isPending) return <>{bar()}<div className="space-y-5 p-6"><Skeleton className="h-16" /><div className="grid gap-5 xl:grid-cols-[1fr_26rem]"><Skeleton className="h-96" /><Skeleton className="h-96" /></div></div></>
 
+  const open = (t: Tab) => {
+    setTab(t)
+    if (panel.current && panel.current.getBoundingClientRect().top > innerHeight * 0.7) panel.current.scrollIntoView({ behavior: 'smooth' })
+  }
   return (
-    <>
-      {back}
-      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-ink font-mono text-lg font-medium">{s.awb}</h1>
-        <StateTag state={s.state} takeover={s.takeover} />
-        <span>{REASON[s.reason] ?? s.reason}, failed {since(s.attempted_at)}</span>
-        <span className="sm:ml-auto"><span className="text-muted">Next: </span><span className="text-ink font-medium">{s.next_action}</span></span>
-      </div>
-      {s.needs_human && (
-        <div className="border-amber-mark/50 bg-amber-soft text-amber mb-5 flex items-center gap-2 rounded-lg border px-4 py-2.5 font-medium"><CircleAlert size={16} className="shrink-0" /> {s.needs_human.reason}. {s.needs_human.action}.</div>
+    <div className="flex flex-col xl:h-dvh">
+      {bar(
+        <>
+          <h1 className="text-ink font-mono text-[0.9375rem] font-medium">{s.awb}</h1>
+          <StateTag state={s.state} takeover={s.takeover} desk={!!s.needs_human} />
+          <span className="text-muted text-[0.8125rem] sm:ml-auto">{s.name_masked}, {s.city} · {s.brand} · {inr(s.amount)} {s.payment_mode === 'COD' ? 'COD' : 'online'}</span>
+        </>,
       )}
-      <div className="grid items-start gap-5 xl:grid-cols-[17rem_minmax(0,1fr)_24rem]">
-        <div className="order-2 xl:order-1"><Facts s={s} run={run} busy={busy} /></div>
-        <div className="order-1 min-w-0 xl:order-2"><Conversation s={s} run={run} busy={busy} /></div>
-        <section aria-label="History" className="border-line bg-card order-3 rounded-lg border xl:h-[calc(100dvh-11.5rem)] xl:overflow-y-auto">
-          <div className="border-line bg-card sticky top-0 z-20 border-b px-2 pt-1">
-            <Tabs label="History" value={tab} onChange={setTab} items={[{ key: 'decisions', label: 'Decisions', count: s.decisions.length }, { key: 'receipts', label: 'TMS receipts', count: s.receipts.length }, { key: 'timeline', label: 'Timeline' }]} />
+      {s.needs_human && (
+        <p role="status" className="bg-amber-soft text-amber flex items-center gap-2 px-4 py-2 font-medium sm:px-6"><CircleAlert size={16} className="shrink-0" /> {s.needs_human.reason}. {s.needs_human.action}.</p>
+      )}
+      <Story s={s} open={open} />
+      <div className="grid min-h-0 flex-1 xl:grid-cols-[minmax(0,1fr)_27rem]">
+        <div className="min-h-0 min-w-0 max-xl:h-[36rem]"><Conversation s={s} run={run} busy={busy} /></div>
+        <section ref={panel} aria-label="Record" className="border-line min-h-0 min-w-0 max-xl:border-t xl:overflow-y-auto xl:border-l">
+          <div className="border-line bg-card sticky top-0 z-20 flex min-h-13 items-end border-b px-2 max-xl:static">
+            <Tabs label="Record" value={tab} onChange={setTab} items={[{ key: 'decisions', label: 'Decisions', count: s.decisions.length }, { key: 'receipts', label: 'TMS receipts', count: s.receipts.length }, { key: 'timeline', label: 'Timeline' }, { key: 'details', label: 'Details' }]} />
           </div>
-          <div className="p-4">{tab === 'decisions' ? <Decisions items={s.decisions} /> : tab === 'receipts' ? <Receipts items={s.receipts} /> : <Timeline events={[...s.timeline].reverse()} />}</div>
+          <div className="p-4 sm:px-5">
+            {tab === 'decisions' ? <Decisions items={s.decisions} /> : tab === 'receipts' ? <Receipts items={s.receipts} /> : tab === 'timeline' ? <Timeline events={[...s.timeline].reverse()} /> : (
+              <>
+                {s.pending && <div className="border-amber-mark/50 bg-amber-soft/60 mb-4 rounded-md border px-3 py-2"><p className="text-amber text-xs font-medium">{s.state === 'ACTION_PENDING' ? 'Confirmed by the customer, waiting for the TMS' : s.state === 'CONFIRMING_ACTION' ? 'Waiting for the customer to say yes' : 'Collected so far'}</p>{pendingText(s.pending).map((t) => <p key={t} className="text-ink mt-0.5">{t}</p>)}</div>}
+                {s.outcomes.length > 0 && <ul className="mb-4 space-y-1">{s.outcomes.map((o) => <li key={o} className="text-ink flex items-start gap-2 font-medium"><Check size={16} className={cx('mt-0.5 shrink-0', o === 'RTO_CONFIRMED' ? 'text-red' : 'text-teal')} />{OUTCOME[o].label}{o === 'REATTEMPT_SCHEDULED' && s.booking && `: ${slotText(s.booking)}. Delivery not reported yet.`}</li>)}</ul>}
+                <Details s={s} />
+              </>
+            )}
+          </div>
         </section>
       </div>
-    </>
+    </div>
   )
 }
