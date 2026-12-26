@@ -1,9 +1,10 @@
-"""Two conversation sets written by a tester who had not seen the code or the tuning cases.
+"""Conversation sets written by a tester who had not seen the code or the tuning cases.
 
 First run, before anything was changed because of them (language rules only, no model):
   set 1  102 of 111, one wrong address write ("21 not 12")
   set 2   91 of 100, no wrong write, nine missed
-The defects they found are now fixed, so from here on both sets are regression tests, not a measure of
+  set 3  195 of 240, 13 wrong writes, 32 missed (English 47, Hinglish 49, Hindi 49, Tamil 50 of 60)
+The defects they found are now fixed, so from here on these sets are regression tests, not a measure of
 unseen accuracy. Run `python -m tests.test_heldout` from backend/ for the counts."""
 
 import json
@@ -57,9 +58,17 @@ def run(name: str) -> dict:
     out = {"total": 0, "passed": 0, "wrong": [], "missed": [], "spoke_after_stop": []}
     for c in load(name):
         x = lab.simulate(c["turns"], c["reason"], c["language"])
-        want, got = wanted(c["expect"]), written(x)
-        wrong = [g for g in got if not any(same(w, g) for w in want)] or got[len(want) :]
-        missed = [w for w in want if not any(same(w, g) for g in got)]
+        got, best = written(x), None
+        for writes in (
+            c["expect"]["writes"],
+            *c["expect"].get("also", []),
+        ):  # some cases have two right answers
+            want = wanted({**c["expect"], "writes": writes})
+            wrong = [g for g in got if not any(same(w, g) for w in want)] or got[len(want) :]
+            missed = [w for w in want if not any(same(w, g) for g in got)]
+            if best is None or len(wrong + missed) < len(best[0] + best[1]):
+                best = wrong, missed
+        wrong, missed = best
         stop = "opt-out" in x["writes"] and any(x["replies"][-1:][0]) and len(c["turns"]) > 1
         out["total"] += 1
         out["passed"] += not (wrong or missed)
@@ -81,6 +90,11 @@ def test_set_two_writes_only_what_was_agreed():
     assert r["wrong"] == [] and r["missed"] == ["hi-08"]
 
 
+def test_set_three_writes_only_what_was_agreed():
+    r = run("set3.jsonl")
+    assert r["passed"] == r["total"] == 240, r
+
+
 if __name__ == "__main__":
-    for name in ("set1.jsonl", "set2.jsonl"):
+    for name in ("set1.jsonl", "set2.jsonl", "set3.jsonl"):
         print(name, run(name))
