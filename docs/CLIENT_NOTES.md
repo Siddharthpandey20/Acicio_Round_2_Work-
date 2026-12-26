@@ -21,7 +21,7 @@
 
 ## Questions for Dellivery
 
-1. Can a booked re-attempt be moved or cancelled through the TMS? Today a change goes to the desk.
+1. May the agent move a booked re-attempt? The sandbox accepts a second booking and replaces the first, but does the courier hub see the change in time? Until we know, a change goes to the desk.
 2. Does an address update alone put the parcel on the next run, or is a slot always needed? We offer one.
 3. Which status means delivered? Rescue rate cannot be proven without it.
 4. Are there quiet hours? "Within 30 minutes" can mean 11 pm. We have not assumed any.

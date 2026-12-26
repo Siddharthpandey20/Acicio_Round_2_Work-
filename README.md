@@ -16,7 +16,7 @@ When a cash-on-delivery attempt fails, this agent messages the customer in Engli
 1. **It never says "done" on hope.** The TMS can apply a write and still answer 500. Every write is stored with its idempotency key before it is sent, retried with the same key, and read back if the answer was lost. Until the TMS accepts it, the customer is told it is not confirmed yet.
 2. **It cannot double-book.** One re-attempt per failed delivery, enforced in storage. A changed mind after booking goes to the desk, not to a second courier.
 3. **Every decision is visible.** Each customer message shows how it was read, by which engine, and what the TMS answered.
-4. **Rules first, model second.** A deterministic engine reads every message. A language model is asked only when the rules are unsure, sees redacted text, and never writes to the customer.
+4. **Rules first, model second.** A deterministic engine reads every message. A language model is asked only when the rules are unsure, sees only everyday words, and never writes to the customer or releases a TMS write.
 5. **Honest numbers.** "Fixed", "delivered" and "returned" are separate. Estimates are labelled, and savings are not claimed.
 
 ## Run it locally
@@ -47,7 +47,15 @@ cd backend && pytest -q                       # unit, conversation, failure and 
 python scripts/run_eval.py --ndr ndr_events.jsonl --conversations sample_conversations.jsonl
 ```
 
-`run_eval.py` plays all 300 gold conversations through the real evaluator endpoints with 10% failed calls and 10% lost responses, then checks what reached the TMS. The last result is in `backend/app/eval_report.json` and on the Analytics page. It runs against the local stand-in, and the pack's conversations are templated, so treat it as a regression gate, not as a forecast of real customers.
+Against the real sandbox:
+
+```bash
+python scripts/live_check.py                  # or --app https://HOST for a deployed copy
+```
+
+`live_check.py` runs 13 scenarios in four languages through the two evaluator endpoints, on fresh sandbox shipments, and checks what the TMS recorded. On 26 Dec 2026 all 13 passed.
+
+`run_eval.py` plays all 300 gold conversations through the real evaluator endpoints with 10% failed calls and 10% lost responses, then checks what reached the TMS. The last result is in `backend/app/eval_report.json` and on the Analytics page. It runs against the local stand-in, whose answers copy the shapes recorded from the sandbox, and the pack's conversations are templated, so treat it as a regression gate, not as a forecast of real customers.
 
 ## Deploy
 

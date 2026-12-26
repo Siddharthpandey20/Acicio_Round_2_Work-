@@ -45,7 +45,7 @@ The last minute of calls is kept in the store, so all processes share one count.
 - Names, phones, addresses, message text and TMS keys are encrypted at rest (Fernet).
 - Phones are matched by keyed hash, so STOP covers all of a customer's shipments.
 - The console shows masked names and phones. Desk staff do see addresses and chats, because they need them.
-- Address messages are handled by rules in our own process. Other text is redacted before a model sees it.
+- Address messages are handled by rules in our own process. For other text, a model sees only words from a fixed everyday vocabulary. Anything else, such as a name or a place, is replaced with `[WORD]`.
 - Request bodies are never logged. Validation errors do not echo input. Access logs are off because chat links are secrets.
 
 ## Choices worth explaining
@@ -64,4 +64,8 @@ The last minute of calls is kept in the store, so all processes share one count.
 - Chat is a web page. A real WhatsApp channel needs an approved sender and templates.
 - Romanised Tamil is understood, but answered in Tamil script.
 - Deliveries and final RTO rates appear only if the TMS reports them.
-- Slot start times (9:00, 12:00, 16:00) are our assumption; the brief gives only the names.
+- For today, a slot is offered until 10:00, 14:00 and 18:00. The hours are our assumption: the brief gives only slot names, and the TMS accepts a slot that is already over.
+- What the live sandbox does, checked on 26 Dec 2026: a second re-attempt silently replaces the first and both stay in the timeline, and it is accepted even after an RTO. So the TMS will not stop a double booking. This app has to.
+- The pincode check returns no city. We take it from the postal prefix, else keep the city on file.
+- STOP applies to the phone number. The exception is NDRs made with `POST /v1/sandbox/ndr`: they all share one template phone, so there it applies to the shipment.
+- A model is tested only with stubbed answers. No model key was available while building.
