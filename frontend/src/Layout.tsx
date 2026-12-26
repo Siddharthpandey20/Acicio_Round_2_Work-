@@ -1,46 +1,52 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, LayoutDashboard, ListFilter, MessagesSquare, Pencil, SlidersHorizontal } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowUpRight, BarChart3, LayoutDashboard, ListFilter, LogOut, MessagesSquare, Settings2 } from 'lucide-react'
 import { Suspense, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
-import { ApiError, api, operator, passcode, useOverview, useSystem } from './api'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { ApiError, api, useOverview, useSession, useSystem } from './api'
 import { ago } from './labels'
-import { Button, Dialog, Logo, Skeleton, cx } from './ui'
+import { Button, Failed, Skeleton, Wordmark, cx } from './ui'
 
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
   { to: '/queue', label: 'Queue', icon: ListFilter },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/brands', label: 'Brand rules', icon: SlidersHorizontal },
-  { to: '/try', label: 'Try as customer', icon: MessagesSquare },
+  { to: '/settings', label: 'Settings', icon: Settings2 },
 ]
 
-function Gate({ onDone }: { onDone: () => void }) {
-  const [value, setValue] = useState('')
+function SignIn({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    const body = Object.fromEntries(new FormData(e.currentTarget))
     setBusy(true)
-    passcode.set(value)
+    setError('')
     try {
-      await api('/ops/session')
+      await api('/ops/login', { body })
       onDone()
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? 'That passcode is not right.' : (err as Error).message)
+      setError((err as Error).message)
+      setBusy(false)
     }
-    setBusy(false)
   }
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
-      <form onSubmit={submit} className="border-line bg-card w-full max-w-xs rounded-lg border p-6">
-        <Logo size={36} />
-        <h1 className="text-ink mt-4 text-lg font-semibold">Dellivery Rescue Desk</h1>
-        <label className="mt-4 block">
-          <span className="text-ink mb-1 block font-medium">Desk passcode</span>
-          <input className="field" type="password" autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
-        </label>
-        {error && <p role="alert" className="text-red mt-2">{error}</p>}
-        <Button type="submit" variant="primary" busy={busy} className="mt-4 w-full">Open the desk</Button>
+    <main className="mx-auto grid min-h-dvh w-full max-w-4xl content-center gap-10 px-5 py-10 md:grid-cols-[1fr_20rem] md:items-center md:gap-16">
+      <div>
+        <Wordmark dark />
+        <h1 className="text-ink mt-8 max-w-md text-2xl leading-snug font-semibold tracking-[-0.01em]">Failed deliveries, settled with the customer before the parcel turns back.</h1>
+        <p className="mt-3 max-w-md">The agent writes to the customer in English, Hindi, Hinglish or Tamil, agrees one change, and reports it only after the TMS accepts it.</p>
+        <Link to="/demo" className="border-line-2 bg-card text-ink hover:border-ink-3 mt-6 inline-flex h-10 items-center gap-2 rounded-md border px-4 font-medium"><MessagesSquare size={16} /> Chat as a customer</Link>
+        <p className="text-muted mt-2 text-[0.8125rem]">Open to everyone. Uses a test parcel in the TMS sandbox.</p>
+      </div>
+      <form onSubmit={submit} className="border-line bg-card rounded-lg border p-6">
+        <h2 className="text-ink text-base font-semibold">Operator sign-in</h2>
+        <label className="mt-4 block"><span className="text-ink mb-1 block font-medium">Your name</span>
+          <input className="field" name="name" required maxLength={40} autoComplete="name" /></label>
+        <p className="text-muted mt-1 text-xs">Recorded with everything you change.</p>
+        <label className="mt-3 block"><span className="text-ink mb-1 block font-medium">Desk passcode</span>
+          <input className="field" name="passcode" type="password" required maxLength={200} autoComplete="current-password" /></label>
+        {error && <p role="alert" className="text-red mt-3">{error}</p>}
+        <Button type="submit" variant="primary" busy={busy} className="mt-4 w-full">Sign in</Button>
       </form>
     </main>
   )
@@ -49,47 +55,52 @@ function Gate({ onDone }: { onDone: () => void }) {
 function Health() {
   const { data } = useSystem()
   if (!data) return null
-  const { tms } = data
-  const [dot, text] = !tms.connected
-    ? ['bg-amber-mark', 'TMS key not set']
+  const { tms, llm } = data
+  const [tmsOk, tmsText] = !tms.connected
+    ? [false, 'TMS key not set']
     : !tms.live
-      ? ['bg-amber-mark', 'Local test TMS, not live']
-    : tms.error
-      ? ['bg-amber-mark', 'TMS not answering, retrying']
-      : ['bg-teal-bright', tms.last_full_pass_at ? `TMS synced ${ago(tms.last_full_pass_at)} ago`.replace('just now ago', 'just now') : 'Reading NDRs from TMS']
+      ? [false, 'Local test TMS, not live']
+      : tms.error
+        ? [false, 'TMS not answering, retrying']
+        : [true, tms.last_full_pass_at ? `TMS read ${ago(tms.last_full_pass_at)} ago`.replace('just now ago', 'just now') : 'Reading NDRs from the TMS']
+  const [llmOk, llmText] = !llm.provider ? [null, 'Replies by rules only'] : llm.paused ? [false, 'Language model paused, rules working'] : llm.verified ? [true, 'Language model answering'] : [null, 'Language model not used yet']
   return (
-    <p className="flex items-center gap-2 text-xs text-white/70">
-      <span className={cx('size-1.5 rounded-full', dot)} /> {text}
-    </p>
+    <ul className="space-y-1 text-xs text-white/75">
+      {([[tmsOk, tmsText], [llmOk, llmText]] as const).map(([ok, text]) => (
+        <li key={text} className="flex items-center gap-2"><span className={cx('size-1.5 shrink-0 rounded-full', ok === null ? 'bg-white/40' : ok ? 'bg-teal-bright' : 'bg-amber-mark')} /> {text}</li>
+      ))}
+    </ul>
   )
 }
 
 export function Layout() {
   const queries = useQueryClient()
+  const { data, error, isPending, refetch } = useSession()
+  if (error instanceof ApiError && error.status === 401) return <SignIn onDone={() => queries.resetQueries()} />
+  if (isPending) return null
+  if (!data) return <main className="mx-auto max-w-lg p-6"><Failed error={error as Error} retry={refetch} /></main>
+  return <Desk name={data.name} />
+}
+
+function Desk({ name }: { name: string }) {
+  const queries = useQueryClient()
   const { pathname } = useLocation()
-  const session = useQuery({ queryKey: ['session'], queryFn: () => api('/ops/session'), retry: false, staleTime: Infinity })
-  const locked = session.error instanceof ApiError && session.error.status === 401
   const { data } = useOverview('pilot')
-  const [name, setName] = useState(operator.get())
-  const [editing, setEditing] = useState(false)
-
-  if (locked) return <Gate onDone={() => queries.invalidateQueries()} />
-
+  const signOut = async () => {
+    await api('/ops/logout', { method: 'POST' }).catch(() => {})
+    queries.clear()
+    queries.resetQueries({ queryKey: ['session'] })
+    location.assign('/')
+  }
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[13.5rem_minmax(0,1fr)]">
       <a href="#main" className="bg-ink sr-only z-50 rounded px-3 py-2 text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
       <aside className="bg-ink sticky top-0 z-30 text-white lg:flex lg:h-dvh lg:flex-col">
         <div className="flex items-center justify-between px-4 pt-3 lg:pt-5 lg:pb-5">
-          <NavLink to="/" className="flex items-center gap-2.5">
-            <Logo />
-            <span className="leading-tight">
-              <span className="block text-[0.9375rem] font-semibold">Rescue Desk</span>
-              <span className="block text-2xs text-white/60">Dellivery NDR</span>
-            </span>
-          </NavLink>
-          <button className="flex items-center gap-1.5 text-xs text-white/70 lg:hidden" onClick={() => setEditing(true)}>{name} <Pencil size={11} /></button>
+          <NavLink to="/"><Wordmark /></NavLink>
+          <button type="button" className="flex items-center gap-1.5 text-xs text-white/75 lg:hidden" onClick={signOut}>Sign out <LogOut size={13} /></button>
         </div>
-        <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:py-0">
+        <nav aria-label="Main" className="flex gap-0.5 overflow-x-auto px-2 py-2 sm:gap-1 lg:flex-col lg:py-0">
           {NAV.map(({ to, label, icon: Icon }) => {
             const active = to === '/' ? pathname === '/' : pathname.startsWith(to) || (to === '/queue' && pathname.startsWith('/shipments'))
             return (
@@ -97,21 +108,25 @@ export function Layout() {
                 key={to}
                 to={to}
                 aria-current={active ? 'page' : undefined}
-                className={cx('flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 whitespace-nowrap transition-colors', active ? 'bg-white/12 font-medium text-white' : 'text-white/70 hover:bg-white/6 hover:text-white')}
+                className={cx('flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 whitespace-nowrap transition-colors', active ? 'bg-white/12 font-medium text-white' : 'text-white/75 hover:bg-white/6 hover:text-white')}
               >
-                <Icon size={16} strokeWidth={1.9} /> {label}
+                <Icon size={16} strokeWidth={1.9} className="max-sm:hidden" /> {label}
                 {to === '/queue' && !!data?.needs_human && (
-                  <span title="Conversations that need the desk" className="ml-auto rounded bg-amber-soft px-1.5 text-xs font-semibold text-amber">{data.needs_human.toLocaleString('en-IN')}</span>
+                  <span title="Conversations that need the desk" className="bg-amber-soft text-amber ml-auto rounded px-1.5 text-xs font-semibold">{data.needs_human.toLocaleString('en-IN')}</span>
                 )}
               </NavLink>
             )
           })}
+          <a href="/demo" target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 whitespace-nowrap text-white/75 hover:bg-white/6 hover:text-white">
+            <MessagesSquare size={16} strokeWidth={1.9} className="max-sm:hidden" /> Customer demo <ArrowUpRight size={13} className="text-white/50 lg:ml-auto" />
+          </a>
         </nav>
         <div className="mt-auto hidden border-t border-white/10 px-4 py-4 lg:block">
-          <button onClick={() => setEditing(true)} className="mb-2 flex items-center gap-1.5 font-medium text-white" aria-label={`Working as ${name}. Change name`}>
-            {name} <Pencil size={12} className="text-white/50" />
-          </button>
           <Health />
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="truncate font-medium">{name}</span>
+            <button type="button" onClick={signOut} className="flex shrink-0 items-center gap-1.5 text-xs text-white/75 hover:text-white">Sign out <LogOut size={13} /></button>
+          </div>
         </div>
       </aside>
 
@@ -120,23 +135,6 @@ export function Layout() {
           <Outlet />
         </Suspense>
       </main>
-
-      {editing && (
-        <Dialog title="Your name on the desk" onClose={() => setEditing(false)}>
-          <form
-            method="dialog"
-            onSubmit={(e) => {
-              const value = String(new FormData(e.currentTarget).get('name')).trim() || 'Desk 1'
-              operator.set(value)
-              setName(value)
-            }}
-          >
-            <p className="text-muted mb-3">Shown to colleagues and recorded in each shipment's timeline when you take over.</p>
-            <input name="name" className="field" defaultValue={name} maxLength={40} aria-label="Name" autoFocus />
-            <Button type="submit" variant="primary" className="mt-4 w-full">Save name</Button>
-          </form>
-        </Dialog>
-      )}
     </div>
   )
 }

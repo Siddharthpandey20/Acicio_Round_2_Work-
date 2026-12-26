@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useOverview, useSystem, type Breakdown, type Scope } from '../api'
-import { LANG, OUTCOME, REASON, day, inr, minutes, num, pct } from '../labels'
+import { LANG, OUTCOME, REASON, day, inr, minutes, num } from '../labels'
 import { Bar, Empty, Failed, PageHead, Section, Skeleton, cx } from '../ui'
 import { ScopePicker } from './Overview'
 
@@ -33,17 +33,17 @@ function Days({ days }: { days: { date: string; total: number; reasons: Record<s
 function Table({ rows, name, first }: { rows: Breakdown[]; name: (k: string) => string; first: string }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[34rem] text-left">
+      <table className="w-full min-w-[44rem] text-left">
         <thead className="text-faint text-xs"><tr className="border-line border-b">
           <th className="py-2 pr-3 font-medium">{first}</th>
-          {['Shipments', 'Contacted', 'Replied', 'Fixed', 'Returns'].map((h) => <th key={h} className="px-3 py-2 text-right font-medium">{h}</th>)}
-          <th className="px-3 py-2 font-medium">Fixed, of replied</th><th className="py-2 pl-3 text-right font-medium">Median time to fix</th>
+          {['Shipments', 'Contacted', 'Replied', 'Resolved', 'Re-attempt set', 'Returns'].map((h) => <th key={h} className="px-3 py-2 text-right font-medium">{h}</th>)}
+          <th className="px-3 py-2 font-medium">Resolved, of replied</th><th className="py-2 pl-3 text-right font-medium">Median to resolve</th>
         </tr></thead>
         <tbody className="divide-line divide-y">
           {rows.map((r) => (
             <tr key={r.key}>
               <th scope="row" className="text-ink py-2 pr-3 font-medium whitespace-nowrap">{name(r.key)}</th>
-              {[r.total, r.contacted, r.replied, r.fixed, r.returned].map((n, i) => <td key={i} className="px-3 py-2 text-right">{num(n)}</td>)}
+              {[r.total, r.contacted, r.replied, r.fixed, r.booked, r.returned].map((n, i) => <td key={i} className="px-3 py-2 text-right">{num(n)}</td>)}
               <td className="w-44 px-3 py-2">{r.fix_rate_of_replied === null ? <span className="text-faint">No replies yet</span> : <span className="flex items-center gap-2"><Bar value={r.fix_rate_of_replied} max={100} tone="teal" /><span className="w-12 text-right">{Math.round(r.fix_rate_of_replied)}%</span></span>}</td>
               <td className="py-2 pl-3 text-right whitespace-nowrap">{minutes(r.median_resolve_min)}</td>
             </tr>
@@ -96,15 +96,17 @@ export default function Analytics() {
   const head = <PageHead title="Analytics" sub="Calculated from recorded events. Estimates are labelled."><ScopePicker value={scope} onChange={setScope} /></PageHead>
   if (error && !d) return <>{head}<Failed error={error} retry={refetch} /></>
   if (isPending) return <>{head}<div className="grid gap-5 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div></>
+  const demo = d.replayed > 0
   const maxOutcome = Math.max(1, ...d.outcomes.map((o) => o.count))
   const c = d.cost
   return (
     <>
       {head}
+      {demo && <p className="bg-amber-soft text-amber mb-5 rounded-md px-4 py-2.5">Includes demo data: {num(d.replayed)} shipments have customer replies replayed from the pilot pack, sent within seconds. Reply, speed and resolution figures are not a forecast.</p>}
       <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
         {!d.total ? <Section title="No shipments in this view"><Empty title="Nothing to analyse yet">Numbers appear once shipments are read from the TMS.</Empty></Section> : (
           <>
-            <div className="grid min-w-0 items-start gap-5 [&>*]:min-w-0 xl:grid-cols-2">
+            <div className="grid min-w-0 gap-5 [&>*]:min-w-0 xl:grid-cols-2">
               <Section title="Where every shipment stands" note="A booked re-attempt is not a delivery. Deliveries are counted only when the TMS reports them.">
                 <ul className="space-y-2">
                   {d.outcomes.map((o) => (
@@ -115,23 +117,36 @@ export default function Analytics() {
               </Section>
               <Section title="Failed deliveries by day" note="Day of the failed attempt, India time">{d.ndr_by_day.length ? <Days days={d.ndr_by_day.slice(-8)} /> : <Empty title="No attempt times recorded" />}</Section>
             </div>
+            <div className="grid min-w-0 gap-5 [&>*]:min-w-0 xl:grid-cols-2">
+              <Section title="Speed" note="Medians, from recorded message and TMS times">
+                <dl className="divide-line divide-y">
+                  <Line label="NDR read to first message" value={minutes(d.median_first_contact_min)} note={d.contacted_in_30_min === null ? undefined : `${d.contacted_in_30_min}% within 30 minutes`} />
+                  <Line label="First message to customer's first reply" value={minutes(d.median_first_reply_min)} note={d.reply_rate === null ? undefined : `${d.reply_rate}% of contacted customers replied. The desk reached about 35% by phone (client figure).`} />
+                  <Line label="First message to resolution" value={minutes(d.median_resolve_min)} note="Until the TMS accepted a change. Client target: 2 h" />
+                </dl>
+              </Section>
+              <Section title="Who read the messages, and what reached the desk">
+                <dl className="divide-line divide-y">
+                  <Line label="Customer messages read" value={num(d.reading.turns)} note={d.reading.model_calls ? `Language model asked for ${num(d.reading.model_calls)}, failed ${num(d.reading.model_failed)} times. Rules answered then.` : 'All read by rules. The language model has not been asked.'} />
+                  {d.desk_reasons.map((r) => <Line key={r.key} label={r.key} value={num(r.count)} />)}
+                </dl>
+              </Section>
+            </div>
             <Section title="By failure reason"><Table rows={d.by_reason} first="Reason" name={(k) => REASON[k] ?? k} /></Section>
             <Section title="By language" note="The language the customer writes in. Until they write, it is the one on file or the usual one for their city."><Table rows={d.by_language} first="Language" name={(k) => LANG[k as keyof typeof LANG] ?? k} /></Section>
             <Section title="By brand"><Table rows={d.by_brand} first="Brand" name={(k) => k} /></Section>
-            <div className="grid min-w-0 items-start gap-5 [&>*]:min-w-0 xl:grid-cols-2">
-              <Section title="What a fix costs" note="Estimate">
+            <div className="grid min-w-0 gap-5 [&>*]:min-w-0 xl:grid-cols-2">
+              <Section title="What a resolution costs" note="Estimate">
                 <dl className="divide-line divide-y">
                   <Line label="Messages sent" value={`${num(c.messages)} × ${inr(c.message_unit_inr)}`} note="Assumed price per business message. Set MESSAGE_COST_INR to your rate." />
                   <Line label="Language model" value={inr(c.llm_inr)} note="Token usage at the configured price" />
-                  <Line label="Cost per fix" value={c.per_fix_inr === null ? 'No fixes yet' : inr(c.per_fix_inr)} note={`All messages, including to people who never replied. Ritu's limit is ${inr(c.target_inr)}.`} strong />
+                  <Line label="Cost per resolved shipment" value={c.per_fix_inr === null ? 'None yet' : inr(c.per_fix_inr)} note={`All messages, including to people who never replied. Ritu's limit is ${inr(c.target_inr)}.`} strong />
                 </dl>
               </Section>
               <Section title="What returns cost" note={`Estimate, at ${inr(c.rto_cost_inr[0])} to ${inr(c.rto_cost_inr[1])} per return (client figure)`}>
                 <dl className="divide-line divide-y">
                   <Line label="Returns customers confirmed" value={`${inr(c.rto_exposure_inr[0])} to ${inr(c.rto_exposure_inr[1])}`} note={`${num(d.rto_confirmed)} shipments`} />
-                  <Line label="Return cost riding on fixed shipments" value={`${inr(c.at_stake_inr[0])} to ${inr(c.at_stake_inr[1])}`} note={`${num(d.fixed)} shipments. Not a saving: it is only avoided if the parcels are delivered.`} />
-                  <Line label="Customers who replied" value={pct(d.reply_rate)} note="Of those contacted. The desk reached about 35% by phone (client figure)." />
-                  <Line label="Contacted within 30 min of reading the NDR" value={pct(d.contacted_in_30_min)} note={`Median: ${minutes(d.median_first_contact_min).toLowerCase()}`} />
+                  <Line label="Return cost riding on resolved shipments" value={`${inr(c.at_stake_inr[0])} to ${inr(c.at_stake_inr[1])}`} note={`${num(d.fixed)} shipments. Not a saving: it is only avoided if the parcels are delivered.`} />
                 </dl>
               </Section>
             </div>

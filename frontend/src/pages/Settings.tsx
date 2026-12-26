@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, type Brand, type Lang } from '../api'
-import { LANG } from '../labels'
+import { api, useSystem, type Brand, type Lang } from '../api'
+import { LANG, MODEL_STATUS, dateTime, num } from '../labels'
 import { Button, Empty, Failed, PageHead, Section, Skeleton, cx, useToast } from '../ui'
 
 const ACTIONS: { key: keyof Brand['actions']; label: string; off: string }[] = [
@@ -52,21 +52,54 @@ function Form({ brand }: { brand: Brand }) {
   )
 }
 
-export default function Brands() {
+const Status = ({ ok, children }: { ok: boolean | null; children: React.ReactNode }) => (
+  <span className="text-ink inline-flex items-center gap-2 font-medium"><span aria-hidden="true" className={cx('size-2 rounded-full', ok === null ? 'bg-line-2' : ok ? 'bg-teal' : 'bg-amber-mark')} />{children}</span>
+)
+
+function Connections() {
+  const { data, error, isPending, refetch } = useSystem()
+  if (error && !data) return <Failed error={error} retry={refetch} />
+  if (isPending) return <Skeleton className="h-40" />
+  const { tms, llm } = data
+  const rows: [string, React.ReactNode, string][] = [
+    ['Dellivery TMS',
+      <Status ok={tms.connected && tms.live && !tms.error}>{!tms.connected ? 'No key set' : !tms.live ? 'Local test TMS' : tms.error ? 'Not answering' : 'Connected'}</Status>,
+      tms.error ?? (tms.last_full_pass_at ? `Whole NDR feed last read ${dateTime(tms.last_full_pass_at)}` : tms.connected ? `Reading the feed for the first time, page ${tms.page}` : 'Set TMS_API_KEY to read the pilot feed')],
+    ['Language model',
+      <Status ok={!llm.provider || (!llm.verified && !llm.paused) ? null : !llm.paused}>{!llm.provider ? 'Not connected' : llm.paused ? 'Paused after failures' : llm.verified ? 'Answering' : 'Key set, not used yet'}</Status>,
+      !llm.provider ? 'The agent reads messages with rules only. Set GEMINI_API_KEY to add the model.'
+        : `${llm.model}. ${num(llm.ok)} valid answers, ${num(llm.failed)} failures${llm.last_error ? `. Last failure: it ${MODEL_STATUS[llm.last_error] ?? llm.last_error}, ${dateTime(llm.last_error_at!)}` : ''}. Rules answer when it cannot.`],
+    ['Storage', <Status ok>{data.store === 'dynamo' ? 'DynamoDB' : 'SQLite'}</Status>, 'Names, phones, addresses, messages and TMS keys are encrypted before they are saved'],
+  ]
+  return (
+    <Section title="Connections">
+      <dl className="divide-line divide-y">
+        {rows.map(([label, status, note]) => (
+          <div key={label} className="grid gap-x-4 py-2.5 sm:grid-cols-[9rem_12rem_minmax(0,1fr)]"><dt className="text-muted">{label}</dt><dd>{status}</dd><dd className="text-muted">{note}</dd></div>
+        ))}
+      </dl>
+    </Section>
+  )
+}
+
+export default function Settings() {
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['brands'], queryFn: () => api<{ brands: Brand[] }>('/ops/brands') })
   const [name, setName] = useState<string | null>(null)
   const current = data?.brands.find((b) => b.name === name) ?? data?.brands[0]
   return (
-    <>
-      <PageHead title="Brand rules" sub="What the agent may do for each brand's customers." />
+    <div className="max-w-4xl">
+      <PageHead title="Settings" />
+      <Connections />
+      <h2 className="text-ink mt-8 text-base font-semibold">Brand rules</h2>
+      <p className="text-muted mb-3">What the agent may do for each brand's customers.</p>
       {error && !data ? <Failed error={error} retry={refetch} /> : isPending ? <Skeleton className="h-96" /> : !current ? <Section title="No brands yet"><Empty title="Brands appear with their first shipment" /></Section> : (
-        <div className="grid items-start gap-5 md:grid-cols-[14rem_minmax(0,40rem)]">
+        <div className="grid items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)]">
           <ul className="flex gap-1 overflow-x-auto md:flex-col">{data!.brands.map((b) => (
             <li key={b.name}><button type="button" aria-current={b.name === current.name} onClick={() => setName(b.name)} className={cx('w-full rounded-md px-3 py-2 text-left whitespace-nowrap', b.name === current.name ? 'bg-ink font-medium text-white' : 'hover:bg-paper-2')}>{b.name}</button></li>
           ))}</ul>
           <Section title={current.name}><div className="pt-2"><Form key={JSON.stringify(current)} brand={current} /></div></Section>
         </div>
       )}
-    </>
+    </div>
   )
 }

@@ -18,7 +18,7 @@ export const STATE: Record<string, { label: string; tone: Tone }> = {
   COLLECTING_LANDMARK: { label: 'Needs landmark', tone: 'ink' },
   CONFIRMING_ACTION: { label: 'Awaiting yes', tone: 'ink' },
   ACTION_PENDING: { label: 'TMS not confirmed', tone: 'amber' },
-  RESOLVED: { label: 'Fixed', tone: 'teal' },
+  RESOLVED: { label: 'Resolved', tone: 'teal' },
   HUMAN_TAKEOVER: { label: 'With operator', tone: 'amber' },
   REFUSED: { label: 'Returning', tone: 'red' },
   OPTED_OUT: { label: 'Opted out', tone: 'neutral' },
@@ -47,6 +47,18 @@ export const ACTION: Record<string, string> = {
   prepaid: 'Switch to prepaid',
   rto: 'Return to origin',
   opt_out: 'Opt-out',
+}
+
+export const FIELD: Record<string, string> = { line1: 'house and street', landmark: 'landmark', pincode: 'pincode', bad_pincode: 'an invalid pincode' }
+export const INTENT: Record<string, string> = {
+  opt_out: 'stop messages', refuse: 'does not want it', not_ordered: 'did not order it', address: 'gives an address', change_address: 'address is wrong',
+  reattempt: 'new delivery time', prepaid: 'pay online', keep_cash: 'stay on cash', paid_claim: 'says they paid', human: 'wants a person', promise: 'wants a discount or refund',
+  abuse: 'angry', off_topic: 'off topic', status: 'asks about the order', amount: 'asks the amount', identity: 'asks who we are', wants: 'wants the parcel',
+  no_cash: 'has no cash', yes: 'yes', no: 'no', thanks: 'thanks', greeting: 'hello', hesitate: 'not sure', question: 'asks a question', call_first: 'call before coming',
+  maybe_stop: 'may want no messages', torn: 'keep or return is unclear',
+}
+export const MODEL_STATUS: Record<string, string> = {
+  timeout: 'took too long', rate_limited: 'was over its rate limit', unavailable: 'was not available', refused_key: 'refused the key', invalid: 'gave an answer that failed validation', paused: 'is paused after failures',
 }
 
 export const num = (n: number) => n.toLocaleString('en-IN')

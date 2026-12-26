@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Ink for structure, warm paper for surfaces. Colour is reserved for state:
+/* Ink for structure, quiet greys for surfaces. Colour is reserved for state:
    teal = fixed, amber = needs attention, red = risk or failure. */
 @theme {
   --font-sans: 'IBM Plex Sans Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', system-ui, sans-serif;
@@ -11,12 +11,12 @@
   --color-ink-3: #3a4a69;
   --color-body: #2b3548;
   --color-muted: #5d6779;
-  --color-faint: #6f788a;
-  --color-paper: #f7f5f0;
-  --color-paper-2: #efece4;
-  --color-card: #fffefb;
-  --color-line: #e3dfd4;
-  --color-line-2: #cfc9ba;
+  --color-faint: #687284;
+  --color-paper: #f4f6f8;
+  --color-paper-2: #ebeef2;
+  --color-card: #ffffff;
+  --color-line: #e0e4ea;
+  --color-line-2: #c5ccd6;
   --color-teal: #0c6e61;
   --color-teal-2: #0a594f;
   --color-teal-soft: #e0f0ec;

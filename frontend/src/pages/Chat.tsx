@@ -80,6 +80,7 @@ export function ChatPanel({ id, className }: { id: string; className?: string })
     onMutate: () => queries.cancelQueries({ queryKey: ['chat', id] }),
     onSuccess: (d) => {
       queries.setQueryData(['chat', id], d)
+      queries.invalidateQueries({ queryKey: ['trace', id] })
       queries.invalidateQueries({ queryKey: ['shipment', d.awb] })
     },
   })
@@ -103,7 +104,7 @@ export function ChatPanel({ id, className }: { id: string; className?: string })
   const showDraft = m.isPending && lastCustomer?.text !== m.variables
 
   return (
-    <div lang={HTML_LANG[chat.language]} className={cx('flex flex-col bg-[#ece8df]', className)}>
+    <div lang={HTML_LANG[chat.language]} className={cx('flex flex-col bg-[#e7ebef]', className)}>
       <header className="bg-teal-2 flex items-center gap-3 px-4 py-2.5 text-white">
         <Logo size={36} />
         <div className="min-w-0 flex-1 leading-tight">

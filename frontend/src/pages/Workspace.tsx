@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Bot, Check, CircleAlert, Clock3, ExternalLink, Hand, Play, Send, ShieldCheck, Truck, User, UserRound } from 'lucide-react'
+import { ArrowLeft, Bot, Check, CircleAlert, ExternalLink, Hand, Play, Send, ShieldCheck, Truck, User, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ApiError, api, operator, useShipment, type Message, type Shipment, type TimelineEvent } from '../api'
+import { ApiError, api, useSession, useShipment, type Decision, type Message, type Shipment, type TimelineEvent } from '../api'
+import { Decisions, Receipts, extracted, intents } from '../insight'
 import { ACTION, HTML_LANG, LANG, OUTCOME, REASON, SLOT, ago, clock, dateTime, day, inr } from '../labels'
-import { Button, Dialog, Empty, Failed, Section, Skeleton, Tabs, Tag, cx, useToast } from '../ui'
+import { Button, Dialog, Empty, Failed, Section, Skeleton, Tabs, cx, useToast } from '../ui'
 import { StateTag } from './Overview'
 
 type Run = (path: string, body?: object, done?: string) => Promise<unknown>
@@ -14,7 +15,7 @@ function useActions(awb: string) {
   const toast = useToast()
   const m = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: object }) =>
-      api<Shipment | { shipment: Shipment; result: string; message: string }>(`/ops/shipments/${awb}/${path}`, { method: 'POST', body: { operator: operator.get(), ...body } }),
+      api<Shipment | { shipment: Shipment; result: string; message: string }>(`/ops/shipments/${awb}/${path}`, { method: 'POST', body: body ?? {} }),
     onSuccess: (res) => {
       queries.setQueryData(['shipment', awb], 'shipment' in res ? res.shipment : res)
       queries.invalidateQueries({ queryKey: ['queue'] })
@@ -39,35 +40,31 @@ function useActions(awb: string) {
   return { run, busy: m.isPending }
 }
 
-const FIELD: Record<string, string> = { line1: 'address', landmark: 'landmark', pincode: 'pincode', bad_pincode: 'invalid pincode' }
-const INTENT: Record<string, string> = {
-  opt_out: 'stop messages', refuse: 'does not want it', not_ordered: 'did not order', address: 'address', change_address: 'address is wrong',
-  reattempt: 'new delivery time', prepaid: 'pay online', paid_claim: 'says paid', human: 'wants a person', promise: 'wants a discount or refund',
-  abuse: 'angry', off_topic: 'off topic', status: 'asks about order', amount: 'asks amount', identity: 'asks who we are', wants: 'wants it',
-  no_cash: 'no cash', yes: 'yes', no: 'no', thanks: 'thanks', greeting: 'hello',
-}
-
 /** What the agent took from one customer message. */
 function Reading({ e }: { e: TimelineEvent }) {
-  const d = e.data as { intents?: string[]; date?: string; slot?: keyof typeof SLOT; source?: string; confidence?: number; address_fields?: string[] }
-  const parts = [
-    ...(d.intents ?? []).map((i) => INTENT[i] ?? i),
-    ...(d.date ? [day(d.date)] : []),
-    ...(d.slot ? [SLOT[d.slot].toLowerCase()] : []),
-    ...(d.address_fields ?? []).map((f) => FIELD[f]),
-  ]
+  const read = e.data as Decision['read']
+  const parts = [...intents(read), ...extracted(read)]
+  return <p className="text-muted mt-1 max-w-[85%] text-xs"><span className="text-faint">Read as</span> {parts.length ? [...new Set(parts)].join(', ') : 'not understood'}</p>
+}
+
+function ResumeDialog({ s, run, busy, onClose }: { s: Shipment; run: Run; busy: boolean; onClose: () => void }) {
+  const resume = (ask: boolean) => run('release', { ask }, ask ? 'The agent asked the customer again' : 'The agent will answer the next message').then(onClose, () => {})
   return (
-    <p className="text-muted mt-1 max-w-[85%] text-xs">
-      <span className="text-faint">Read as</span> {parts.length ? [...new Set(parts)].join(', ') : 'not understood'}
-      <span className="text-faint"> · {d.source === 'llm' ? 'language model' : 'rules'}{d.confidence ? `, ${Math.round(d.confidence * 100)}%` : ''}</span>
-    </p>
+    <Dialog title="Hand back to the agent" onClose={onClose}>
+      <p>The agent keeps everything agreed so far. It will not act on an old summary: it asks for a new yes before any change.</p>
+      <div className="mt-4 space-y-2">
+        {!s.booking && !s.outcomes.includes('RTO_CONFIRMED') && <Button variant="primary" busy={busy} className="w-full" onClick={() => resume(true)}>Ask the open question now</Button>}
+        <Button busy={busy} className="w-full" onClick={() => resume(false)}>Wait for the customer to write</Button>
+      </div>
+    </Dialog>
   )
 }
 
 function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }) {
   const [text, setText] = useState('')
   const box = useRef<HTMLDivElement>(null)
-  const mine = s.takeover?.by === operator.get()
+  const [resuming, setResuming] = useState(false)
+  const mine = s.takeover?.by === useSession().data?.name
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight })
   }, [s.messages.length])
@@ -93,7 +90,7 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
         <div className="flex gap-2">
           <a href={`/chat/${s.conversation_id}`} target="_blank" rel="noreferrer" className="text-muted hover:text-ink inline-flex h-9 items-center gap-1.5 px-1 text-[0.8125rem]">Customer view <ExternalLink size={13} /></a>
           {s.opted_out ? null : s.takeover ? (
-            mine && <Button busy={busy} onClick={() => run('release', {}, 'Automation resumed').catch(() => {})}><Play size={14} /> Resume automation</Button>
+            mine && <Button busy={busy} onClick={() => setResuming(true)}><Play size={14} /> Hand back to agent</Button>
           ) : (
             <Button variant="primary" busy={busy} onClick={() => run('takeover', {}, 'You have this conversation. The agent is paused.').catch(() => {})}><Hand size={14} /> Take over</Button>
           )}
@@ -111,7 +108,7 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
           const read = reading(m, i)
           return (
             <div key={m.id} className={cx('flex flex-col', inbound ? 'items-start' : 'items-end')}>
-              <div lang={HTML_LANG[s.language]} className={cx('max-w-[85%] rounded-lg px-3 py-2 break-words whitespace-pre-line', inbound ? 'bg-paper-2 text-ink rounded-bl-sm' : m.sender === 'human' ? 'bg-amber-soft text-ink rounded-br-sm' : 'bg-[#e4e8f0] text-ink rounded-br-sm')}>
+              <div lang={HTML_LANG[s.language]} className={cx('max-w-[85%] rounded-lg px-3 py-2 break-words whitespace-pre-line', inbound ? 'bg-paper-2 text-ink rounded-bl-sm' : m.sender === 'human' ? 'bg-amber-soft text-ink rounded-br-sm' : 'bg-[#e2e8f2] text-ink rounded-br-sm')}>
                 {m.text}
               </div>
               {read && <Reading e={read} />}
@@ -121,6 +118,7 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
         })}
       </div>
 
+      {resuming && <ResumeDialog s={s} run={run} busy={busy} onClose={() => setResuming(false)} />}
       <footer className="border-line border-t p-3">
         {s.opted_out ? (
           <p className="text-muted px-1 py-1.5">This customer said STOP. No one can message them again.</p>
@@ -136,7 +134,7 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
           </form>
         ) : (
           <p className="text-muted flex items-center gap-2 px-1 py-1.5">
-            {s.takeover ? <><User size={15} /> {s.takeover.by} is handling this conversation.</> : <><Bot size={15} /> The agent is replying. Take over to write to the customer yourself.</>}
+            {s.takeover ? <><User size={15} /> {s.takeover.by} has this conversation. The agent is paused.</> : <><Bot size={15} /> The agent answers this customer. Take over to write yourself.</>}
           </p>
         )}
       </footer>
@@ -152,7 +150,7 @@ const ACTOR = {
   system: { icon: ShieldCheck, label: 'System', color: 'text-muted bg-paper-2' },
 }
 
-export function Timeline({ events }: { events: TimelineEvent[] }) {
+function Timeline({ events }: { events: TimelineEvent[] }) {
   const [who, setWho] = useState<'all' | keyof typeof ACTOR>('all')
   // Internal state changes are bookkeeping: shown under Agent, left out of the overall story.
   const shown = events.filter((e) => (who === 'all' ? e.type !== 'state' : e.actor === who))
@@ -185,28 +183,6 @@ export function Timeline({ events }: { events: TimelineEvent[] }) {
         })}
       </ol>
     </>
-  )
-}
-
-function Writes({ s }: { s: Shipment }) {
-  if (!s.actions.length) return <p className="text-muted py-6 text-center">Nothing has been written to the TMS for this shipment.</p>
-  return (
-    <ul className="divide-line divide-y">
-      {s.actions.map((a) => (
-        <li key={a.id} className="py-3 first:pt-0">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-ink font-medium">{ACTION[a.kind]}</span>
-            {a.status === 'accepted' ? <Tag tone="teal"><Check size={12} /> Accepted</Tag> : a.status === 'rejected' ? <Tag tone="red"><CircleAlert size={12} /> Rejected</Tag> : <Tag tone="amber"><Clock3 size={12} /> Not confirmed</Tag>}
-          </div>
-          {a.summary && <p className="mt-0.5">{a.kind === 'reattempt' ? a.summary.replace(/^(\S+), /, (_, d) => `${day(d)}, `) : a.summary}</p>}
-          {a.error && <p className="text-red mt-0.5">{a.error}</p>}
-          <p className="text-faint mt-1 text-xs">
-            By {a.actor === 'human' ? 'the desk' : 'the agent'} · {dateTime(a.created_at)} · {a.attempts} {a.attempts === 1 ? 'try' : 'tries'} · key <span className="font-mono">…{a.key_hint}</span>
-          </p>
-          {a.reconciled && <p className="text-muted mt-1 text-xs">The response was lost, so the shipment was read back and the change was already there.</p>}
-        </li>
-      ))}
-    </ul>
   )
 }
 
@@ -261,7 +237,7 @@ const Item = ({ label, children }: { label: string; children: React.ReactNode })
 
 function Facts({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }) {
   const [dialog, setDialog] = useState<'reattempt' | 'address' | 'prepaid' | 'rto' | null>(null)
-  const mine = s.takeover?.by === operator.get()
+  const mine = s.takeover?.by === useSession().data?.name
   const p = s.pending
   const returned = s.outcomes.includes('RTO_CONFIRMED')
   return (
@@ -305,7 +281,7 @@ function Facts({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }) {
           <Item label="Payment">{s.payment_mode === 'COD' ? 'Cash on delivery' : 'Prepaid, link sent by TMS'}, {inr(s.amount)}</Item>
           <Item label="Courier said">{s.remark || 'Nothing recorded'}</Item>
           <Item label="Attempt">{s.attempt_no}{s.attempted_at && `, ${dateTime(s.attempted_at)}`}</Item>
-          <Item label="TMS status">{s.tms_status ? `NDR ${s.tms_status}` : 'NDR open'}</Item>
+          <Item label="TMS status">{s.receipts.find((r) => r.tms?.status)?.tms?.status ?? (s.tms_status ? `NDR ${s.tms_status}` : 'NDR open')}</Item>
           {s.next_reminder_at && <Item label="Reminder">{dateTime(s.next_reminder_at)}</Item>}
         </dl>
       </Section>
@@ -318,12 +294,12 @@ export function Workspace() {
   const { awb = '' } = useParams()
   const { data: s, error, isPending, refetch } = useShipment(awb)
   const { run, busy } = useActions(awb)
-  const [tab, setTab] = useState<'timeline' | 'writes'>('timeline')
+  const [tab, setTab] = useState<'decisions' | 'receipts' | 'timeline'>('decisions')
   const back = <Link to="/queue" className="text-muted hover:text-ink mb-3 inline-flex items-center gap-1.5"><ArrowLeft size={14} /> Queue</Link>
 
   if (error && !s)
     return <>{back}{error instanceof ApiError && error.status === 404 ? <Empty title="No shipment with that AWB">It may not have been read from the TMS yet.</Empty> : <Failed error={error} retry={refetch} />}</>
-  if (isPending) return <>{back}<Skeleton className="mb-5 h-14" /><div className="grid gap-5 xl:grid-cols-[18rem_1fr_21rem]"><Skeleton className="h-96" /><Skeleton className="h-96" /><Skeleton className="h-96" /></div></>
+  if (isPending) return <>{back}<Skeleton className="mb-5 h-14" /><div className="grid gap-5 xl:grid-cols-[17rem_1fr_24rem]"><Skeleton className="h-96" /><Skeleton className="h-96" /><Skeleton className="h-96" /></div></>
 
   return (
     <>
@@ -332,19 +308,19 @@ export function Workspace() {
         <h1 className="text-ink font-mono text-lg font-medium">{s.awb}</h1>
         <StateTag state={s.state} takeover={s.takeover} />
         <span>{REASON[s.reason] ?? s.reason}, failed {ago(s.attempted_at)} ago</span>
-        <span className="ml-auto"><span className="text-muted">Next: </span><span className="text-ink font-medium">{s.next_action}</span></span>
+        <span className="sm:ml-auto"><span className="text-muted">Next: </span><span className="text-ink font-medium">{s.next_action}</span></span>
       </div>
       {s.needs_human && (
         <div className="border-amber-mark/50 bg-amber-soft text-amber mb-5 flex items-center gap-2 rounded-lg border px-4 py-2.5 font-medium"><CircleAlert size={16} className="shrink-0" /> {s.needs_human.reason}. {s.needs_human.action}.</div>
       )}
-      <div className="grid items-start gap-5 xl:grid-cols-[18rem_minmax(0,1fr)_21rem]">
+      <div className="grid items-start gap-5 xl:grid-cols-[17rem_minmax(0,1fr)_24rem]">
         <div className="order-2 xl:order-1"><Facts s={s} run={run} busy={busy} /></div>
         <div className="order-1 min-w-0 xl:order-2"><Conversation s={s} run={run} busy={busy} /></div>
         <section aria-label="History" className="border-line bg-card order-3 rounded-lg border xl:h-[calc(100dvh-11.5rem)] xl:overflow-y-auto">
           <div className="border-line bg-card sticky top-0 z-20 border-b px-2 pt-1">
-            <Tabs label="History" value={tab} onChange={setTab} items={[{ key: 'timeline', label: 'Timeline', count: s.timeline.filter((e) => e.type !== 'state').length }, { key: 'writes', label: 'TMS writes', count: s.actions.length }]} />
+            <Tabs label="History" value={tab} onChange={setTab} items={[{ key: 'decisions', label: 'Decisions', count: s.decisions.length }, { key: 'receipts', label: 'TMS receipts', count: s.receipts.length }, { key: 'timeline', label: 'Timeline' }]} />
           </div>
-          <div className="p-4">{tab === 'timeline' ? <Timeline events={[...s.timeline].reverse()} /> : <Writes s={s} />}</div>
+          <div className="p-4">{tab === 'decisions' ? <Decisions items={s.decisions} /> : tab === 'receipts' ? <Receipts items={s.receipts} /> : <Timeline events={[...s.timeline].reverse()} />}</div>
         </section>
       </div>
     </>

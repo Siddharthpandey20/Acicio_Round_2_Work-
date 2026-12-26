@@ -8,12 +8,22 @@ export function Logo({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="7" fill="var(--color-ink-2)" />
-      <path d="M8 13.2 16 9l8 4.2v8.1l-8 4.2-8-4.2z" fill="none" stroke="var(--color-paper)" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M8 13.2 16 9l8 4.2v8.1l-8 4.2-8-4.2z" fill="none" stroke="white" strokeWidth="2.2" strokeLinejoin="round" />
       <path d="M20.5 6.3a11.5 11.5 0 0 1 6.2 6" fill="none" stroke="var(--color-teal-bright)" strokeWidth="2.6" strokeLinecap="round" />
       <path d="m12.3 17.2 2.7 2.6 5-5.4" fill="none" stroke="var(--color-teal-bright)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
+
+export const Wordmark = ({ dark }: { dark?: boolean }) => (
+  <span className="flex items-center gap-2.5">
+    <Logo />
+    <span className="leading-tight">
+      <span className={cx('block text-[0.9375rem] font-semibold', dark && 'text-ink')}>Rescue Desk</span>
+      <span className={cx('block text-2xs', dark ? 'text-muted' : 'text-white/65')}>Dellivery NDR</span>
+    </span>
+  </span>
+)
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const VARIANT: Record<Variant, string> = {

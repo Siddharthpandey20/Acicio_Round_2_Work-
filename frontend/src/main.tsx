@@ -5,7 +5,7 @@ import '@fontsource-variable/noto-sans-devanagari'
 import '@fontsource-variable/noto-sans-tamil'
 import './index.css'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
@@ -18,10 +18,14 @@ import { Empty, ToastHost } from './ui'
 import { Workspace } from './pages/Workspace'
 
 const Analytics = lazy(() => import('./pages/Analytics'))
-const Brands = lazy(() => import('./pages/Brands'))
-const TryIt = lazy(() => import('./pages/TryIt'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Demo = lazy(() => import('./pages/Demo'))
 
-const client = new QueryClient({
+const client: QueryClient = new QueryClient({
+  queryCache: new QueryCache({
+    // Any 401 means the desk session ended: ask for it again, which brings back the sign-in page.
+    onError: (e, q) => { if (e instanceof ApiError && e.status === 401 && q.queryKey[0] !== 'session') client.invalidateQueries({ queryKey: ['session'] }) },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 2_000,
@@ -38,13 +42,13 @@ createRoot(document.getElementById('root')!).render(
           <Suspense>
             <Routes>
               <Route path="/chat/:id" element={<ChatPage />} />
+              <Route path="/demo" element={<Demo />} />
               <Route element={<Layout />}>
                 <Route index element={<Overview />} />
                 <Route path="queue" element={<Queue />} />
                 <Route path="shipments/:awb" element={<Workspace />} />
                 <Route path="analytics" element={<Analytics />} />
-                <Route path="brands" element={<Brands />} />
-                <Route path="try" element={<TryIt />} />
+                <Route path="settings" element={<Settings />} />
                 <Route
                   path="*"
                   element={

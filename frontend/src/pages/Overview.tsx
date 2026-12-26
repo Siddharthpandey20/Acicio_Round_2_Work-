@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { api, useOverview, type Overview as Data, type QueuePage, type Scope } from '../api'
-import { LANG, REASON, STATE, ago, inr, minutes, num, pct } from '../labels'
+import { LANG, REASON, STATE, ago, inr, minutes, num } from '../labels'
 import { Bar, Empty, Failed, PageHead, Section, Skeleton, Tag, cx } from '../ui'
 
 export function ScopePicker({ value, onChange }: { value: Scope; onChange: (s: Scope) => void }) {
@@ -13,61 +13,73 @@ export function ScopePicker({ value, onChange }: { value: Scope; onChange: (s: S
       <select className="field w-auto" value={value} onChange={(e) => onChange(e.target.value as Scope)}>
         <option value="pilot">Pilot shipments</option>
         <option value="eval">Evaluation API traffic</option>
+        <option value="demo">Public demo chats</option>
         <option value="all">Everything</option>
       </select>
     </label>
   )
 }
 
-/** The route a failed delivery takes back to the customer. Each stop is a real count. */
+/** The route a failed delivery takes back to the customer. Each stop is a recorded count. */
 function Route({ d }: { d: Data }) {
+  const share = (n: number, of: number, what: string) => (of ? `${Math.round((1000 * n) / of) / 10}% of ${what}` : '')
   const stops = [
     { label: 'Failed deliveries', value: d.total, note: `${num(d.open)} still open`, to: '/queue?view=all' },
-    { label: 'Contacted', value: d.contacted, note: d.total ? `${pct(Math.round((1000 * d.contacted) / d.total) / 10)} of failed` : '', to: '/queue?view=waiting' },
-    { label: 'Replied', value: d.replied, note: d.contacted ? `${pct(d.reply_rate)} of contacted` : '', to: '/queue?view=all&replied=true' },
-    { label: 'Fixed in TMS', value: d.fixed, note: d.replied ? `${pct(d.fix_rate_of_replied)} of replied` : '', to: '/queue?view=resolved' },
-    { label: 'Delivered', value: d.delivered, note: d.delivery_known ? 'Reported by TMS' : 'TMS has not reported any yet', to: '/queue?view=resolved' },
+    { label: 'Contacted', value: d.contacted, note: share(d.contacted, d.total, 'failed'), to: '/queue?view=all' },
+    { label: 'Customer replied', value: d.replied, note: share(d.replied, d.contacted, 'contacted'), to: '/queue?view=all&replied=true' },
+    { label: 'Issue resolved', value: d.fixed, note: d.replied ? `${share(d.fixed, d.replied, 'replied')}. Change accepted by the TMS` : 'Change accepted by the TMS', to: '/queue?view=resolved' },
+    { label: 'Re-attempt scheduled', value: d.reattempts_booked, note: 'Has a day and slot, not delivered yet', to: '/queue?view=resolved' },
+    { label: 'Delivered', value: d.delivered, note: d.delivery_known ? 'Reported by the TMS' : 'The TMS has not reported any', to: '/queue?view=all' },
   ]
   return (
-    <section aria-label="Rescue route" className="bg-ink rounded-lg px-5 py-5 text-white sm:px-6">
-      <ol className="grid grid-cols-2 gap-y-6 sm:grid-cols-5">
+    <section aria-label="Rescue route" className="bg-ink rounded-lg px-5 py-5 text-white">
+      <h2 className="text-[0.9375rem] font-semibold">Rescue route</h2>
+      <ol className="mt-3">
         {stops.map((s, i) => {
           const last = i === stops.length - 1
-          const reached = s.value > 0
           return (
-            <li key={s.label} className={cx('relative', last && 'col-span-2 sm:col-span-1')}>
-              <div className="mb-3 flex items-center" aria-hidden="true">
-                <span className={cx('size-3 shrink-0 rounded-full border-2', reached ? (i >= 3 ? 'border-teal-bright bg-teal-bright' : 'border-white bg-white') : 'border-white/40')} />
-                {!last && <span className={cx('h-0.5 flex-1', stops[i + 1].value > 0 ? 'bg-white/50' : 'bg-[repeating-linear-gradient(90deg,rgb(255_255_255/.35)_0_5px,transparent_5px_10px)]')} />}
-              </div>
-              <Link to={s.to} className="group block pr-3">
-                <span className="block text-[1.75rem] leading-none font-semibold tracking-tight">{num(s.value)}</span>
-                <span className="mt-1.5 block font-medium group-hover:underline">{s.label}</span>
-                <span className="block text-[0.8125rem] text-white/65">{s.note}</span>
+            <li key={s.label} className="relative">
+              {!last && <span aria-hidden="true" className={cx('absolute top-6 left-[5px] h-full w-0.5', stops[i + 1].value > 0 ? 'bg-white/45' : 'bg-[repeating-linear-gradient(180deg,rgb(255_255_255/.4)_0_4px,transparent_4px_9px)]')} />}
+              <Link to={s.to} className="group grid grid-cols-[12px_minmax(0,1fr)_auto] items-baseline gap-3 py-2">
+                <span aria-hidden="true" className={cx('relative z-10 size-3 translate-y-px rounded-full border-2', s.value > 0 ? (i >= 3 ? 'border-teal-bright bg-teal-bright' : 'border-white bg-white') : 'bg-ink border-white/50')} />
+                <span className="min-w-0"><span className="block font-medium group-hover:underline">{s.label}</span><span className="block text-xs text-white/70">{s.note}</span></span>
+                <span className="text-lg leading-none font-semibold">{num(s.value)}</span>
               </Link>
             </li>
           )
         })}
       </ol>
-      <p className="mt-5 border-t border-white/12 pt-3 text-[0.8125rem] text-white/70">
-        Fixed means the TMS accepted a new slot, a corrected address or a switch to prepaid. It is not a delivery until the courier reports one.
-      </p>
+      <Link to="/queue?view=returned" className="mt-2 flex items-baseline justify-between gap-3 border-t border-white/15 pt-3 hover:underline"><span>Returns the customer confirmed</span><span className="text-lg leading-none font-semibold">{num(d.rto_confirmed)}</span></Link>
     </section>
   )
 }
 
-const Fact = ({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: 'amber' | 'red' }) => (
-  <div className="border-line border-t py-3 first:border-0 sm:border-t-0 sm:border-l sm:py-0 sm:pl-5 sm:first:border-0 sm:first:pl-0">
-    <dt className="text-muted text-[0.8125rem]">{label}</dt>
-    <dd className={cx('mt-0.5 text-xl font-semibold', tone === 'amber' ? 'text-amber' : tone === 'red' ? 'text-red' : 'text-ink')}>{value}</dd>
-    {note && <dd className="text-faint text-xs">{note}</dd>}
-  </div>
-)
+/** What an operator should look at first. Every cell opens the matching queue. */
+function Attention({ d, scope }: { d: Data; scope: Scope }) {
+  const s = scope === 'pilot' ? '' : `&scope=${scope}`
+  const cells = [
+    { label: 'Need the desk', value: d.needs_human, note: `${num(d.needs_human_after_reply)} after the customer wrote`, to: `/queue?view=desk${s}`, hot: d.needs_human > 0 },
+    { label: 'TMS changes unconfirmed', value: d.pending_tms, note: d.pending_tms ? 'Retrying with the same key' : 'Every change has an answer', to: `/queue?view=tms${s}`, hot: d.pending_tms > 0 },
+    { label: 'With the agent', value: d.waiting_reply, note: 'One reminder, then the desk', to: `/queue?view=waiting${s}` },
+    { label: 'Not contacted yet', value: d.not_contacted, note: d.median_first_contact_min === null ? 'No first messages sent yet' : `First message after ${minutes(d.median_first_contact_min).toLowerCase()} (median)`, to: `/queue?view=open&state=NEW${s}` },
+  ]
+  return (
+    <div className="border-line bg-line grid grid-cols-2 gap-px overflow-hidden rounded-lg border lg:grid-cols-4">
+      {cells.map((c) => (
+        <Link key={c.label} to={c.to} className="bg-card hover:bg-paper group px-4 py-3.5 -outline-offset-2 sm:px-5">
+          <span className="flex items-center justify-between"><span className="text-ink font-medium">{c.label}</span><ArrowRight size={14} className="text-faint opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" /></span>
+          <span className={cx('mt-1 block text-[1.625rem] leading-tight font-semibold tracking-[-0.01em]', c.hot ? 'text-amber' : 'text-ink')}>{num(c.value)}</span>
+          <span className="text-muted block text-xs">{c.note}</span>
+        </Link>
+      ))}
+    </div>
+  )
+}
 
 function DeskList({ scope }: { scope: Scope }) {
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['queue', 'desk-top', scope],
-    queryFn: () => api<QueuePage>(`/ops/shipments?view=desk&per_page=7&scope=${scope}`),
+    queryFn: () => api<QueuePage>(`/ops/shipments?view=desk&per_page=8&scope=${scope}`),
     refetchInterval: 10_000,
   })
   if (error) return <Failed error={error} retry={refetch} />
@@ -75,7 +87,7 @@ function DeskList({ scope }: { scope: Scope }) {
   if (!data.rows.length)
     return (
       <div className="flex items-center gap-2.5 py-3">
-        <CircleCheck className="text-teal" size={18} />
+        <CircleCheck className="text-teal shrink-0" size={18} />
         <span>Nobody is waiting for the desk. Conversations land here when the agent hands one over.</span>
       </div>
     )
@@ -88,7 +100,7 @@ function DeskList({ scope }: { scope: Scope }) {
               <span className="min-w-0">
                 <span className="text-ink block truncate font-medium">{r.needs_human?.reason ?? `With ${r.takeover?.by}`}</span>
                 <span className="text-muted block truncate text-[0.8125rem]">
-                  {r.name_masked}, {r.city} · {r.brand} · {inr(r.amount)}
+                  {r.name_masked}, {r.city} · {r.brand} · {inr(r.amount)}{r.priority.reasons.find((x) => x.text !== r.needs_human?.reason) && ` · ${r.priority.reasons.find((x) => x.text !== r.needs_human?.reason)!.text}`}
                 </span>
               </span>
               <span className="text-right">
@@ -111,11 +123,11 @@ function DeskList({ scope }: { scope: Scope }) {
 function Latest({ scope }: { scope: Scope }) {
   const { data } = useQuery({
     queryKey: ['queue', 'latest', scope],
-    queryFn: () => api<QueuePage>(`/ops/shipments?view=all&replied=true&sort=activity&per_page=8&scope=${scope}`),
+    queryFn: () => api<QueuePage>(`/ops/shipments?view=all&replied=true&sort=activity&per_page=6&scope=${scope}`),
     refetchInterval: 10_000,
   })
   if (!data) return <Skeleton className="h-64" />
-  if (!data.rows.length) return <p className="text-muted py-6">No customer has replied yet. Use <Link to="/try" className="text-teal font-medium underline">Try as customer</Link> to send the first reply.</p>
+  if (!data.rows.length) return <p className="text-muted py-6">No customer has replied yet. </p>
   return (
     <ul className="divide-line divide-y">
       {data.rows.map((r) => (
@@ -138,7 +150,7 @@ export function Overview() {
   const [scope, setScope] = useState<Scope>('pilot')
   const { data: d, error, isPending, refetch } = useOverview(scope)
   const head = (
-    <PageHead title="Overview" sub="Every failed delivery deserves a second chance.">
+    <PageHead title="Overview" sub={d && d.total > 0 ? `${num(d.open)} of ${num(d.total)} failed deliveries still open` : undefined}>
       <ScopePicker value={scope} onChange={setScope} />
     </PageHead>
   )
@@ -147,8 +159,8 @@ export function Overview() {
     return (
       <>
         {head}
-        <Skeleton className="h-48" />
-        <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr]"><Skeleton className="h-80" /><Skeleton className="h-80" /></div>
+        <Skeleton className="h-24" />
+        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]"><Skeleton className="h-80" /><Skeleton className="h-80" /></div>
       </>
     )
   if (!d.total)
@@ -156,8 +168,8 @@ export function Overview() {
       <>
         {head}
         <Section title="No shipments yet">
-          <Empty title={scope === 'eval' ? 'No evaluation conversations yet' : 'Waiting for the first NDRs'}>
-            {scope === 'eval' ? 'Conversations started through the evaluation API appear here.' : 'NDRs appear here as soon as they are read from the TMS. Check the sync status in the sidebar.'}
+          <Empty title={{ eval: 'No evaluation conversations yet', demo: 'No demo chats yet' }[scope as string] ?? 'Waiting for the first NDRs'}>
+            {scope === 'eval' ? 'Conversations started through the evaluation API appear here.' : scope === 'demo' ? 'Chats started from the public demo page appear here.' : 'NDRs appear here as soon as they are read from the TMS. Check the sync status in the sidebar.'}
           </Empty>
         </Section>
       </>
@@ -167,32 +179,14 @@ export function Overview() {
   return (
     <>
       {head}
-      <Route d={d} />
-      {d.replayed > 0 && (
-        <p className="text-muted mt-3 text-[0.8125rem]">
-          {num(d.replayed)} of these shipments have customer replies replayed from the pilot pack's sample conversations. Their conversations and TMS writes went through the same agent as everyone else's.
-        </p>
-      )}
-
-      <dl className="border-line bg-card mt-5 grid gap-x-5 rounded-lg border px-5 py-2 sm:grid-cols-3 sm:gap-y-5 sm:py-4 xl:grid-cols-6">
-        <Fact label="Needs the desk" value={num(d.needs_human)} note={`${num(d.needs_human_after_reply)} after a customer reply`} tone={d.needs_human ? 'amber' : undefined} />
-        <Fact label="Waiting for reply" value={num(d.waiting_reply)} note="One reminder, then the desk" />
-        <Fact label="TMS not confirmed" value={num(d.pending_tms)} note="Retried automatically" tone={d.pending_tms ? 'amber' : undefined} />
-        <Fact label="Median time to fix" value={minutes(d.median_resolve_min)} note="First message to TMS write. Target 2 h" />
-        <Fact label="Returns confirmed" value={num(d.rto_confirmed)} note="Customer said yes to a return" tone={d.rto_confirmed ? 'red' : undefined} />
-        <Fact label="Cost per fix" value={d.cost.per_fix_inr === null ? 'No data' : inr(d.cost.per_fix_inr)} note={`Estimate. Target under ${inr(d.cost.target_inr)}`} />
-      </dl>
-
-      <div className="mt-5 grid min-w-0 items-start gap-5 [&>*]:min-w-0 xl:grid-cols-[3fr_2fr]">
+      <Attention d={d} scope={scope} />
+      <div className="mt-5 grid min-w-0 items-start gap-5 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
-          <Section title="Needs the desk now" note="Most urgent first">
-            <DeskList scope={scope} />
-          </Section>
-          <Section title="Latest replies">
-            <Latest scope={scope} />
-          </Section>
+          <Section title="Needs the desk now" note="Most urgent first"><DeskList scope={scope} /></Section>
+          <Section title="Latest replies"><Latest scope={scope} /></Section>
         </div>
         <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
+          <Route d={d} />
           <Section title="Why deliveries failed">
             <ul className="space-y-2.5">
               {d.by_reason.map((r) => (
@@ -208,28 +202,11 @@ export function Overview() {
               ))}
             </ul>
           </Section>
-          <Section title="Results by language" note="Of customers who replied">
-            <table className="w-full text-left">
-              <thead className="text-faint text-xs">
-                <tr><th className="pb-1.5 font-medium">Language</th><th className="pb-1.5 text-right font-medium">Contacted</th><th className="pb-1.5 text-right font-medium">Replied</th><th className="pb-1.5 text-right font-medium">Fixed</th></tr>
-              </thead>
-              <tbody className="divide-line divide-y">
-                {d.by_language.map((l) => (
-                  <tr key={l.key}>
-                    <td className="text-ink py-1.5">{LANG[l.key as keyof typeof LANG] ?? l.key}</td>
-                    <td className="py-1.5 text-right">{num(l.contacted)}</td>
-                    <td className="py-1.5 text-right">{num(l.replied)}</td>
-                    <td className="py-1.5 text-right">{num(l.fixed)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Section>
-          <p className="text-muted px-1 text-[0.8125rem]">
-            For context, Dellivery states that about 18% of cash-on-delivery shipments fail the first attempt. That is the client's figure, not one measured here.
-          </p>
         </div>
       </div>
+      {d.replayed > 0 && (
+        <p className="text-muted mt-4 text-[0.8125rem]">Demo data: on {num(d.replayed)} of these shipments the customer's side was replayed from the pilot pack's sample conversations. The agent and the TMS writes are real.</p>
+      )}
     </>
   )
 }

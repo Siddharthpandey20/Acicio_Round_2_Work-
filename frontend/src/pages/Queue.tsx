@@ -1,34 +1,44 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, MessageCircle, Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Search, X } from 'lucide-react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, type QueuePage, type Row, type Scope } from '../api'
 import { LANG, REASON, STATE, ago, inr, num } from '../labels'
-import { Button, Empty, Failed, PageHead, Skeleton, Tabs, Tag, cx } from '../ui'
+import { Button, Empty, Failed, PageHead, Skeleton, Tabs, cx } from '../ui'
 import { ScopePicker, StateTag } from './Overview'
 
 const VIEWS = [
   { key: 'open', label: 'Open' },
   { key: 'desk', label: 'Needs desk' },
-  { key: 'waiting', label: 'With agent' },
-  { key: 'tms', label: 'TMS pending' },
-  { key: 'resolved', label: 'Fixed' },
+  { key: 'waiting', label: 'With the agent' },
+  { key: 'tms', label: 'TMS unconfirmed' },
+  { key: 'resolved', label: 'Resolved' },
   { key: 'returned', label: 'Returns' },
   { key: 'closed', label: 'Closed' },
   { key: 'all', label: 'All' },
 ]
 
 const LEVEL = { high: 'bg-red', medium: 'bg-amber-mark', low: 'bg-line-2', none: 'bg-transparent' }
-const Priority = ({ p }: { p: Row['priority'] }) =>
-  p.level === 'none' ? (
-    <span className="text-faint">Done</span>
-  ) : (
-    <span title={p.reasons.join('\n') || 'Nothing unusual'} className="flex items-center gap-2">
-      <span className={cx('h-4 w-1 rounded-full', LEVEL[p.level])} aria-hidden="true" />
-      <span className="capitalize">{p.level}</span>
-      <span className="sr-only">{p.reasons.join('. ')}</span>
-    </span>
+
+function Priority({ p, open, toggle }: { p: Row['priority']; open: boolean; toggle: () => void }) {
+  if (p.level === 'none') return <span className="text-faint">Done</span>
+  return (
+    <button type="button" aria-expanded={open} onClick={toggle} className="group flex w-full items-stretch gap-2.5 text-left">
+      <span className={cx('w-1 shrink-0 rounded-full', LEVEL[p.level])} aria-hidden="true" />
+      <span className="min-w-0">
+        <span className="text-ink flex items-center gap-1 font-medium capitalize">{p.level} <span className="text-muted font-normal">{p.score}</span><ChevronDown size={13} className={cx('text-faint transition-transform', open && 'rotate-180')} aria-hidden="true" /></span>
+        <span className="text-muted block text-xs group-hover:underline">{p.reasons[0]?.text ?? 'Nothing pressing'}</span>
+      </span>
+    </button>
   )
+}
+
+const Why = ({ p }: { p: Row['priority'] }) => (
+  <ul className="max-w-md space-y-0.5 text-[0.8125rem]">
+    {p.reasons.map((r) => <li key={r.text} className="flex justify-between gap-6"><span>{r.text}</span><span className="text-muted">+{r.points}</span></li>)}
+    <li className="border-line-2 text-ink flex justify-between gap-6 border-t pt-1 font-medium"><span>Priority score</span><span>{p.score}</span></li>
+  </ul>
+)
 
 export function Queue() {
   const [params, setParams] = useSearchParams()
@@ -37,6 +47,7 @@ export function Queue() {
   const view = get('view', 'open')
   const page = Number(get('page', '1')) || 1
   const [text, setText] = useState(get('q'))
+  const [why, setWhy] = useState<string | null>(null)
 
   const set = (changes: Record<string, string>) =>
     setParams(
@@ -80,7 +91,7 @@ export function Queue() {
 
   return (
     <>
-      <PageHead title="NDR queue" sub="Sorted so the shipments closest to a return come first.">
+      <PageHead title="NDR queue" sub="Most urgent first.">
         <ScopePicker value={get('scope', 'pilot') as Scope} onChange={(s) => set({ scope: s === 'pilot' ? '' : s })} />
       </PageHead>
 
@@ -126,15 +137,16 @@ export function Queue() {
               <table className="w-full text-left">
                 <thead className="text-faint text-xs">
                   <tr className="border-line border-b">
-                    {['Priority', 'Shipment', 'Customer', 'Why it failed', 'State', 'Next action', 'Language', 'Since failure'].map((h) => (
-                      <th key={h} scope="col" className="px-3 py-2 font-medium first:pl-5 last:pr-5 last:text-right">{h}</th>
+                    {['Priority', 'Shipment', 'Customer', 'Why it failed', 'State', 'Next action', 'Since failure'].map((h) => (
+                      <th key={h} scope="col" className="px-3 py-2 font-medium whitespace-nowrap first:pl-5 last:pr-5 last:text-right">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-line divide-y">
                   {data.rows.map((r) => (
-                    <tr key={r.awb} onClick={(e) => !(e.target as HTMLElement).closest('a') && navigate(`/shipments/${r.awb}`)} className="hover:bg-paper cursor-pointer">
-                      <td className="py-2.5 pr-3 pl-5"><Priority p={r.priority} /></td>
+                    <Fragment key={r.awb}>
+                    <tr onClick={(e) => !(e.target as HTMLElement).closest('a, button') && navigate(`/shipments/${r.awb}`)} className="hover:bg-paper cursor-pointer align-top">
+                      <td className="w-56 py-2.5 pr-3 pl-5"><Priority p={r.priority} open={why === r.awb} toggle={() => setWhy(why === r.awb ? null : r.awb)} /></td>
                       <td className="px-3 py-2.5">
                         <Link to={`/shipments/${r.awb}`} className="text-ink font-mono text-[0.8125rem] font-medium whitespace-nowrap hover:underline">{r.awb}</Link>
                         <span className="text-muted block text-xs whitespace-nowrap">{r.brand} · {r.payment_mode === 'COD' ? 'COD' : 'Prepaid'} {inr(r.amount)}</span>
@@ -144,14 +156,15 @@ export function Queue() {
                           {r.name_masked}
                           {r.unread > 0 && !r.done && <MessageCircle size={13} className="text-amber" aria-label={`${r.unread} unanswered`} />}
                         </span>
-                        <span className="text-muted block text-xs">{r.city} {r.pincode}</span>
+                        <span className="text-muted block text-xs">{r.city} {r.pincode} · {LANG[r.language]}</span>
                       </td>
-                      <td className="px-3 py-2.5"><span className="whitespace-nowrap">{REASON[r.reason] ?? r.reason}</span><span className="text-muted block max-w-52 truncate text-xs" title={r.remark}>{r.remark}</span></td>
+                      <td className="px-3 py-2.5"><span className="whitespace-nowrap">{REASON[r.reason] ?? r.reason}</span><span className="text-muted block max-w-44 truncate text-xs" title={r.remark}>{r.remark}</span></td>
                       <td className="px-3 py-2.5"><StateTag state={r.state} takeover={r.takeover} /></td>
-                      <td className="text-ink px-3 py-2.5">{r.next_action}</td>
-                      <td className="px-3 py-2.5">{LANG[r.language]}</td>
+                      <td className="text-ink px-3 py-2.5 lg:whitespace-nowrap">{r.next_action}</td>
                       <td className="py-2.5 pr-5 pl-3 text-right whitespace-nowrap">{ago(r.attempted_at)}<span className="text-muted block text-xs">attempt {r.attempt_no}</span></td>
                     </tr>
+                    {why === r.awb && <tr className="bg-paper"><td colSpan={7} className="py-3 pr-5 pl-[2.1rem]"><Why p={r.priority} /></td></tr>}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -163,8 +176,9 @@ export function Queue() {
                   <Link to={`/shipments/${r.awb}`} className="block px-4 py-3">
                     <span className="flex items-center justify-between gap-2"><span className="text-ink font-medium">{r.name_masked}, {r.city}</span><StateTag state={r.state} takeover={r.takeover} /></span>
                     <span className="mt-1 flex justify-between"><span>{REASON[r.reason]}</span><span className="text-muted">{ago(r.attempted_at)}</span></span>
-                    <span className="text-muted mt-0.5 flex items-center justify-between text-xs"><span className="font-mono">{r.awb}</span><Priority p={r.priority} /></span>
+                    <span className="text-muted mt-0.5 block font-mono text-xs">{r.awb}</span>
                   </Link>
+                  <div className="px-4 pb-3"><Priority p={r.priority} open={why === r.awb} toggle={() => setWhy(why === r.awb ? null : r.awb)} />{why === r.awb && <div className="mt-2"><Why p={r.priority} /></div>}</div>
                 </li>
               ))}
             </ul>
@@ -180,9 +194,7 @@ export function Queue() {
           </footer>
         )}
       </div>
-      <p className="text-muted mt-3 text-[0.8125rem]">
-        Priority adds up: waiting for the desk, a second failed attempt, hours since the failure, an unconfirmed TMS write, and order value. Hover a priority to see why. <Tag>High</Tag> starts at 50 points.
-      </p>
+      <p className="text-muted mt-3 text-[0.8125rem]">Priority adds up points for recorded facts, and predicts nothing. Open one to see its points. High starts at 60, medium at 30.</p>
     </>
   )
 }

@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 
 export type Lang = 'en' | 'hi' | 'hinglish' | 'ta'
 export type Slot = 'morning' | 'afternoon' | 'evening'
-export type Scope = 'pilot' | 'eval' | 'all'
+export type Scope = 'pilot' | 'eval' | 'demo' | 'all'
 
 export interface Row {
   awb: string
   conversation_id: string
-  source: 'ops' | 'eval' | 'replay'
+  source: 'ops' | 'eval' | 'replay' | 'demo'
   brand: string
   reason: string
   remark: string
@@ -36,7 +36,7 @@ export interface Row {
   next_reminder_at: string | null
   tms_status: string | null
   next_action: string
-  priority: { score: number; level: 'high' | 'medium' | 'low' | 'none'; reasons: string[] }
+  priority: { score: number; level: 'high' | 'medium' | 'low' | 'none'; reasons: { points: number; text: string }[] }
   done: boolean
 }
 
@@ -57,19 +57,48 @@ export interface TimelineEvent {
   data: Record<string, unknown>
 }
 
-export interface TmsAction {
+/** What was asked of the TMS and what it answered. Fields the TMS did not send are missing. */
+export interface Receipt {
   id: string
+  awb: string
   kind: string
-  summary: string
-  status: 'pending' | 'accepted' | 'rejected'
-  actor: string
+  status: 'pending' | 'accepted' | 'rejected' | 'superseded'
+  requested: { date?: string; slot?: Slot; pincode?: string; city?: string; mode?: string }
+  actor: 'agent' | 'human'
+  basis: { by: string; at: string; checked: string[] } | null
   attempts: number
   created_at: string
   resolved_at: string | null
   error: string | null
   reconciled: boolean
+  tms: { http: number | null; replayed: boolean; status?: string; next_attempt?: { date: string; slot: Slot }; payment_mode?: string; opted_out?: boolean } | null
   key_hint: string
+  customer_told_at: string | null
 }
+
+/** One customer message, from reading it to acting on it. */
+export interface Decision {
+  at: string
+  decided: string
+  reason: string
+  state: string
+  missing?: string[]
+  read: {
+    intents?: string[]
+    date?: string
+    slot?: Slot
+    language?: Lang
+    address_fields?: string[]
+    source?: 'rules' | 'llm' | 'both'
+    why?: string
+    note?: string
+    model?: { status: string; ms: number }
+  }
+  checks: { ok: boolean; text: string; detail?: string }[]
+  writes: { kind: string; result: 'accepted' | 'rejected' | 'no_answer' }[]
+}
+
+export interface Trace { state: string; next_action: string; decisions: Decision[]; receipts: Receipt[] }
 
 export interface Address { line1?: string; landmark?: string; city?: string; pincode?: string }
 
@@ -78,7 +107,8 @@ export interface Shipment extends Row {
   pending: { address?: Address; reattempt?: { date?: string; slot?: Slot }; prepaid?: boolean; rto?: string } | null
   messages: Message[]
   timeline: TimelineEvent[]
-  actions: TmsAction[]
+  decisions: Decision[]
+  receipts: Receipt[]
   llm: { calls: number; cost_inr: number }
   opted_out: boolean
   bookable: { date: string; slots: Slot[] }[]
@@ -90,6 +120,7 @@ export interface Breakdown {
   contacted: number
   replied: number
   fixed: number
+  booked: number
   returned: number
   fix_rate_of_replied: number | null
   median_resolve_min: number | null
@@ -118,6 +149,9 @@ export interface Overview {
   median_first_contact_min: number | null
   contacted_in_30_min: number | null
   replayed: number
+  median_first_reply_min: number | null
+  reading: { turns: number; model_calls: number; model_failed: number }
+  desk_reasons: { key: string; count: number }[]
   outcomes: { key: string; count: number }[]
   by_language: Breakdown[]
   by_reason: Breakdown[]
@@ -162,7 +196,7 @@ export interface EvalReport {
 
 export interface System {
   tms: { connected: boolean; live: boolean; error: string | null; last_full_pass_at: string | null; page: number | null }
-  llm: { provider: string | null; model: string | null }
+  llm: { provider: string | null; model: string | null; verified: boolean; paused: boolean; ok: number; failed: number; last_ok_at: string | null; last_error: string | null; last_error_at: string | null }
   store: string
   eval_report: EvalReport | null
 }
@@ -195,6 +229,7 @@ export interface Chat {
   language: Lang
   state: string
   with_human: boolean
+  demo: boolean
   opted_out: boolean
   hint: Hint | null
   messages: Message[]
@@ -206,17 +241,6 @@ export class ApiError extends Error {
   }
 }
 
-const PASS = 'rescue.passcode'
-const NAME = 'rescue.operator'
-export const passcode = {
-  get: () => sessionStorage.getItem(PASS) ?? '',
-  set: (v: string) => sessionStorage.setItem(PASS, v),
-}
-export const operator = {
-  get: () => localStorage.getItem(NAME) || 'Desk 1',
-  set: (v: string) => localStorage.setItem(NAME, v),
-}
-
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   let res: Response
   try {
@@ -224,7 +248,8 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
       method: init?.method ?? (init?.body ? 'POST' : 'GET'),
       headers: {
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(path.startsWith('/ops') && passcode.get() ? { 'X-Ops-Passcode': encodeURI(passcode.get()) } : {}),
+        // The session is an HttpOnly cookie. This header only proves the request comes from this page.
+        ...(path.startsWith('/ops') ? { 'X-Rescue-Desk': '1' } : {}),
       },
       body: init?.body ? JSON.stringify(init.body) : undefined,
     })
@@ -237,6 +262,9 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
   }
   return body as T
 }
+
+export const useSession = () =>
+  useQuery({ queryKey: ['session'], queryFn: () => api<{ name: string }>('/ops/session'), retry: false, staleTime: Infinity })
 
 export const useOverview = (scope: Scope) =>
   useQuery({ queryKey: ['overview', scope], queryFn: () => api<Overview>(`/ops/overview?scope=${scope}`), refetchInterval: 10_000 })
