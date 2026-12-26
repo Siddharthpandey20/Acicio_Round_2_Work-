@@ -503,7 +503,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
                 return [say("confirm_rto", lang)]
             if clear and u.agrees_return:
                 return _confirmed(case)
-        elif clear and u.agrees and u.has("yes") and not u.has("no", "refuse", "not_ordered"):
+        elif clear and _agrees(pending, u) and u.has("yes") and not u.has("no", "refuse", "not_ordered"):
             return _confirmed(case)
         if (u.has("no") or u.has("change_address")) and not u.has(
             "refuse", "not_ordered", "prepaid", "human", "promise", "wants"
@@ -1039,12 +1039,19 @@ def _propose(case: dict, mode: str) -> list[str]:
     return _escalate(case, reason, action, "proposed")
 
 
+def _agrees(pending: dict, u: nlu.Understanding) -> bool:
+    """A plain yes to the question that was asked. A summary with a slot in it may be answered like a booking."""
+    asked = "slot" if pending.get("reattempt") else "address" if pending.get("address") else "prepaid"
+    return asked in u.agrees
+
+
 def _acknowledges(case: dict, u: nlu.Understanding) -> bool:
     """Does this message leave the open recommendation as it is?"""
-    returning = "rto" in (case.get("proposal") or {}).get("kinds", [])
+    kinds = (case.get("proposal") or {}).get("kinds", [])
+    returning, proposed = "rto" in kinds, dict.fromkeys(kinds, True)
     if u.has_address or set(u.intents) - {"yes", "thanks", "greeting", "call_first"}:
         return False
-    return (u.agrees_return if returning else u.agrees) or u.has("thanks", "greeting")
+    return (u.agrees_return if returning else _agrees(proposed, u)) or u.has("thanks", "greeting")
 
 
 def withdraw(case: dict, by: str, note: str) -> None:

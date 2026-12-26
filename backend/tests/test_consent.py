@@ -19,15 +19,15 @@ def play(*turns, reason=NOT_READY, language="en"):
         for x in ("cancel the return", "stop the return", "no return needed", "ok i'll take it", "ok i will keep it", "yes i will accept the parcel", "ok bring it", "ok send",
                   "right now I am in office", "good question", "ok give me 5 min", "if my money is returned then ok", "who said return", "yeah right",
                   "ok confirm my order", "proceed to delivery", "ok i am home", "ok waiting", "refuse the return", "i dont want my order to return", "i no longer want to cancel", "ok is my order cancelled",
-                  "take this back and send the correct parcel", "mera parcel wapas do", "all good thanks", "मेरा कैंसल ऑर्डर भेज दीजिए", "ok so", "can you do that")
+                  "take this back and send the correct parcel", "mera parcel wapas do", "all good thanks", "i dont want it return", "i never ordered return", "yes and", "ok 🙄", "return my gift", "मेरा कैंसल ऑर्डर भेज दीजिए", "ok so", "can you do that")
     ]
     + [
         ("hinglish", "nahi chahiye", x)
         for x in ("bilkul nahi", "haan bhejo", "theek hai le aao", "haan le lenge", "wapas mt kro", "return cancel karo", "haan bolo", "wapas kyun", "haan papa se baat karke batata hoon",
-                  "delivery kardo", "ok parcel do mujhe", "haan ghar pe rahunga", "vapas na karo", "na ji")
+                  "delivery kardo", "ok parcel do mujhe", "haan ghar pe rahunga", "vapas na karo", "na ji", "mujhe nahi chahiye return", "maine order nahi kiya cancel", "return karo cancel", "sahi kijiye", "theek ho jayega")
     ]
     + [("hi", "नहीं चाहिए", x) for x in ("बिल्कुल नहीं", "हां ले लूंगा", "ठीक है ले आओ")]
-    + [("ta", "vendam", x) for x in ("seri illa", "return pannadhinga", "seri vangikaren", "seri appuram solren")]
+    + [("ta", "vendam", x) for x in ("seri illa", "return pannadhinga", "seri vangikaren", "seri appuram solren", "vendam")]
     + [("ta", "வேண்டாம்", "சரி வாங்கிக்கிறேன்")],
 )  # fmt: skip
 def test_a_return_needs_a_plain_yes(language, first, answer):
@@ -267,3 +267,19 @@ def test_words_of_a_yes_in_another_order_book_nothing(reply):
 )
 def test_messages_mentioned_without_a_stop(text):
     assert play(text)["writes"] != ["opt-out"]
+
+
+@pytest.mark.parametrize("reply", ["ok bring it", "ok come on", "correct kijiye", "ठीक कीजिए", "great 😡"])
+def test_a_yes_counts_only_for_the_question_that_was_asked(reply):
+    address = "Flat 12, Green Park Apartments, near SBI ATM, pincode 411001"
+    assert not play(address, reply, reason="ADDRESS_ISSUE")["writes"]
+    assert not play("I will pay online", reply, reason="COD_NOT_READY")["writes"]
+    assert play("tomorrow evening", "ok bring it")["writes"] == ["reattempt"]
+
+
+@pytest.mark.parametrize(
+    "answer", ["yes that is my address", "haan sahi address hai", "yes all details are correct"]
+)
+def test_ordinary_ways_to_confirm_an_address(answer):
+    address = "Flat 12, Green Park Apartments, near SBI ATM, pincode 411001"
+    assert play(address, answer, reason="ADDRESS_ISSUE")["writes"] == ["address"]

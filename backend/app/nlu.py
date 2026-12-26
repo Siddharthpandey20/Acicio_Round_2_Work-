@@ -26,7 +26,8 @@ class Understanding:
     pincode: str | None = None
     bad_pincode: str | None = None
     no_landmark: bool = False
-    agrees: bool = False  # nothing but a plain yes: the only thing that may release a change
+    # The questions ("slot", "address", "prepaid") this is a plain yes to. Nothing else may release a change.
+    agrees: frozenset[str] = frozenset()
     agrees_return: bool = False  # the same for sending the parcel back, which cannot be undone
     no_first: bool = False  # opens with a bare "no, ...", which answers our question before anything else
     confidence: float = 0.0
@@ -645,13 +646,13 @@ MSG = r"(?:messag\w*|msg\w*|text\w*|sms|whatsapp\w*|contact\w*|notif\w*|spam\w*)
 _OPENER = r"(?:yes|yeah|ok|okay|no|hey|hi|hello|please|pls|plz|just|i said|i told you to|sir|madam|haan|nahi|bas|bhai|arre|are)"
 STOP_WHOLE = re.compile(
     # A short list of what may follow. "Stop asking and just deliver" is not a STOP, and STOP is for good.
-    rf"^\W*(?:{_OPENER}\W+)*(?:sto+p+|unsubscribe|optout|opt out|opt-out)(?![a-z])(?=\s*(?:$|[^\w\s]|(?:now|immediately|please|pls|plz|sir|madam|bhai|yaar|karo|kar do|kijiye|sending|bhej\w*|all this|me|pannunga|pannu|all communication)(?![a-z])|(?:the |these |all |your |any )*(?:{MSG}|send\w*)|(?:it|this|all|everything|these)\W*$))"
+    rf"^\W*(?:{_OPENER}\W+)*(?:sto+p+|unsubscribe|optout|opt out|opt-out)(?![a-z])(?=\s*(?:$|[^\w\s]|(?:now|immediately|please|pls|plz|sir|madam|bhai|yaar|karo|kar do|kijiye|sending(?=\W*$)|bhej\w*|all this|me|pannunga|pannu|all communication)(?![a-z])|(?:the |these |all |your |any )*(?:{MSG})|(?:it|this|all|everything|these)\W*$))"
     r"|^\W*(?:स्टॉप|ஸ்டாப்|நிறுத்து\S*|बंद करो|band karo)(?:\s+(?:now|please|करो|karo|ye|yeh|यह|ये|sab|सब))*\W*$"
     # Only plain words before it: "near Shivaji Nagar stop" is a landmark, and STOP is for good.
     rf"|^\W*(?:(?:{_OPENER}|now|you|u|to|i|we|want|asked|told|said|must|should|have|need|would like|it|this|these|all|everything|messages|msgs|do|and|really)\W+){{0,7}}sto+p+\W*$"
 )
 OPT_OUT = rx(
-    rf"(?<!you )(?<!u )stop\s+(?:the\s+|these\s+|sending\s+|all\s+|me\s+|this\s+)*(?:{MSG}|send\w*(?!\s+(?:the|it|him|this|that|same|wrong)(?![a-z]))|bhej\w*|bother\w*|disturb\w*|harass\w*|annoy\w*|calling(?!\s+(?:my|the|at|on|to)(?![a-z])))",
+    rf"(?<!you )(?<!u )stop\s+(?:the\s+|these\s+|sending\s+|all\s+|me\s+|this\s+)*(?:{MSG}|send\w*(?![a-z])(?!\s+(?:the|it|him|this|that|same|wrong)(?![a-z]))|bhej\w*|bother\w*|disturb\w*|harass\w*|annoy\w*|calling(?!\s+(?:my|the|at|on|to)(?![a-z])))",
     rf"(?:do not|don't|dont)\s+want\s+(?:(?:any|more|your|these|such|further|to|get|receive|be)\s+)*{MSG}(?:\s+me)?",
     r"(?:do not|don't|dont|never|no more)\s+(?:(?:call|disturb|bother|or|and|send|me|any|more|these)\s+)*(?:messag(?:e|es|ing)|msgs?|text|texts|sms|(?<!never )whatsapp|contact)(?!\s+(?:you|my|on|the|at|him|her)(?![a-z]))(?:\s+me)?",
     r"quit\s+(?:messaging|texting|calling|contacting)\w*(?:\s+me)?", "leave me alone", r"(?:do not|don't|dont|stop)\s+(?:disturb|bother)\w*(?!\s+(?!me|us|again|any)\w)(?:\s+(?:me|us))?",
@@ -941,7 +942,7 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
         found.append("question")
     from . import consent  # it is built on the word lists above
 
-    u.agrees, u.agrees_return = consent.to_change(folded, scan), consent.to_return(folded)
+    u.agrees, u.agrees_return = consent.to_change(folded), consent.to_return(folded)
     if u.agrees and not u.has("yes", "no", "wants", "keep_cash") and not u.has_address:
         found.append("yes")  # "zaroor", "of course": agreement without one of the usual words
     u.confidence = _confidence(u)

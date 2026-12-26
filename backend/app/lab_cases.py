@@ -67,6 +67,8 @@ CASES = [
     _c("CON-17", "consent", "“Ok, pay on delivery” to a prepaid question", "COD_NOT_READY", "en", ["I will pay online", "ok pay on delivery"]),
     _c("CON-18", "consent", "“I don't want my order to return”", REFUSED, "en", ["I don't want it", "i dont want my order to return"]),
     _c("CON-19", "consent", "“Is the slot confirmed” is a question", NR, "en", ["Tomorrow evening", "ok is the slot confirmed"]),
+    _c("CON-20", "consent", "Hinglish: “I did not cancel the order”", REFUSED, "hinglish", ["nahi chahiye", "maine order nahi kiya cancel"]),
+    _c("CON-21", "consent", "“Ok, bring it” does not approve a payment change", "COD_NOT_READY", "en", ["I will pay online", "ok bring it"]),
     _c("CHG-1", "changed", "A new slot before the yes", NR, "en", ["Tomorrow morning", "Actually make it evening", "Yes"], reattempt=(1, "evening")),
     _c("CHG-2", "changed", "A new day after the booking goes to the desk", NR, "en", ["Tomorrow morning", "Yes", "Can you make it Wednesday evening?"], reattempt=(1, "morning"), desk=True),
     _c("CHG-3", "changed", "From return to delivery", REFUSED, "en", ["I don't want it", "Wait, I do want it. Bring it tomorrow afternoon", "Yes"], reattempt=(1, "afternoon")),
