@@ -1,5 +1,6 @@
 """Application entry point: API, background worker and the built console."""
 
+import hmac
 import logging
 import threading
 from contextlib import asynccontextmanager
@@ -11,12 +12,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import api_chat, api_eval, api_ops, worker
+from . import api_chat, api_eval, api_ops, auth, worker
 from .config import settings
 from .store import get_store
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-for noisy in ("httpx", "mangum.http"):  # both log URLs, and chat links are secrets
+for noisy in ("httpx", "httpx2", "google_genai", "mangum.http"):  # these log URLs, and chat links are secrets
     logging.getLogger(noisy).setLevel(logging.WARNING)
 log = logging.getLogger("rescue")
 
@@ -37,10 +38,12 @@ app = FastAPI(
     title="Dellivery Rescue Desk",
     version="1.0.0",
     lifespan=lifespan,
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,  # the two public endpoints are described in the README
 )
 app.include_router(api_chat.router)
+app.include_router(auth.router)
 app.include_router(api_ops.router)
 if settings.enable_eval_api:
     app.include_router(api_eval.router)
@@ -53,12 +56,23 @@ async def invalid(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": "Invalid request", "problems": problems}, status_code=422)
 
 
+# Everything the pages need is served from here. No other site may be called, framed or posted to.
+CSP = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
+    "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
 @app.middleware("http")
 async def headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"  # chat links are secrets
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = CSP
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     if request.url.path.startswith("/api"):
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -81,7 +95,9 @@ def _awbs(obj) -> set[str]:
 
 @app.post("/api/webhooks/tms/{secret}", status_code=202)
 async def tms_webhook(secret: str, request: Request):
-    if not settings.webhook_secret or secret != settings.webhook_secret:
+    if not settings.webhook_secret or not hmac.compare_digest(
+        secret.encode(), settings.webhook_secret.encode()
+    ):
         raise StarletteHTTPException(404)
     try:
         body = await request.json()

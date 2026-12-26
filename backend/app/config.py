@@ -40,18 +40,19 @@ class Settings:
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "auto"))
     gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest"))
+    gemini_api_version: str = field(default_factory=lambda: os.getenv("GEMINI_API_VERSION", "v1beta"))
     openai_api_key: str = field(default_factory=lambda: os.getenv("OPENAI_API_KEY", ""))
     openai_base_url: str = field(
         default_factory=lambda: os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     )
     openai_model: str = field(default_factory=lambda: os.getenv("OPENAI_MODEL", ""))
-    llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "8")))
+    llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "6")))
     # Used only for the cost-per-rescue estimate. Set these from your provider's price list.
     llm_input_inr_per_mtok: float = field(
-        default_factory=lambda: float(os.getenv("LLM_INPUT_INR_PER_MTOK", "10"))
+        default_factory=lambda: float(os.getenv("LLM_INPUT_INR_PER_MTOK", "25"))
     )
     llm_output_inr_per_mtok: float = field(
-        default_factory=lambda: float(os.getenv("LLM_OUTPUT_INR_PER_MTOK", "40"))
+        default_factory=lambda: float(os.getenv("LLM_OUTPUT_INR_PER_MTOK", "150"))
     )
     message_cost_inr: float = field(default_factory=lambda: float(os.getenv("MESSAGE_COST_INR", "0.15")))
 

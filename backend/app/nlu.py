@@ -26,7 +26,10 @@ class Understanding:
     bad_pincode: str | None = None
     no_landmark: bool = False
     confidence: float = 0.0
-    source: str = "rules"
+    source: str = "rules"  # rules | llm | both
+    why: str = ""  # the model's reason, for the desk
+    opening: str = ""  # a checked sentence from the model that may open the reply
+    note: str = ""  # which reading was followed when two were made
 
     def has(self, *names: str) -> bool:
         return any(n in self.intents for n in names)
@@ -38,7 +41,9 @@ class Understanding:
     def public(self) -> dict:
         """What may be shown in the timeline: which fields were found, never the address itself."""
         out = {
-            k: v for k, v in asdict(self).items() if k in ("language", "intents", "date", "slot", "source")
+            k: v
+            for k, v in asdict(self).items()
+            if k in ("language", "intents", "date", "slot", "source", "why", "note") and v
         }
         out["confidence"] = round(self.confidence, 2)
         out["address_fields"] = [

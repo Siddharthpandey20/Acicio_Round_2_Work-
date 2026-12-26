@@ -1,28 +1,21 @@
 """Operations console API."""
 
-import hmac
 import json
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
-from . import actions, cases, engine, llm, metrics, schedule, worker
+from . import cases, engine, insight, llm, metrics, schedule, worker
+from .auth import require_ops
 from .clock import now_ist
 from .config import settings
 from .copy import LANGS
 from .store import LockTimeout, get_store
 
-
-def require_ops(x_ops_passcode: str = Header("")) -> None:
-    if settings.ops_passcode and not hmac.compare_digest(
-        x_ops_passcode.encode(), settings.ops_passcode.encode()
-    ):
-        raise HTTPException(401, "Enter the desk passcode")
-
-
+Desk = Annotated[str, Depends(require_ops)]  # the signed-in operator
 router = APIRouter(prefix="/api/ops", tags=["operations"], dependencies=[Depends(require_ops)])
 REPORT = Path(__file__).parent / "eval_report.json"
 
@@ -47,12 +40,12 @@ def _load(awb: str) -> dict:
 
 
 @router.get("/session")
-def session():
-    return {"ok": True, "passcode_required": bool(settings.ops_passcode)}
+def session(name: Desk):
+    return {"name": name}
 
 
 @router.get("/overview")
-def overview(scope: Literal["pilot", "eval", "all"] = "pilot"):
+def overview(scope: Literal["pilot", "eval", "demo", "all"] = "pilot"):
     return metrics.overview(scope)
 
 
@@ -77,7 +70,7 @@ def shipments(
     brand: str = "",
     state: str = "",
     replied: bool | None = None,
-    scope: Literal["pilot", "eval", "all"] = "pilot",
+    scope: Literal["pilot", "eval", "demo", "all"] = "pilot",
     sort: Literal["priority", "failed_oldest", "failed_newest", "activity", "amount"] = "priority",
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=100),
@@ -125,6 +118,7 @@ def shipments(
 @router.get("/shipments/{awb}")
 def shipment(awb: str):
     case = _load(awb)
+    events, messages = cases.timeline(awb), cases.messages(case)
     pending = dict(case["pending"] or {})
     if pending.get("address"):
         draft = cases.unseal(pending["address"])
@@ -133,27 +127,10 @@ def shipment(awb: str):
         **_row(case),
         "address": cases.private(case).get("address"),
         "pending": pending or None,
-        "messages": cases.messages(case),
-        "timeline": cases.timeline(awb),
-        "actions": [
-            {
-                k: a[k]
-                for k in (
-                    "id",
-                    "kind",
-                    "summary",
-                    "status",
-                    "actor",
-                    "attempts",
-                    "created_at",
-                    "resolved_at",
-                    "error",
-                    "reconciled",
-                )
-            }
-            | {"key_hint": a["idempotency_key"][-8:]}
-            for a in actions.history(awb)
-        ],
+        "messages": messages,
+        "timeline": [e for e in events if e["type"] != "decision"],
+        "decisions": insight.decisions(case, events),
+        "receipts": insight.receipts(case, messages),
         "llm": {"calls": case["llm_calls"], "cost_inr": case["llm_cost_inr"]},
         "opted_out": cases.opted_out(case),
         "bookable": [
@@ -166,11 +143,7 @@ def shipment(awb: str):
     }
 
 
-class Operator(BaseModel):
-    operator: str = Field(min_length=1, max_length=40)
-
-
-class OperatorMessage(Operator):
+class OperatorMessage(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
 
 
@@ -188,7 +161,11 @@ class ActionPayload(BaseModel):
         return date.fromisoformat(v).isoformat() if v else v
 
 
-class OperatorAction(Operator):
+class Release(BaseModel):
+    ask: bool = False  # repeat the open question to the customer now
+
+
+class OperatorAction(BaseModel):
     kind: Literal["reattempt", "address", "prepaid", "rto"]
     payload: ActionPayload = ActionPayload()
 
@@ -209,28 +186,28 @@ def start(awb: str):
 
 
 @router.post("/shipments/{awb}/takeover")
-def takeover(awb: str, body: Operator):
+def takeover(awb: str, name: Desk):
     _load(awb)
-    _run(engine.take_over, awb, body.operator)
+    _run(engine.take_over, awb, name)
     return shipment(awb)
 
 
 @router.post("/shipments/{awb}/release")
-def release(awb: str, body: Operator):
+def release(awb: str, body: Release, name: Desk):
     _load(awb)
-    _run(engine.release, awb, body.operator)
+    _run(engine.release, awb, name, body.ask)
     return shipment(awb)
 
 
 @router.post("/shipments/{awb}/messages")
-def message(awb: str, body: OperatorMessage):
+def message(awb: str, body: OperatorMessage, name: Desk):
     _load(awb)
-    _run(engine.operator_message, awb, body.operator, body.text)
+    _run(engine.operator_message, awb, name, body.text)
     return shipment(awb)
 
 
 @router.post("/shipments/{awb}/actions")
-def action(awb: str, body: OperatorAction):
+def action(awb: str, body: OperatorAction, name: Desk):
     _load(awb)
     p = body.payload
     if body.kind == "reattempt" and not (p.date and p.slot):
@@ -244,7 +221,7 @@ def action(awb: str, body: OperatorAction):
         "rto": {"reason": p.reason},
     }[body.kind]
     try:
-        outcome = _run(engine.operator_action, awb, body.operator, body.kind, payload)
+        outcome = _run(engine.operator_action, awb, name, body.kind, payload)
     except engine.TMSUnavailable as exc:
         raise HTTPException(503, "The TMS did not answer. Nothing was changed.") from exc
     return {"result": outcome.status, "message": outcome.message, "shipment": shipment(awb)}
@@ -280,7 +257,7 @@ def system():
             "last_full_pass_at": sync and sync["last_full_pass_at"],
             "page": sync and sync["page"],
         },
-        "llm": {"provider": llm.provider(), "model": llm.model_name()},
+        "llm": llm.status(),
         "store": settings.store,
         "eval_report": json.loads(REPORT.read_text()) if REPORT.exists() else None,
     }

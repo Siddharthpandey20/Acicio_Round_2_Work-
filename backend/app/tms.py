@@ -9,6 +9,7 @@ import logging
 import random
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -60,6 +61,7 @@ class TMSResult:
     status: int
     body: Any
     attempts: int
+    replayed: bool = False  # the TMS recognised the key and answered from memory
 
 
 class RateLimiter:
@@ -155,6 +157,18 @@ def _error_parts(res: httpx.Response) -> tuple[str, str]:
     return str(code or err)[:80], str(message or err)[:300]
 
 
+def new_sandbox_tenant(name: str) -> str:
+    for attempt in range(4):
+        try:
+            res = _client().post(settings.tms_base_url + "/v1/sandbox/tenants", json={"name": name})
+            if res.status_code < 300:
+                return res.json()["api_key"]
+        except httpx.TransportError as exc:
+            log.info("sandbox tenant attempt=%d outcome=%s", attempt + 1, type(exc).__name__)
+        time.sleep(random.uniform(0.2, 0.5 * 2**attempt))
+    raise TMSUnavailable("The TMS sandbox did not create a tenant", 4, False)
+
+
 class TMSClient:
     def __init__(self, api_key: str, background: bool = False, deadline_s: float | None = None):
         self._key = api_key
@@ -198,7 +212,8 @@ class TMSClient:
                         body = res.json() if res.content else {}
                     except ValueError:
                         body = {}
-                    return TMSResult(res.status_code, body, attempts)
+                    replayed = res.headers.get("idempotent-replay") == "true"
+                    return TMSResult(res.status_code, body, attempts, replayed)
                 if res.status_code == 429:
                     delay = _retry_after(res) + random.uniform(0.05, 0.3)
                     self.limiter.block(delay)
@@ -227,6 +242,12 @@ class TMSClient:
 
     def pincode(self, pincode: str) -> TMSResult:
         return self._request("GET", f"/v1/pincodes/{pincode}")
+
+    # Sandbox
+    def new_sandbox_ndr(self, reason: str, language: str, name: str) -> dict:
+        body = {"reason_code": reason, "language": language, "customer_name": name}
+        key = f"demo-{uuid.uuid4().hex}"
+        return unwrap(self._request("POST", "/v1/sandbox/ndr", json=body, idempotency_key=key).body)
 
     # Writes
     def write(self, awb: str, kind: str, payload: dict, idempotency_key: str) -> TMSResult:

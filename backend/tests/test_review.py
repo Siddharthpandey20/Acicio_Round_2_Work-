@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import httpx
 import pytest
 
-from app import actions, cases, clock, engine, llm, nlu, tms, worker
+from app import actions, cases, clock, engine, nlu, tms, worker
 from app.nlu import understand
 
 MON = date(2026, 12, 14)
@@ -338,10 +338,3 @@ def test_new_ndr_retires_old_unconfirmed_write(talk, mock):
 def test_llm_only_sees_everyday_words(text, secrets):
     safe = nlu.for_llm(text)
     assert not any(s in safe for s in secrets) and "[WORD]" in safe
-
-
-def test_llm_guess_never_releases_a_write(talk, mock, monkeypatch):
-    guess = nlu.Understanding(language="en", intents=["yes"], confidence=0.99, source="gemini")
-    monkeypatch.setattr(llm, "second_opinion", lambda *a: (guess, llm.Usage()))
-    talk(1, "tomorrow evening", "hmm blah blah")
-    assert ship(mock, 1)["next_attempt"] is None

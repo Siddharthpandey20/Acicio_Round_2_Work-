@@ -1,0 +1,61 @@
+"""Explains the agent's work from what was recorded: one entry per customer message, one receipt per write."""
+
+from . import actions, cases
+
+CHECKS = {"slot_checked", "address_checked", "guardrail", "action_conflict"}
+
+
+def decisions(case: dict, events: list[dict]) -> list[dict]:
+    """Newest first. A turn starts when the customer writes and ends when the agent has decided."""
+    turns, turn = [], None
+    for e in events:
+        if e["type"] == "customer_replied":
+            turn = {"at": e["at"], "read": {}, "checks": [], "writes": []}
+        elif turn is None:
+            continue
+        elif e["type"] == "understood" and e["data"].get("source"):
+            turn["read"] = e["data"]
+        elif e["type"] in CHECKS:
+            turn["checks"].append(
+                {"ok": e["data"].get("ok", False), "text": e["title"], "detail": e["data"].get("detail")}
+            )
+        elif e["type"] in ("tms_accepted", "tms_rejected", "tms_no_answer"):
+            turn["writes"].append({"kind": e["data"].get("action"), "result": e["type"].removeprefix("tms_")})
+        elif e["type"] == "decision":
+            turns.append({**turn, **e["data"], "decided": e["title"]})
+            turn = None
+    return turns[::-1]
+
+
+def receipts(case: dict, messages: list[dict]) -> list[dict]:
+    """What was asked of the TMS and what it answered. Fields the TMS did not send stay empty."""
+    out = []
+    for a in actions.history(case["awb"]):
+        payload = cases.unseal(a["payload"])
+        told = None
+        if a["status"] == "accepted" and a["actor"] == "agent" and a["kind"] != "opt_out":
+            told = next(
+                (m["at"] for m in messages if m["sender"] == "agent" and m["at"] >= a["resolved_at"]), None
+            )
+        out.append(
+            {
+                "id": a["id"],
+                "awb": a["awb"],
+                "kind": a["kind"],
+                "status": a["status"],
+                "requested": {
+                    k: payload[k] for k in ("date", "slot", "pincode", "city", "mode") if payload.get(k)
+                },
+                "actor": a["actor"],
+                "basis": a.get("basis"),
+                "attempts": a["attempts"],
+                "created_at": a["created_at"],
+                "resolved_at": a["resolved_at"],
+                "error": a["error"],
+                "reconciled": a["reconciled"],
+                "tms": a.get("tms"),
+                "key_hint": a["idempotency_key"][-8:],
+                "customer_told_at": told,
+            }
+        )
+    return out[::-1]

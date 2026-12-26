@@ -12,7 +12,7 @@ import threading
 import time
 from datetime import timedelta
 
-from . import crypto
+from . import crypto, schedule
 from .clock import iso, now_ist, parse_iso, utcnow
 from .store import get_store
 
@@ -135,7 +135,10 @@ def from_ndr(ndr: dict, tms_key: str, source: str) -> dict:
         "handoff_at": None,
         "resolved_at": None,
         "tms_status": None,
+        "first_customer_at": None,
+        "turns": 0,
         "llm_calls": 0,
+        "llm_failed": 0,
         "llm_cost_inr": 0.0,
         "messages_out": 0,
         "created_at": now,
@@ -243,6 +246,7 @@ def add_message(case: dict, sender: str, text: str, **extra) -> dict | None:
     case["last_message_at"] = msg["at"]
     if sender == "customer":
         case["last_customer_at"] = msg["at"]
+        case["first_customer_at"] = case.get("first_customer_at") or msg["at"]
     else:
         case["messages_out"] += 1
     return {**msg, "text": text}
@@ -301,36 +305,59 @@ def is_done(case: dict) -> bool:
 
 
 def priority(case: dict) -> dict:
+    """An additive score from recorded facts, each with its points. It ranks work; it predicts nothing."""
     if is_done(case):
         return {"score": 0, "level": "none", "reasons": []}
-    score, reasons = 0, []
+    reasons = []
 
-    def add(points: int, why: str) -> None:
-        nonlocal score
-        score += points
-        reasons.append(why)
+    def add(points: int, text: str) -> None:
+        reasons.append({"points": points, "text": text})
 
+    waiting = parse_iso(case["last_customer_at"]) if case["unread"] else None
     if case["needs_human"]:
         add(40, case["needs_human"]["reason"])
-    if case["takeover"] and case["unread"]:
-        add(40, "Customer is waiting for the desk")
+    if waiting and (case["needs_human"] or case["takeover"]):
+        minutes = int((utcnow() - waiting) / timedelta(minutes=1))
+        add(25 if minutes >= 15 else 15, f"Customer has waited {_span(minutes)} for an answer")
     if case["state"] == ACTION_PENDING:
-        add(25, "TMS has not confirmed the change")
+        add(30, "TMS has not confirmed the change")
+    want = (case["pending"] or {}).get("reattempt") or {}
+    if want.get("date") and want.get("slot") and not is_done(case):
+        left = schedule.minutes_left(want["date"], want["slot"], now_ist())
+        if left is not None and left <= 360:
+            add(
+                20,
+                f"The slot they asked for closes in {_span(left)}"
+                if left > 0
+                else "The slot they asked for has closed",
+            )
     if case["attempt_no"] >= 2:
-        add(20, f"Attempt {case['attempt_no']} already failed")
-    failed = parse_iso(case["attempted_at"])
-    if failed:
+        add(20, f"Attempt {case['attempt_no']} has already failed")
+    if case["reason"] == "ADDRESS_ISSUE" and "ADDRESS_UPDATED" not in case["outcomes"]:
+        add(10, "Another attempt will fail until the address is fixed")
+    if case["reason"] == "CUSTOMER_REFUSED":
+        add(5, "Customer refused at the door")
+    if case["state"] == CONFIRMING:
+        add(10, "Only the customer's yes is missing")
+    if failed := parse_iso(case["attempted_at"]):
         hours = (utcnow() - failed) / timedelta(hours=1)
         if hours >= 24:
             add(15, "Over 24 hours since the failed attempt")
         elif hours >= 2:
             add(8, "Over 2 hours since the failed attempt")
-    if case["state"] == CONFIRMING:
-        add(10, "One reply away from a fix")
     if (case["amount"] or 0) >= 1500:
-        add(5, "High order value")
-    level = "high" if score >= 50 else "medium" if score >= 25 else "low"
-    return {"score": score, "level": level, "reasons": reasons}
+        add(5, "Order value of ₹1,500 or more")
+    reasons.sort(key=lambda r: -r["points"])
+    score = sum(r["points"] for r in reasons)
+    return {
+        "score": score,
+        "level": "high" if score >= 60 else "medium" if score >= 30 else "low",
+        "reasons": reasons,
+    }
+
+
+def _span(minutes: int) -> str:
+    return f"{minutes} min" if minutes < 90 else f"{minutes // 60} h"
 
 
 def today_ist():

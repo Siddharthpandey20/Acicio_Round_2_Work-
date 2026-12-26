@@ -1,14 +1,15 @@
 """Customer web chat. The conversation id is a 128-bit random token and acts as the link secret."""
 
 from datetime import date
+from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import cases, engine, metrics, schedule
+from . import cases, crypto, engine, insight, schedule, throttle, tms
 from .clock import now_ist
 from .copy import SLOTS, day_label
-from .store import LockTimeout
+from .store import LockTimeout, get_store, lock
 
 router = APIRouter(prefix="/api/chat", tags=["customer chat"])
 
@@ -18,8 +19,10 @@ class Inbound(BaseModel):
 
 
 class DemoRequest(BaseModel):
-    reason: str | None = None
-    language: str | None = None
+    reason: Literal[
+        "CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "COD_NOT_READY", "CUSTOMER_REFUSED", "FUTURE_DELIVERY_REQUESTED"
+    ] = "CUSTOMER_NOT_REACHABLE"  # fmt: skip
+    language: Literal["en", "hi", "hinglish", "ta"] = "en"
 
 
 def _find(conversation_id: str) -> dict:
@@ -73,6 +76,7 @@ def _view(case: dict) -> dict:
         "language": case["language"],
         "state": case["state"],
         "with_human": bool(case["takeover"]),
+        "demo": case["source"] == "demo",
         "opted_out": cases.opted_out(case),
         "hint": _hint(case),
         "messages": [
@@ -82,25 +86,49 @@ def _view(case: dict) -> dict:
     }
 
 
+DEMOS_PER_HOUR = 30
+
+
+def _demo_key() -> str:
+    """Demo chats live in their own sandbox tenant, so they never touch pilot shipments or numbers."""
+    with lock("demo-tenant"):
+        saved = get_store().get("DEMO", "tenant")
+        if saved is None:
+            saved = {"key": crypto.encrypt(tms.new_sandbox_tenant("Rescue Desk demo"))}
+            get_store().put("DEMO", "tenant", saved)
+    return crypto.decrypt(saved["key"])
+
+
 @router.post("/demo")
-def demo(body: DemoRequest):
-    """Open an untouched pilot shipment as its customer. Used by the console's simulator."""
-
-    def fits(c: dict) -> bool:
-        return (
-            not c["last_customer_at"]
-            and not c["takeover"]
-            and c["state"] in cases.ACTIVE | {cases.NEW}
-            and (not body.reason or c["reason"] == body.reason)
-            and (not body.language or c["language"] == body.language)
-        )
-
-    pool = [c for c in metrics.scoped("pilot") if fits(c)]
-    if not pool:
-        raise HTTPException(404, "No untouched shipment matches. Try another reason or language.")
-    case = max(pool, key=lambda c: c["attempted_at"] or "")
-    engine.start(case)
+def demo(body: DemoRequest, request: Request):
+    """Create a fresh failed delivery in the TMS sandbox and open the chat as its customer."""
+    who = throttle.client(request)
+    if not throttle.allowed("demo", who, DEMOS_PER_HOUR, 3600):
+        raise HTTPException(429, "That is a lot of demo chats. Please try again in an hour.")
+    throttle.count("demo", who, 3600)
+    try:
+        key = _demo_key()
+        ndr = tms.TMSClient(key).new_sandbox_ndr(body.reason, body.language, "Demo Customer")
+        case, _ = engine.ingest(ndr, key, "demo")
+        engine.start(case)
+    except tms.TMSError as exc:
+        raise HTTPException(503, "The TMS sandbox did not answer. Please try again.") from exc
     return {"conversation_id": case["conversation_id"]}
+
+
+@router.get("/{conversation_id}/trace")
+def trace(conversation_id: str):
+    """How the agent handled a demo chat. Only demo chats: they hold no customer's data."""
+    case = _find(conversation_id)
+    if case["source"] != "demo":
+        raise HTTPException(404, "Not available")
+    messages = cases.messages(case)
+    return {
+        "state": case["state"],
+        "next_action": cases.next_step(case),
+        "decisions": insight.decisions(case, cases.timeline(case["awb"])),
+        "receipts": insight.receipts(case, messages),
+    }
 
 
 @router.get("/{conversation_id}")
@@ -111,6 +139,9 @@ def read(conversation_id: str):
 @router.post("/{conversation_id}/messages")
 def send(conversation_id: str, body: Inbound):
     case = _find(conversation_id)
+    if not throttle.allowed("chat", conversation_id, 60, 3600):
+        raise HTTPException(429, "Too many messages in this chat. Please try again later.")
+    throttle.count("chat", conversation_id, 3600)
     try:
         engine.handle(case["awb"], body.text)
     except LockTimeout as exc:

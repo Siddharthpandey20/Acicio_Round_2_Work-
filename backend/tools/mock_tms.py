@@ -26,14 +26,7 @@ CITY_BY_PREFIX = {
 class MockTMS:
     def __init__(self, ndrs: list[dict], fail_before=0.0, fail_after=0.0, rate_limit=30, seed=7, today=None):
         self.ndrs = {n["awb"]: {**n, "status": n.get("status", "open")} for n in ndrs}
-        self.shipments = {
-            n["awb"]: {
-                "awb": n["awb"], "status": "NDR", "payment_mode": n["payment_mode"], "address": dict(n["address"]),
-                "cod_amount": n["cod_amount"], "next_attempt": None, "opted_out": False,
-                "reattempts": [],  # kept to count double bookings, never sent to the client
-            }
-            for n in ndrs
-        }  # fmt: skip
+        self.shipments = {n["awb"]: self._shipment(n) for n in ndrs}
         self.fail_before, self.fail_after, self.rate_limit = fail_before, fail_after, rate_limit
         self.rng, self.lock = random.Random(seed), threading.RLock()
         self.idempotent: dict[tuple, tuple[int, dict]] = {}
@@ -42,11 +35,19 @@ class MockTMS:
         self.rate_limited = 0
         self.today = today or (lambda: datetime.now(ZoneInfo("Asia/Kolkata")).date())
 
+    @staticmethod
+    def _shipment(n: dict) -> dict:
+        return {
+            "awb": n["awb"], "status": "NDR", "payment_mode": n["payment_mode"], "address": dict(n["address"]),
+            "cod_amount": n["cod_amount"], "next_attempt": None, "opted_out": False,
+            "reattempts": [],  # kept to count double bookings, never sent to the client
+        }  # fmt: skip
+
     def handle(
         self, method: str, path: str, params: dict, body: dict | None, key: str | None, auth: str
     ) -> tuple[int, dict, dict]:
         with self.lock:
-            if auth in ("", "Bearer bad"):
+            if auth in ("", "Bearer bad") and path != "/v1/sandbox/tenants":
                 return 401, {"error": {"code": "UNAUTHORIZED", "message": "Missing or invalid API key"}}, {}
             now = time.time()
             self.calls = [t for t in self.calls if t > now - 60]
@@ -88,6 +89,21 @@ class MockTMS:
                 "per_page": size,
                 "total": len(pool),
             }
+        if parts[:2] == ["sandbox", "tenants"]:
+            return 201, {"tenant_id": "demo", "api_key": "demo-key"}
+        if parts[:2] == ["sandbox", "ndr"]:
+            new = json.loads(json.dumps(next(iter(self.ndrs.values()))))
+            self.made = getattr(self, "made", 0) + 1
+            new.update(ndr_id=f"NDRS{self.made:08X}", awb=f"DLVSBX{self.made:06d}", status="open")
+            new.update(reason_code=body["reason_code"], courier_remark="")
+            new["customer"] = {
+                "name": body["customer_name"],
+                "phone": "9000000000",
+                "preferred_language": body["language"],
+            }
+            self.ndrs[new["awb"]] = new
+            self.shipments[new["awb"]] = self._shipment(new)
+            return 201, new
         if parts[0] == "webhooks":
             return 201, {"ok": True}
         shipment = self.shipments.get(parts[1])

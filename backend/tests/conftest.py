@@ -5,10 +5,11 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import cases, clock, store, tms
+from app import cases, clock, llm, store, tms
 from app.config import settings
 from tools.mock_tms import MockTMS
 
+PASSCODE = "correct horse"
 MONDAY = datetime(2026, 12, 14, 5, 0, tzinfo=UTC)  # 10:30 IST
 
 
@@ -49,6 +50,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "tms_rate_limit", 10_000)
     monkeypatch.setattr(settings, "tms_background_limit", 10_000)
     monkeypatch.setattr(settings, "llm_provider", "none")
+    monkeypatch.setattr(settings, "ops_passcode", PASSCODE)
     monkeypatch.setattr(clock, "frozen", MONDAY)
     store.set_store(store.SQLiteStore(settings.sqlite_path))
     cases.reset_cache()
@@ -57,6 +59,7 @@ def world(tmp_path, monkeypatch):
     yield
     store.set_store(None)
     tms.set_http_client(None)
+    llm.set_provider(None)
 
 
 @pytest.fixture
@@ -68,9 +71,16 @@ def mock():
 
 @pytest.fixture
 def http(mock):
+    return sign_in("Fatima")
+
+
+def sign_in(name: str) -> TestClient:
     from app.main import app
 
-    return TestClient(app)
+    client = TestClient(app, headers={"X-Rescue-Desk": "1"})
+    res = client.post("/api/ops/login", json={"passcode": PASSCODE, "name": name})
+    assert res.status_code == 200, res.text
+    return client
 
 
 @pytest.fixture

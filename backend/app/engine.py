@@ -10,7 +10,7 @@ import re
 import secrets
 from datetime import date, timedelta
 
-from . import actions, cases, llm, nlu, schedule
+from . import actions, cases, nlu, reader, schedule
 from .cases import (
     ACTION_PENDING,
     CLOSED,
@@ -169,15 +169,17 @@ def handle(awb: str, text: str) -> list[dict]:
             cases.save(case)
             return []
 
-        reading = _understand(case, text)
+        reading = _understand(case, text, ask_model=not case["takeover"])
+        case["turns"] = case.get("turns", 0) + 1
         if case["takeover"] and not reading.has("opt_out"):
             cases.event(case, "agent", "paused", "Automation paused: operator has this conversation")
             cases.save(case)
             return []
 
-        before = case["state"]
+        before, had = case["state"], len(case["outcomes"])
+        waiting = bool(case["needs_human"])
         try:
-            replies = _decide(case, reading)
+            replies = _polish(case, reading, _decide(case, reading))
         except Exception:
             # Whatever broke, the customer gets a person instead of silence.
             log.exception("could not decide a reply")
@@ -196,8 +198,79 @@ def handle(awb: str, text: str) -> list[dict]:
             # Someone who goes quiet halfway is worth a call. They get no second automatic message.
             minutes = cases.brand(case["brand"])["reminder_minutes"]
             case["handoff_at"] = iso(utcnow() + timedelta(minutes=minutes))
+        did, why = _explain(case, len(case["outcomes"]) > had, bool(case["needs_human"]) and not waiting)
+        cases.event(case, "agent", "decision", did, reason=why, state=case["state"], missing=_missing(case))
         cases.save(case)
         return [m for text_out in replies for m in _send_reply(case, text_out)]
+
+
+def _polish(case: dict, u: nlu.Understanding, replies: list) -> list:
+    """Let the model's sentence open a question of ours. Facts, offers and results stay in our own words."""
+    if not replies or not isinstance(replies[0], str):
+        return replies
+    if u.has("maybe_stop") and len(u.intents) > 1:
+        replies = [*replies[:-1], replies[-1] + "\n\n" + say("stop_hint", case["language"])]
+    own_words = (
+        "promise",
+        "off_topic",
+        "identity",
+        "abuse",
+        "status",
+        "amount",
+        "greeting",
+        "thanks",
+        "yes",
+        "torn",
+    )
+    if (
+        u.opening
+        and u.language == case["language"]
+        and case["state"] in (WAITING, COLLECTING_SLOT, COLLECTING_ADDRESS, COLLECTING_LANDMARK)
+        and not case["needs_human"]
+        and not u.has(*own_words)
+    ):
+        cases.event(case, "agent", "opening", "Reply opens with a sentence written by the model")
+        replies = [f"{u.opening} {replies[0]}", *replies[1:]]
+    return replies
+
+
+def _missing(case: dict) -> list[str]:
+    pending = case["pending"] or {}
+    if case["state"] == COLLECTING_SLOT:
+        want = pending.get("reattempt") or {}
+        return [k for k, v in (("day", want.get("date")), ("slot", want.get("slot"))) if not v] or ["day"]
+    if case["state"] in (COLLECTING_ADDRESS, COLLECTING_LANDMARK):
+        draft = cases.unseal(pending.get("address"))
+        found = {"house and street": draft.get("line1"), "pincode": draft.get("pincode")}
+        gaps = [k for k, v in found.items() if not v or (k != "pincode" and nlu.only_number(v))]
+        return gaps + (["landmark"] if draft.get("landmark") is None else [])
+    return ["customer's yes"] if case["state"] == CONFIRMING else []
+
+
+def _explain(case: dict, wrote: bool, escalated: bool) -> tuple[str, str]:
+    """What the agent just did and the rule behind it, in words for the desk."""
+    state = case["state"]
+    if escalated:
+        return "Handed to the desk", case["needs_human"]["reason"]
+    if state == OPTED_OUT:
+        return "Stopped all messages", "STOP is final and applies to every parcel of this customer"
+    if state == ACTION_PENDING:
+        return "Sent the change, waiting for the TMS", "Not reported as done until the TMS confirms it"
+    if wrote:
+        return (
+            "Changed the shipment in the TMS",
+            "The customer said yes to the exact change and the TMS accepted it",
+        )
+    if state == CONFIRMING:
+        return "Asked the customer to confirm", "Nothing is written without a clear yes to the exact change"
+    if state == CLOSED:
+        return "Closed the conversation", "No request to act on, nothing written"
+    if state in (COLLECTING_SLOT, COLLECTING_ADDRESS, COLLECTING_LANDMARK):
+        return (
+            f"Asked for the {', '.join(_missing(case))}",
+            "The TMS needs this before anything can be booked",
+        )
+    return "Answered and kept the question open", "No change to the shipment was requested"
 
 
 def _send_reply(case: dict, reply) -> list[dict]:
@@ -207,7 +280,7 @@ def _send_reply(case: dict, reply) -> list[dict]:
     return sent
 
 
-def _understand(case: dict, text: str) -> nlu.Understanding:
+def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understanding:
     today = now_ist().date()
     expecting = EXPECTING.get(case["state"])
     draft = (case["pending"] or {}).get("address")
@@ -225,25 +298,27 @@ def _understand(case: dict, text: str) -> nlu.Understanding:
     ):
         reading = nlu.understand(text, today, "landmark")  # we opened by asking for one
 
-    # Second opinion only when rules are unsure, and never on a message that may hold an address.
-    if reading.confidence < 0.6 and not (reading.has_address or draft or expecting):
-        private = cases.private(case)
-        address = private.get("address") or {}
-        safe = nlu.for_llm(
-            text, [private.get("name", ""), address.get("line1", ""), address.get("landmark", "")], reading
+    status = None
+    if ask_model:
+        known = cases.private(case)
+        address = known.get("address") or {}
+        reading, opinion = reader.read(
+            text,
+            reading,
+            today,
+            expecting or ("address" if draft else None),
+            case["state"] == CONFIRMING,
+            _question(case),
+            case["reason"],
+            [known.get("name", ""), address.get("line1", ""), address.get("landmark", "")],
         )
-        opinion, usage = llm.second_opinion(safe, today, _question(case))
-        if usage.input_tokens:
-            case["llm_calls"] += 1
-            case["llm_cost_inr"] = round(case["llm_cost_inr"] + usage.cost_inr, 6)
-        if opinion:
-            opinion.language = reading.language or opinion.language
-            if case["state"] == CONFIRMING:
-                # A guess may steer the conversation but may never release a write.
-                opinion.intents = [
-                    i for i in opinion.intents if i not in ("yes", "refuse", "not_ordered", "prepaid")
-                ]
-            reading = opinion
+        if opinion and opinion.status != "off":
+            status = {"status": opinion.status, "ms": opinion.ms}
+            if opinion.status != "paused":
+                case["llm_calls"] += 1
+                case["llm_cost_inr"] = round(case["llm_cost_inr"] + opinion.usage.cost_inr, 6)
+            if opinion.status != "ok":
+                case["llm_failed"] = case.get("llm_failed", 0) + 1
 
     allowed = cases.brand(case["brand"])["languages"]
     if reading.language in allowed and reading.language != case["language"]:
@@ -251,7 +326,7 @@ def _understand(case: dict, text: str) -> nlu.Understanding:
         cases.event(case, "agent", "language", f"Switched to {LANG_NAMES[reading.language]}")
     if reading.language:
         case["language_confirmed"] = True
-    cases.event(case, "agent", "understood", _describe(reading), **reading.public())
+    cases.event(case, "agent", "understood", _describe(reading), model=status, **reading.public())
     return reading
 
 
@@ -278,6 +353,11 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
 
     if u.has("opt_out"):
         return _opt_out(case)
+
+    if u.has("maybe_stop") and len(u.intents) == 1:
+        return [say("stop_check", lang)]
+    if u.has("torn"):
+        return _ask(case, WAITING, say("q_refused", lang))
 
     if u.has("call_first"):
         case["flags"]["call_first"] = True
@@ -402,7 +482,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("change_address"):
         return _ask(case, COLLECTING_ADDRESS, say("ask_address", lang))
     if u.has("promise"):
-        cases.event(case, "agent", "guardrail", "No discount or refund offered")
+        cases.event(case, "agent", "guardrail", "No discount or refund offered", ok=True)
         return [say("no_promise", lang)]
     if u.has("abuse"):
         case["state"], case["pending"] = CLOSED, None
@@ -426,7 +506,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("identity"):
         return [say("identity", lang, brand=case["brand"], question=_question(case)).strip()]
     if u.has("off_topic"):
-        cases.event(case, "agent", "guardrail", "Steered back to the delivery")
+        cases.event(case, "agent", "guardrail", "Steered back to the delivery", ok=True)
         return [say("off_topic", lang, question=_question(case)).strip()]
     if u.has("thanks") or (case["state"] in (RESOLVED, REFUSED) and u.has("yes", "no")):
         if case["booking"]:
@@ -593,7 +673,8 @@ def _advance(case: dict) -> list[str]:
                 "agent",
                 "slot_checked",
                 "Requested time cannot be booked",
-                detail=verdict.problem,
+                ok=False,
+                detail=PROBLEM[verdict.problem],
                 date=want["date"],
             )
             note = say(verdict.problem, lang)
@@ -605,7 +686,12 @@ def _advance(case: dict) -> list[str]:
             return _ask(case, COLLECTING_SLOT, f"{note} {text}".strip())
         if verdict.ok:
             cases.event(
-                case, "agent", "slot_checked", "Requested time is bookable", detail=f"{want['date']}, {slot}"
+                case,
+                "agent",
+                "slot_checked",
+                "Requested time is bookable",
+                ok=True,
+                detail=f"{want['date']}, {slot}",
             )
 
     return _ask(case, CONFIRMING, f"{note}\n\n{_summary(case)}".strip())
@@ -689,6 +775,7 @@ def _check_address(case: dict, pending: dict) -> list[str] | None:
         cases.event(
             case, "tms", "address_checked",
             f"Pincode {draft['pincode']} is {'serviceable' if info['serviceable'] else 'not serviceable'}",
+            ok=info["serviceable"],
         )  # fmt: skip
         if not info["serviceable"]:
             bad = draft.pop("pincode")
@@ -763,6 +850,27 @@ def _confirmed(case: dict) -> list[str]:
     return _execute(case)
 
 
+PROBLEM = {
+    "sunday": "No deliveries on Sunday",
+    "past": "That day has passed",
+    "too_far": "More than 3 days ahead",
+    "slot_passed": "That slot has closed for today",
+}
+CHECKED = {
+    "reattempt": ["Within 3 days, not a Sunday, slot still open", "No other booking for this failed attempt"],
+    "address": ["Pincode is serviceable, checked with the TMS"],
+    "prepaid": ["Order was still cash on delivery"],
+    "rto": ["No delivery booked", "Asked separately whether to return it"],
+}
+
+
+def _basis(case: dict, kind: str, operator: str | None = None) -> dict:
+    """Kept with the write: who agreed to it, when, and what was checked before it was sent."""
+    by, at = (operator, iso()) if operator else ("customer", case["last_customer_at"])
+    checked = CHECKED[kind][:1] if operator and kind == "rto" else CHECKED[kind]
+    return {"by": by, "at": at, "checked": checked}
+
+
 def _execute(case: dict, actor: str = "agent", background: bool = False) -> list[str]:
     """Run the confirmed changes in a safe order: address first, then payment, then the booking."""
     lang, said, before = case["language"], [], case["state"]
@@ -775,7 +883,7 @@ def _execute(case: dict, actor: str = "agent", background: bool = False) -> list
         if not (case["pending"] or {}).get(kind):
             continue
         payload = _payload(case, kind)
-        outcome = actions.perform(case, kind, payload, actor=actor, client=client)
+        outcome = actions.perform(case, kind, payload, actor=actor, client=client, basis=_basis(case, kind))
         if outcome.status == "accepted":
             _record(case, kind, payload, outcome.body)
             said.append(_done_text(case, kind))
@@ -948,11 +1056,16 @@ def take_over(awb: str, operator: str) -> dict:
         return case
 
 
-def release(awb: str, operator: str) -> dict:
+def release(awb: str, operator: str, ask: bool = False) -> dict:
+    """Give the conversation back to the agent. With `ask` the agent repeats its open question now;
+    without it, nothing is sent until the customer writes."""
     with lock(awb):
         case = cases.get(awb)
         if not case["takeover"]:
             return case
+        if case["takeover"]["by"] != operator:
+            raise NotAllowed(f"{case['takeover']['by']} has this conversation. Only they can hand it back.")
+        since = case["takeover"]["at"]
         if case["state"] == HUMAN:
             previous = case["takeover"]["from_state"]
             if case["booking"]:
@@ -962,7 +1075,19 @@ def release(awb: str, operator: str) -> dict:
             case["state"] = previous
         case["takeover"], case["needs_human"], case["unread"] = None, None, 0
         cases.event(case, "human", "released", f"{operator} resumed automation")
+        if case["state"] == CONFIRMING and not ask:
+            talked = any(m["sender"] == "human" and m["at"] >= since for m in cases.messages(case))
+            if talked:
+                # A later "yes" would answer the operator, not our old summary. Collect and ask again.
+                pending = case["pending"] or {}
+                case["state"] = COLLECTING_ADDRESS if pending.get("address") else COLLECTING_SLOT
+                if pending.get("rto"):
+                    case["state"], case["pending"] = WAITING, None
         cases.save(case)
+        if ask and case["state"] in cases.ACTIVE:
+            pending = case["pending"] or {}
+            again = case["state"] == CONFIRMING and not pending.get("rto")
+            _send_reply(case, _summary(case) if again else _question(case))
         return case
 
 
@@ -1008,9 +1133,11 @@ def operator_action(awb: str, operator: str, kind: str, payload: dict) -> action
                 raise NotAllowed("A re-attempt is already booked. Cancel it with the courier hub first.")
             payload = {"reason": payload.get("reason") or "Customer refused, confirmed by desk"}
         elif kind == "prepaid":
+            if case["payment_mode"] == "PREPAID":
+                raise NotAllowed("This order is already prepaid")
             payload = {"mode": "prepaid"}
         case["pending"] = case["pending"] or {}
-        outcome = actions.perform(case, kind, payload, actor="human")
+        outcome = actions.perform(case, kind, payload, actor="human", basis=_basis(case, kind, operator))
         if outcome.status == "accepted":
             _record(case, kind, payload, outcome.body)
             case["needs_human"] = None

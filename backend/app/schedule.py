@@ -42,3 +42,11 @@ def check(day: date, slot: str | None, now: datetime) -> SlotCheck:
         return SlotCheck(False, "past", options[0])
     later = [d for d in options if d > day]
     return SlotCheck(False, "sunday" if day.weekday() == 6 else "slot_passed", (later or options[-1:])[0])
+
+
+def minutes_left(day: str, slot: str, now: datetime) -> int | None:
+    """Until this slot can no longer be offered. Negative once it has closed."""
+    closes = datetime.combine(date.fromisoformat(day), datetime.min.time(), now.tzinfo).replace(
+        hour=LAST_CALL[slot]
+    )
+    return int((closes - now) / timedelta(minutes=1))

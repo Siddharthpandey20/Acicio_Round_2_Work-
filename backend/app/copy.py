@@ -337,6 +337,12 @@ T: dict[str, dict[str, str]] = {
         "ta": "நன்றி. இந்த நாள் இனிய நாளாகட்டும்.",
     },
     # Everything that is not a delivery decision -------------------------------------------------------
+    "stop_check": {
+        "en": "Do you want us to stop these messages? Reply STOP and we will not write again.",
+        "hi": "क्या आप चाहते हैं कि हम ये संदेश बंद कर दें? STOP लिखें, हम फिर नहीं लिखेंगे।",
+        "hinglish": "Kya aap chahte hain ki hum yeh messages band kar dein? STOP likhein, hum phir nahi likhenge.",
+        "ta": "இந்தச் செய்திகளை நிறுத்த வேண்டுமா? STOP என்று அனுப்புங்கள், மீண்டும் எழுத மாட்டோம்.",
+    },
     "no_promise": {
         "en": "I understand, but I cannot offer discounts or refunds here. I can arrange another delivery attempt at a time that suits you, or return the parcel to the seller. Which would you like?",
         "hi": "मैं समझता हूँ, लेकिन यहाँ छूट या रिफ़ंड नहीं दिया जा सकता। हम आपके समय पर दोबारा डिलीवरी कर सकते हैं या पार्सल विक्रेता को वापस भेज सकते हैं। आप क्या चाहेंगे?",

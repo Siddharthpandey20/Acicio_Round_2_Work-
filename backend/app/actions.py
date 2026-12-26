@@ -111,7 +111,9 @@ def perform(
     actor: str = "agent",
     background: bool = False,
     client: TMSClient | None = None,
+    basis: dict | None = None,
 ) -> Outcome:
+    """`basis` says who asked for this and what was checked first. It is stored with the write."""
     record, conflict = _claim(case, kind, payload, actor)
     if conflict:
         cases.event(
@@ -121,6 +123,7 @@ def perform(
     if record["status"] == "accepted":
         return Outcome("accepted", record)
     if record["attempts"] == 0:
+        record["basis"] = basis
         cases.event(
             case,
             actor,
@@ -164,7 +167,9 @@ def perform(
         if exc.uncertain and _applied(client, case, kind, payload, seen):
             return _accept(case, record, exc.attempts, reconciled=True, body=seen)
         return _still_unknown(case, record, exc)
-    return _accept(case, record, result.attempts, http=result.status, body=unwrap(result.body))
+    return _accept(
+        case, record, result.attempts, http=result.status, body=unwrap(result.body), replayed=result.replayed
+    )
 
 
 def _still_unknown(case: dict, record: dict, exc: TMSRejected | TMSUnavailable) -> Outcome:
@@ -183,7 +188,10 @@ def _accept(
     http: int | None = None,
     reconciled: bool = False,
     body: dict | None = None,
+    replayed: bool = False,
 ) -> Outcome:
+    answer = {k: (body or {}).get(k) for k in ("status", "next_attempt", "payment_mode", "opted_out")}
+    answer = {k: v for k, v in answer.items() if v is not None}
     _save(
         record,
         status="accepted",
@@ -191,6 +199,7 @@ def _accept(
         error=None,
         resolved_at=iso(),
         reconciled=reconciled,
+        tms={"http": http, "replayed": replayed, **answer},
     )
     detail = record["summary"]
     if reconciled:

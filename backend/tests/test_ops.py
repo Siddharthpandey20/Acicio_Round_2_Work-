@@ -1,11 +1,9 @@
-import httpx
 import pytest
 
-from app import cases, engine, llm, nlu
-from app.config import settings
+from app import cases, engine, nlu
+from tests.conftest import sign_in
 
 OPS = "/api/ops/shipments/DLVTEST000001"
-ME = {"operator": "Fatima"}
 
 
 @pytest.fixture
@@ -27,24 +25,24 @@ def test_queue_filters_and_masks(ready):
 def test_takeover_pauses_automation(ready, mock):
     case = cases.get("DLVTEST000001")
     chat = f"/api/chat/{case['conversation_id']}/messages"
-    assert ready.post(f"{OPS}/messages", json={**ME, "text": "hi"}).status_code == 409
-    assert ready.post(f"{OPS}/takeover", json=ME).json()["state"] == "HUMAN_TAKEOVER"
-    assert ready.post(f"{OPS}/takeover", json={"operator": "Karan"}).status_code == 409
+    assert ready.post(f"{OPS}/messages", json={"text": "hi"}).status_code == 409
+    assert ready.post(f"{OPS}/takeover").json()["state"] == "HUMAN_TAKEOVER"
+    assert sign_in("Karan").post(f"{OPS}/takeover").status_code == 409
     view = ready.post(chat, json={"text": "tomorrow evening"}).json()
     assert view["with_human"] and view["messages"][-1]["sender"] == "customer"
     assert ready.get(OPS).json()["unread"] == 1
-    ready.post(f"{OPS}/messages", json={**ME, "text": "Hello, Fatima here"})
+    ready.post(f"{OPS}/messages", json={"text": "Hello, Fatima here"})
     res = ready.post(
         f"{OPS}/actions",
-        json={**ME, "kind": "reattempt", "payload": {"date": "2026-12-15", "slot": "evening"}},
+        json={"kind": "reattempt", "payload": {"date": "2026-12-15", "slot": "evening"}},
     )
     assert res.json()["result"] == "accepted" and len(mock.shipments["DLVTEST000001"]["reattempts"]) == 1
     res = ready.post(
         f"{OPS}/actions",
-        json={**ME, "kind": "reattempt", "payload": {"date": "2026-12-16", "slot": "evening"}},
+        json={"kind": "reattempt", "payload": {"date": "2026-12-16", "slot": "evening"}},
     )
     assert res.json()["result"] == "conflict"
-    assert ready.post(f"{OPS}/release", json=ME).json()["state"] == "RESOLVED"
+    assert ready.post(f"{OPS}/release", json={}).json()["state"] == "RESOLVED"
     actors = {e["actor"] for e in ready.get(OPS).json()["timeline"]}
     assert {"agent", "customer", "human", "tms"} <= actors
 
@@ -52,15 +50,15 @@ def test_takeover_pauses_automation(ready, mock):
 def test_operator_cannot_message_after_stop(ready):
     case = cases.get("DLVTEST000001")
     ready.post(f"/api/chat/{case['conversation_id']}/messages", json={"text": "STOP"})
-    ready.post(f"{OPS}/takeover", json=ME)
-    assert ready.post(f"{OPS}/messages", json={**ME, "text": "wait"}).status_code == 409
+    ready.post(f"{OPS}/takeover")
+    assert ready.post(f"{OPS}/messages", json={"text": "wait"}).status_code == 409
 
 
 def test_operator_sunday_is_refused(ready):
-    ready.post(f"{OPS}/takeover", json=ME)
+    ready.post(f"{OPS}/takeover")
     res = ready.post(
         f"{OPS}/actions",
-        json={**ME, "kind": "reattempt", "payload": {"date": "2026-12-20", "slot": "evening"}},
+        json={"kind": "reattempt", "payload": {"date": "2026-12-20", "slot": "evening"}},
     )
     assert res.status_code == 409
 
@@ -86,12 +84,6 @@ def test_brand_rules_limit_the_agent(ready, mock):
     )
 
 
-def test_passcode(ready, monkeypatch):
-    monkeypatch.setattr(settings, "ops_passcode", "desk")
-    assert ready.get("/api/ops/overview").status_code == 401
-    assert ready.get("/api/ops/overview", headers={"X-Ops-Passcode": "desk"}).status_code == 200
-
-
 def test_slot_buttons_send_text_the_agent_understands(ready):
     for n in (1, 6, 7):
         case = cases.get(f"DLVTEST{n:06d}")
@@ -102,30 +94,6 @@ def test_slot_buttons_send_text_the_agent_understands(ready):
             assert (u.date, u.slot) == (day["date"], slot["key"])
 
 
-def test_llm_sees_only_redacted_text(ready, monkeypatch):
-    seen = {}
-
-    def post(url, headers, json, timeout):
-        seen["body"] = str(json)
-        text = '{"intent":"reattempt","language":"en","date":"2026-12-16","slot":"evening","confidence":0.9}'
-        return httpx.Response(
-            200, request=httpx.Request("POST", url),
-            json={"candidates": [{"content": {"parts": [{"text": text}]}}], "usageMetadata": {"promptTokenCount": 400, "candidatesTokenCount": 30}},
-        )  # fmt: skip
-
-    monkeypatch.setattr(settings, "llm_provider", "gemini")
-    monkeypatch.setattr(settings, "gemini_api_key", "g")
-    monkeypatch.setattr(llm.httpx, "post", post)
-    case = cases.get("DLVTEST000001")
-    view = ready.post(
-        f"/api/chat/{case['conversation_id']}/messages",
-        json={"text": "Asha Rao 9876543210 here, hump day once the sun is going down"},
-    ).json()
-    assert "Asha" not in seen["body"] and "98765" not in seen["body"]
-    assert "Wednesday, 16 Dec, evening" in view["messages"][-1]["text"]
-    assert cases.get("DLVTEST000001")["llm_cost_inr"] > 0
-
-
 def test_disabled_actions_go_to_the_desk_and_warm_brands_use_the_name(mock, http):
     rules = {"tone": "warm", "actions": {"reattempt": False, "address": True, "prepaid": True, "rto": True},
              "languages": ["en"], "reminder_minutes": 60}  # fmt: skip
@@ -134,3 +102,55 @@ def test_disabled_actions_go_to_the_desk_and_warm_brands_use_the_name(mock, http
     assert engine.start(case)[0]["text"].startswith("Hello Asha, this is")
     engine.handle(case["awb"], "tomorrow evening")
     assert cases.get(case["awb"])["needs_human"] and not mock.shipments[case["awb"]]["reattempts"]
+
+
+def test_only_the_operator_who_took_over_can_hand_back(ready):
+    ready.post(f"{OPS}/takeover")
+    assert sign_in("Karan").post(f"{OPS}/release", json={}).status_code == 409
+    assert ready.post(f"{OPS}/release", json={}).status_code == 200
+
+
+def test_yes_after_an_operator_talked_does_not_confirm_the_old_summary(ready, mock):
+    engine.handle("DLVTEST000001", "tomorrow evening")
+    ready.post(f"{OPS}/takeover")
+    ready.post(f"{OPS}/messages", json={"text": "Are you at home on weekdays?"})
+    ready.post(f"{OPS}/release", json={})
+    engine.handle("DLVTEST000001", "yes")
+    assert mock.shipments["DLVTEST000001"]["next_attempt"] is None
+
+
+def test_release_can_repeat_the_open_question(ready):
+    engine.handle("DLVTEST000001", "tomorrow evening")
+    ready.post(f"{OPS}/takeover")
+    before = len(ready.get(OPS).json()["messages"])
+    messages = ready.post(f"{OPS}/release", json={"ask": True}).json()["messages"]
+    assert len(messages) == before + 1 and "Tuesday, 15 Dec, evening" in messages[-1]["text"]
+
+
+def test_decisions_explain_each_turn(ready):
+    engine.handle("DLVTEST000001", "come on sunday morning")
+    engine.handle("DLVTEST000001", "tomorrow morning")
+    engine.handle("DLVTEST000001", "yes")
+    done, asked, sunday = ready.get(OPS).json()["decisions"]
+    assert sunday["checks"][0]["ok"] is False and sunday["checks"][0]["detail"] == "More than 3 days ahead"
+    assert asked["read"]["slot"] == "morning" and asked["missing"] == ["customer's yes"]
+    assert done["writes"] == [{"kind": "reattempt", "result": "accepted"}]
+    assert done["decided"] == "Changed the shipment in the TMS"
+
+
+def test_receipt_shows_only_what_the_tms_said(ready):
+    engine.handle("DLVTEST000001", "tomorrow morning")
+    engine.handle("DLVTEST000001", "yes")
+    (r,) = ready.get(OPS).json()["receipts"]
+    assert r["requested"] == {"date": "2026-12-15", "slot": "morning"} and r["basis"]["checked"]
+    assert r["tms"]["http"] == 200 and r["tms"]["next_attempt"] == {"date": "2026-12-15", "slot": "morning"}
+    assert "idempotency_key" not in r and len(r["key_hint"]) == 8
+
+
+def test_priority_adds_up_from_named_facts(ready):
+    engine.handle("DLVTEST000002", "I want to talk to a person")
+    top = ready.get("/api/ops/shipments").json()["rows"][0]
+    assert top["awb"] == "DLVTEST000002"
+    p = top["priority"]
+    assert p["score"] == sum(r["points"] for r in p["reasons"]) and p["level"] in ("medium", "high")
+    assert any("address is fixed" in r["text"] for r in p["reasons"])

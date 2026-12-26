@@ -9,7 +9,12 @@ from .clock import IST, parse_iso
 from .config import settings
 
 FIXES = {"REATTEMPT_SCHEDULED", "ADDRESS_UPDATED", "PREPAID_REQUESTED"}
-SCOPES = {"pilot": {"ops", "replay"}, "eval": {"eval"}, "all": {"ops", "replay", "eval"}}
+SCOPES = {
+    "pilot": {"ops", "replay"},
+    "eval": {"eval"},
+    "demo": {"demo"},
+    "all": {"ops", "replay", "eval", "demo"},
+}
 RTO_COST_INR = (150, 200)
 
 
@@ -68,6 +73,7 @@ def _breakdown(rows: list[dict], field: str) -> list[dict]:
                 "contacted": sum(bool(c["contacted_at"]) for c in group),
                 "replied": len(replied),
                 "fixed": fixed,
+                "booked": sum(bool(c["booking"]) for c in group),
                 "returned": sum("RTO_CONFIRMED" in c["outcomes"] for c in group),
                 "fix_rate_of_replied": _rate(fixed, len(replied)),
                 "median_resolve_min": _median(
@@ -118,6 +124,20 @@ def overview(scope: str = "pilot") -> dict:
         "contacted_in_30_min": _rate(
             sum((_minutes(c["created_at"], c["contacted_at"]) or 0) <= 30 for c in contacted), len(contacted)
         ),
+        "median_first_reply_min": _median(
+            _minutes(c["contacted_at"], c.get("first_customer_at")) for c in replied
+        ),
+        "reading": {
+            "turns": sum(c.get("turns", 0) for c in rows),
+            "model_calls": sum(c["llm_calls"] for c in rows),
+            "model_failed": sum(c.get("llm_failed", 0) for c in rows),
+        },
+        "desk_reasons": [
+            {"key": k, "count": n}
+            for k, n in Counter(
+                c["needs_human"]["reason"].split(":")[0].split(" (")[0] for c in rows if c["needs_human"]
+            ).most_common(6)
+        ],
         "replayed": sum(c["source"] == "replay" for c in rows),
         "outcomes": [{"key": k, "count": n} for k, n in Counter(map(primary_outcome, rows)).most_common()],
         "by_language": _breakdown([c for c in rows if c["contacted_at"]], "language"),
