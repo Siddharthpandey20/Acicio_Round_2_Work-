@@ -120,7 +120,7 @@ T: dict[str, dict[str, str]] = {
         "en": "Got it, {slot}. Which day? We can deliver on {days}.",
         "hi": "ठीक है, {slot} का समय। कौन सा दिन? हम {days} को डिलीवरी कर सकते हैं।",
         "hinglish": "Theek hai, {slot} ka time. Kaunsa din? Hum {days} ko delivery kar sakte hain.",
-        "ta": "சரி, {slot} நேரம். எந்த நாள்? {days} ஆகிய நாட்களில் டெலிவரி செய்யலாம்.",
+        "ta": "சரி, {slot}. எந்த நாள்? {days} ஆகிய நாட்களில் டெலிவரி செய்யலாம்.",
     },
     "ask_slot": {
         "en": "Got it, {day}. Which time suits you: {slots}?",
@@ -173,9 +173,9 @@ T: dict[str, dict[str, str]] = {
     },
     "ask_landmark": {
         "en": 'Thank you. Which landmark is near you? For example a shop, school or temple. If there is none, reply "no landmark".',
-        "hi": 'धन्यवाद। आपके पास कौन सा लैंडमार्क है? जैसे कोई दुकान, स्कूल या मंदिर। अगर नहीं है तो "no landmark" लिखें।',
+        "hi": 'धन्यवाद। आपके पास कौन सा लैंडमार्क है? जैसे कोई दुकान, स्कूल या मंदिर। अगर नहीं है तो "लैंडमार्क नहीं है" लिखें।',
         "hinglish": 'Thank you. Aapke paas kaunsa landmark hai? Jaise koi dukaan, school ya mandir. Agar nahi hai toh "no landmark" likhein.',
-        "ta": 'நன்றி. அருகில் என்ன அடையாளம் (landmark) உள்ளது? உதாரணமாக கடை, பள்ளி அல்லது கோயில். இல்லையென்றால் "no landmark" என்று அனுப்புங்கள்.',
+        "ta": 'நன்றி. அருகில் என்ன அடையாளம் (landmark) உள்ளது? உதாரணமாக கடை, பள்ளி அல்லது கோயில். இல்லையென்றால் "அடையாளம் இல்லை" என்று அனுப்புங்கள்.',
     },
     "ask_pincode": {
         "en": "Thank you. Please also send the 6-digit pincode.",
@@ -246,9 +246,9 @@ T: dict[str, dict[str, str]] = {
     },
     "clarify_not_ordered": {
         "en": 'Sorry about that. Sometimes a family member places the order. Could you check at home? If someone wants it, tell us a day and time. If nobody does, reply "cancel" and we will return it to the seller.',
-        "hi": 'असुविधा के लिए खेद है। कभी-कभी परिवार का कोई सदस्य ऑर्डर कर देता है। क्या आप घर में पूछ सकते हैं? अगर किसी को चाहिए तो दिन और समय बताइए। अगर नहीं, तो "cancel" लिखें और हम इसे विक्रेता को वापस भेज देंगे।',
+        "hi": 'असुविधा के लिए खेद है। कभी-कभी परिवार का कोई सदस्य ऑर्डर कर देता है। क्या आप घर में पूछ सकते हैं? अगर किसी को चाहिए तो दिन और समय बताइए। अगर नहीं, तो "रद्द करें" लिखें और हम इसे विक्रेता को वापस भेज देंगे।',
         "hinglish": 'Sorry. Kabhi kabhi family mein koi aur order kar deta hai. Kya aap ghar mein pooch sakte hain? Agar kisi ko chahiye toh din aur time bataiye. Agar nahi, toh "cancel" likhein aur hum ise seller ko wapas bhej denge.',
-        "ta": 'சிரமத்திற்கு வருந்துகிறோம். சில நேரங்களில் குடும்பத்தில் வேறு ஒருவர் ஆர்டர் செய்திருக்கலாம். வீட்டில் கேட்டுப் பார்க்க முடியுமா? யாருக்காவது வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள். இல்லையென்றால் "cancel" என்று அனுப்புங்கள், விற்பனையாளருக்குத் திருப்பி அனுப்புவோம்.',
+        "ta": 'சிரமத்திற்கு வருந்துகிறோம். சில நேரங்களில் குடும்பத்தில் வேறு ஒருவர் ஆர்டர் செய்திருக்கலாம். வீட்டில் கேட்டுப் பார்க்க முடியுமா? யாருக்காவது வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள். இல்லையென்றால் "ரத்து" என்று அனுப்புங்கள், விற்பனையாளருக்குத் திருப்பி அனுப்புவோம்.',
     },
     "what_change": {
         "en": "No problem, nothing has been changed. What should I correct?",
@@ -259,9 +259,9 @@ T: dict[str, dict[str, str]] = {
     # Results: only sent after the TMS accepted the write ------------------------------------------
     "done_reattempt": {
         "en": "Done. The next delivery attempt is booked for {day}, {slot}. Please keep your phone reachable.",
-        "hi": "हो गया। अगली डिलीवरी की कोशिश {day}, {slot} के लिए बुक हो गई है। कृपया अपना फ़ोन चालू रखें।",
-        "hinglish": "Ho gaya. Agli delivery ki koshish {day}, {slot} ke liye book ho gayi hai. Please apna phone on rakhein.",
-        "ta": "முடிந்தது. அடுத்த டெலிவரி முயற்சி {day}, {slot} நேரத்திற்குப் பதிவு செய்யப்பட்டது. உங்கள் போனை ஆன் செய்து வைத்திருங்கள்.",
+        "hi": "हो गया। अगली डिलीवरी का समय तय हो गया है: {day}, {slot}। कृपया अपना फ़ोन चालू रखें।",
+        "hinglish": "Ho gaya. Agli delivery ka time book ho gaya hai: {day}, {slot}. Please apna phone on rakhein.",
+        "ta": "முடிந்தது. அடுத்த டெலிவரி முயற்சி பதிவு செய்யப்பட்டது: {day}, {slot}. உங்கள் போனை ஆன் செய்து வைத்திருங்கள்.",
     },
     "done_address": {
         "en": "Your address has been updated.",
@@ -308,15 +308,15 @@ T: dict[str, dict[str, str]] = {
     # After an action is already recorded ---------------------------------------------------------
     "already_booked": {
         "en": "Your next delivery attempt is booked for {day}, {slot}. Nothing more is needed from you.",
-        "hi": "आपकी अगली डिलीवरी की कोशिश {day}, {slot} के लिए बुक है। आपको और कुछ करने की ज़रूरत नहीं है।",
-        "hinglish": "Aapki agli delivery ki koshish {day}, {slot} ke liye book hai. Aapko aur kuch karne ki zaroorat nahi hai.",
-        "ta": "உங்கள் அடுத்த டெலிவரி முயற்சி {day}, {slot} நேரத்திற்குப் பதிவாகியுள்ளது. நீங்கள் வேறு எதுவும் செய்யத் தேவையில்லை.",
+        "hi": "आपकी अगली डिलीवरी का समय तय है: {day}, {slot}। आपको और कुछ करने की ज़रूरत नहीं है।",
+        "hinglish": "Aapki agli delivery ka time book hai: {day}, {slot}. Aapko aur kuch karne ki zaroorat nahi hai.",
+        "ta": "உங்கள் அடுத்த டெலிவரி முயற்சி ஏற்கனவே பதிவாகியுள்ளது: {day}, {slot}. நீங்கள் வேறு எதுவும் செய்யத் தேவையில்லை.",
     },
     "change_booked": {
         "en": "An attempt is already booked for {day}, {slot}. To avoid sending two couriers, our delivery team will make this change and reply here. Until then, the current booking stays.",
         "hi": "{day}, {slot} के लिए डिलीवरी पहले से बुक है। दो बार कूरियर न आए, इसलिए यह बदलाव हमारी डिलीवरी टीम करेगी और यहीं जवाब देगी। तब तक मौजूदा बुकिंग बनी रहेगी।",
         "hinglish": "{day}, {slot} ke liye delivery pehle se book hai. Do baar courier na aaye, isliye yeh change hamari delivery team karegi aur yahin reply karegi. Tab tak abhi wali booking rahegi.",
-        "ta": "{day}, {slot} நேரத்திற்கு ஏற்கனவே பதிவாகியுள்ளது. இரண்டு முறை கூரியர் வராமல் இருக்க, இந்த மாற்றத்தை எங்கள் டெலிவரி குழு செய்து இங்கே பதிலளிக்கும். அதுவரை தற்போதைய பதிவு தொடரும்.",
+        "ta": "டெலிவரி ஏற்கனவே பதிவாகியுள்ளது: {day}, {slot}. இரண்டு முறை கூரியர் வராமல் இருக்க, இந்த மாற்றத்தை எங்கள் டெலிவரி குழு செய்து இங்கே பதிலளிக்கும். அதுவரை தற்போதைய பதிவு தொடரும்.",
     },
     "rto_already": {
         "en": "This parcel is already on its way back to the seller. If you need help with it, reply HELP and our delivery team will reply here.",
@@ -363,7 +363,7 @@ T: dict[str, dict[str, str]] = {
     },
     "sorry_trouble": {
         "en": "Sorry about the trouble. I have noted it for our team.",
-        "hi": "परेशानी के लिए माफ़ी। मैंने इसे हमारी टीम के लिए दर्ज कर लिया है।",
+        "hi": "परेशानी के लिए माफ़ी। मैंने यह बात अपनी टीम के लिए दर्ज कर ली है।",
         "hinglish": "Pareshani ke liye sorry. Maine ise hamari team ke liye note kar liya hai.",
         "ta": "சிரமத்திற்கு மன்னிக்கவும். எங்கள் குழுவிற்காக இதைப் பதிவு செய்துள்ளேன்.",
     },
@@ -377,7 +377,7 @@ T: dict[str, dict[str, str]] = {
         "en": "I have noted exactly what you said, and our team will check it with the courier.",
         "hi": "आपकी बात मैंने वैसे ही दर्ज कर ली है और हमारी टीम कूरियर से इसकी जाँच करेगी।",
         "hinglish": "Aapki baat maine waise hi note kar li hai, aur hamari team courier se iski jaanch karegi.",
-        "ta": "நீங்கள் சொன்னதை அப்படியே பதிவு செய்துள்ளேன். எங்கள் குழு இதை கூரியரிடம் சரிபார்க்கும்.",
+        "ta": "நீங்கள் சொன்னதை அப்படியே பதிவு செய்துள்ளேன். எங்கள் குழு இதைக் கூரியரிடம் சரிபார்க்கும்.",
     },
     "proposed": {
         "en": "Thank you. I have passed this to our delivery team for a final check. It is not booked yet. They will confirm here.",
@@ -390,6 +390,12 @@ T: dict[str, dict[str, str]] = {
         "hi": "कोई बात नहीं, आराम से सोच लीजिए। तैयार होने पर यहीं जवाब दें।",
         "hinglish": "Koi baat nahi, aaram se soch lijiye. Ready hone par yahin reply karein.",
         "ta": "பரவாயில்லை, நேரம் எடுத்துக்கொள்ளுங்கள். தயாரானதும் இங்கேயே பதில் அனுப்புங்கள்.",
+    },
+    "exchange": {
+        "en": "An exchange is handled by the seller, so I cannot arrange it here. I can deliver this parcel or return it. {question}",
+        "hi": "एक्सचेंज विक्रेता करता है, इसलिए मैं यहाँ से नहीं कर सकता। मैं यह पार्सल डिलीवर करवा सकता हूँ या वापस भेज सकता हूँ। {question}",
+        "hinglish": "Exchange seller karta hai, isliye main yahan se nahi kar sakta. Main yeh parcel deliver karwa sakta hoon ya wapas bhej sakta hoon. {question}",
+        "ta": "பொருளை மாற்றித் தருவது விற்பனையாளரின் பொறுப்பு, அதை இங்கிருந்து செய்ய முடியாது. இந்தப் பார்சலை டெலிவரி செய்யலாம் அல்லது திருப்பி அனுப்பலாம். {question}",
     },
     "unclear": {
         "en": "Sorry, I did not understand that. {question}",

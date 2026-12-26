@@ -113,6 +113,7 @@ export interface SimTrace {
   model: { calls: number; failed: number; cost_inr: number }
 }
 export interface CaseResult extends SimTrace { id: string; category: string; title: string; ok: boolean; checks: { text: string; ok: boolean }[] }
+export interface Drill extends SimTrace { id: string; title: string; asked: string }
 export interface PilotTrace extends SimTrace { id: string; action: string; ok: boolean; why: string }
 export interface LabHome {
   cases: LabCase[]

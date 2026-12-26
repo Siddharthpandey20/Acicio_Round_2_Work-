@@ -10,7 +10,7 @@ import time
 
 from . import actions, cases, engine, rollout
 from .clock import iso, parse_iso, utcnow
-from .config import settings
+from .config import log_failure, settings
 from .crypto import fingerprint
 from .store import LockTimeout, get_store, lock
 from .tms import TMSClient, TMSError, rows
@@ -43,7 +43,7 @@ def _tick(deadline: float) -> dict:
             return fn(*args)
         except Exception:  # one bad case must not stop the rest
             done["errors"] += 1
-            log.exception("worker step %s failed", getattr(fn, "__name__", "?"))
+            log_failure(log, f"worker step {getattr(fn, '__name__', '?')} failed")
             return None
 
     now = iso()
@@ -124,18 +124,24 @@ def _sync(deadline: float) -> int:
         if state["page"] == 1 and state["status"] == "open":
             state["pass_started_at"] = iso()
         try:
-            batch = rows(client.list_ndr(state["status"], state["page"]).body)
+            body = client.list_ndr(state["status"], state["page"]).body
+            batch = rows(body)
         except TMSError as exc:
             state["error"] = exc.message
             break
         state["error"] = None
         for ndr in batch:
-            if state["status"] == "open":
-                new += engine.ingest(ndr, settings.tms_api_key, "ops")[1]
-            else:
-                _note_closed(ndr)
-        finished = len(batch) < 50
-        state["page"] = 1 if finished else state["page"] + 1
+            try:
+                if state["status"] == "open":
+                    new += engine.ingest(ndr, settings.tms_api_key, "ops")[1]
+                else:
+                    _note_closed(ndr)
+            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                # One bad record must not stop the others from being read.
+                log.warning("skipped an NDR that could not be read: %s", type(exc).__name__)
+                state["skipped"] = state.get("skipped", 0) + 1
+        finished = _last_page(body, batch)
+        state["page"] = 1 if finished else state["page"] + 1 - _closed_since(state, body, len(batch))
         if finished and state["status"] == "open":
             state["status"] = "closed"
         elif finished:
@@ -143,6 +149,24 @@ def _sync(deadline: float) -> int:
             break
     get_store().put("SYNC", fingerprint(settings.tms_api_key), state)
     return new
+
+
+def _last_page(body, batch: list) -> bool:
+    if not batch:
+        return True
+    if isinstance(body, dict) and "next_page" in body:
+        return body["next_page"] is None
+    return len(batch) < 50
+
+
+def _closed_since(state: dict, body, size: int) -> int:
+    """Rows that close while we page pull later rows forward, past us. Step back as many pages as that hides.
+    Reading a row twice changes nothing."""
+    total = body.get("total") if isinstance(body, dict) else None
+    before, state["total"] = state.get("total") if state["page"] > 1 else None, total
+    if not (total and before and total < before and size):
+        return 0
+    return min(state["page"], -(-(before - total) // size))
 
 
 def _note_closed(ndr: dict) -> None:
@@ -177,5 +201,5 @@ def run_forever(stop: threading.Event) -> None:
             if "skipped" not in result and any(result.values()):
                 log.info("worker %s", result)
         except Exception:
-            log.exception("worker tick failed")
+            log_failure(log, "worker tick failed")
         stop.wait(settings.worker_interval_s)

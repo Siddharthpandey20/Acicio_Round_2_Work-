@@ -25,7 +25,9 @@ class Understanding:
     landmark: str | None = None
     pincode: str | None = None
     bad_pincode: str | None = None
+    swap: tuple[str, str] | None = None  # (new, old) in "it is 21, not 12"
     no_landmark: bool = False
+    not_then: bool = False  # turned a time down and named no other: "tomorrow evening will be difficult"
     # The questions ("slot", "address", "prepaid") this is a plain yes to. Nothing else may release a change.
     agrees: frozenset[str] = frozenset()
     agrees_return: bool = False  # the same for sending the parcel back, which cannot be undone
@@ -41,7 +43,7 @@ class Understanding:
 
     @property
     def has_address(self) -> bool:
-        return any((self.line1, self.landmark, self.pincode, self.bad_pincode))
+        return any((self.line1, self.landmark, self.pincode, self.bad_pincode, self.swap))
 
     def public(self) -> dict:
         """What may be shown in the timeline: which fields were found, never the address itself."""
@@ -118,6 +120,23 @@ TANGLISH = rx(
 )  # fmt: skip
 
 
+ANY_LANGUAGE = {
+    "yes",
+    "yes please",
+    "yes correct",
+    "correct",
+    "confirm",
+    "confirmed",
+    "sure",
+    "done",
+    "fine",
+    "thanks",
+    "thank you",
+    "no",
+    "it",
+}
+
+
 def detect_language(text: str) -> str | None:
     """None means "no evidence" (e.g. 'STOP', '400021', 'ok'): keep the current language."""
     folded = fold(text)
@@ -125,6 +144,8 @@ def detect_language(text: str) -> str | None:
         return "ta"
     if re.search(f"[{DEV}]", folded):
         return "hi"
+    if re.sub(r"[^\w ]", "", folded).strip() in ANY_LANGUAGE:
+        return None
     ta, hing, en = (len(p.findall(folded)) for p in (TANGLISH, HINGLISH, ENGLISH))
     if ta and ta >= hing and ta >= en:
         return "ta"
@@ -209,8 +230,8 @@ MONTHS = [
 ]  # fmt: skip
 SLOT_WORDS = {
     "morning": rx("morning", "mornings", "mrng", "mng", "morng", "mrg", "subah", "subha", "savere", "forenoon", "before noon", "before lunch", "first half", "kalaila", "सुबह", "सवेरे", "காலை", "kaalai", "kaalaila", "kalaila"),
-    "afternoon": rx("afternoon", "(?<!before )noon", "second half", "dopahr", "dopahar", "dopehar", "dophar", "dupahar", "(?<!before )lunch", "दोपहर", "दुपहर", "மதியம்", "மதிய", "பிற்பகல்", "mathiyam", "madhiyam"),
-    "evening": rx("(?<!before )(?<!last )evening", "(?<!before )eve", "evng", "evening's", "shaam", "sham", "night", "tonight", "raat", "शाम", "रात", "மாலை", "இரவு", "சாயங்கால", "சாயந்திர", "சாயந்தர", "maalai", "malai", "saa?ya(?:ng|n)al\\w*", "sayangalam"),
+    "afternoon": rx("afternoon", "(?<!before )noon", "second half", "dopahr", "dopahar", "dopehar", "dophar", "dupahar", "(?<!before )lunch", "दोपहर", "दुपहर", "மதியம்", "மதிய", "மத்தியான", "மத்யான", "பிற்பகல்", "mathiyam", "madhiyam", "mad?h?th?[iy]+ya*nam\\w*"),
+    "evening": rx("(?<!before )(?<!last )evening", "(?<!before )eve", "evng", "evening's", "shaam", "sham", "night", "tonight", "raat", "शाम", "रात", "மாலை", "இரவு", "சாயங்கால", "சாயந்திர", "சாயந்தர", "maalai", "malai", "saa?ya+n?g{0,2}a+l\\w*"),
 }  # fmt: skip
 ANYTIME = rx("any time", "anytime", "kabhi bhi", "kisi bhi time", "whenever", "कभी भी", "किसी भी समय", "எப்போது வேண்டுமானாலும்", "எப்ப வேணா")  # fmt: skip
 # Words that push the date or slot before them out of consideration.
@@ -349,7 +370,8 @@ ELSEWHERE = re.compile(
     r"(?<![a-z])(?:order(?:ed)?\s+(?:it\s+|this\s+)?on|leaving|travell?ing|flying|last\s+(?:evening|night|week|time)|yesterday|(?:bahar|baahar)\s+(?:hoon|hu|hun|hai|ja\w*))(?![a-z])|बाहर\s+(?:हूं|जा)"
 )
 BUSY = re.compile(
-    r"(?<![a-z])(?:meeting|exam|interview|function|wedding|appointment|kaam\s+hai|(?:morning|evening|afternoon)\s+is\s+(?:bad|not\s+good|busy|tough|difficult))(?![a-z])|मीटिंग|परीक्षा|काम\s+है|வேலை\s+இருக்க|மீட்டிங்"
+    r"(?<![a-z])(?:meeting|exam|interview|function|wedding|appointment|kaam\s+hai|(?:mornings?|evenings?|afternoons?|today|tomorrow|that|it|'s|day)\s+(?:(?:is|are|will\s+be|would\s+be|is\s+going\s+to\s+be|might\s+be|may\s+be|gets?)\s+)?(?:(?:a\s+(?:bit|little)|very|really|quite|too|so|kind\s+of)\s+)?(?:bad|not\s+good|busy|tough|difficult|hard|tricky|impossible|a\s+problem|packed|hectic)(?!\s+to\s+find)"
+    r"|mushkil|muskil|mushqil|dikkat\s+(?:hai|hogi|ho))(?![a-z])|मीटिंग|परीक्षा|काम\s+है|मुश्किल|दिक्कत|வேலை\s+இருக்க|மீட்டிங்|கஷ்டம்|சிரமம்"
 )
 SPOKEN_HOUR = {w: str(n) for n, ws in {1: "ek एक", 2: "do दो", 3: "teen तीन", 4: "char chaar चार", 5: "paanch panch पांच", 6: "chhe che छह छः", 7: "saat सात", 8: "aath आठ", 9: "nau नौ", 10: "das दस", 11: "gyarah ग्यारह", 12: "barah बारह"}.items() for w in ws.split()}  # fmt: skip
 
@@ -457,8 +479,8 @@ LANDMARKS = [
         re.IGNORECASE,
     ),
     re.compile(r"(?:^|[,;।.]\s*)([^,;।]+?)\s+(?:ke|k)\s+(?:paas|pas|samne|saamne|peeche|piche|bagal\s*(?:mein|me)?)(?:\s+(?:hai|mein|me))?(?![a-z])", re.IGNORECASE),
-    re.compile(rf"(?:^|[,;।.]\s*)([^,;।]+?)\s+के\s+(?:पास|सामने|पीछे|बगल|नज़दीक|नजदीक)(?:\s+(?:में|है))?(?![{DEV}])"),
-    re.compile(rf"(?:^|[,;.]\s*)([^,;]+?)\s+(?:அருகில்|அருகே|பக்கத்தில்|எதிரில்|எதிரே|பின்னால்|பின்புறம்)(?:\s+உள்ளது)?(?![{TAM}])"),
+    re.compile(rf"(?:^|[,;।.]\s*)([^,;।]+?)\s+के\s+(?:ठीक\s+|बिल्कुल\s+|बिलकुल\s+|एकदम\s+)?(?:पास|सामने|पीछे|बगल|नज़दीक|नजदीक)(?:\s+(?:में|ही))?(?:\s+है)?(?![{DEV}])"),
+    re.compile(rf"(?:^|[,;.]\s*)([^,;]+?)\s+(?:அருகில்|அருகில|அருகே|பக்கத்தில்|பக்கத்துல|பக்கம்|எதிரில்|எதிர்ல|எதிருல|எதிரே|பின்னால்|பின்னாடி|பின்புறம்)(?:\s+தான்)?(?:\s+(?:உள்ளது|இருக்கு|இருக்கிறது|வீடு|என்\s+வீடு))*(?![{TAM}])"),
 ]  # fmt: skip
 ADDRESS_WORDS = rx(
     "flat", "house", "plot", "road", "rd", "street", "st", "nagar", "colony", "sector", "apartment", "apartments", "lane",
@@ -487,7 +509,7 @@ HOUSE_IS = re.compile(
     rf"(?i)^(?:the|my|mera|मेरा)?\s*({HOUSE_LABEL}(?:\s*(?:no|number|num|नंबर|எண்)\b\.?)?)\s*(?:is|hai|:)\s*(?=\S*\d)"
 )
 HOUSE_START = re.compile(
-    rf"(?i)^(?:{HOUSE_LABEL}\s*(?:no|number|num|नंबर|எண்)?\.?\s*[:#-]?\s*)?#?[a-z]{{0,2}}[-/ ]?\d+(?:[-/]\w+|[a-z])?(?![\w])(?!\s*(?:cross|main|floor|phase|block|stage))"
+    rf"(?i)^(?:{HOUSE_LABEL}\s*)?(?:(?:no|number|num|नंबर|எண்)\b\.?\s*)?[:#-]?\s*#?[a-z]{{0,2}}[-/ ]?\d+(?:[-/]\w+|[a-z])?(?![\w])(?!\s*(?:cross|main|floor|phase|block|stage))"
 )
 
 
@@ -503,6 +525,23 @@ def merge_line1(old: str, new: str) -> str:
         street = old[was.end() :].strip(" ,.")
         return old if fold(new) in fold(old) else f"{old}, {new}" if street else f"{old.strip(' ,.')}, {new}"
     return new
+
+
+CITY_NAMES = {
+    "delhi": "new delhi|दिल्ली|டெல்லி|டில்லி", "mumbai": "bombay|मुंबई|मुम्बई|மும்பை", "bengaluru": "bangalore|बेंगलुरु|बैंगलोर|बंगलौर|பெங்களூரு|பெங்களூர்|பெங்களூரு",
+    "chennai": "madras|चेन्नई|சென்னை", "hyderabad": "हैदराबाद|ஹைதராபாத்", "kolkata": "calcutta|कोलकाता|கொல்கத்தா", "pune": "पुणे|பூனே|புனே", "ahmedabad": "अहमदाबाद|அகமதாபாத்",
+    "jaipur": "जयपुर|ஜெய்ப்பூர்", "lucknow": "लखनऊ|லக்னோ", "coimbatore": "kovai|कोयंबटूर|கோயம்புத்தூர்|கோவை", "gurugram": "gurgaon|गुरुग्राम|गुड़गांव", "noida": "नोएडा", "madurai": "மதுரை", "indore": "इंदौर", "bhopal": "भोपाल", "patna": "पटना",
+}  # fmt: skip
+
+
+def names_city(line: str, city: str) -> bool:
+    """Is this city already in the line, in any of our scripts?"""
+    line, city = fold(line), fold(city)
+    for name, others in CITY_NAMES.items():
+        spellings = [name, *(fold(o) for o in others.split("|"))]
+        if city in spellings:
+            return any(s in line for s in spellings)
+    return city in line
 
 
 def only_number(line1: str) -> bool:
@@ -534,6 +573,11 @@ def _drop_schedule(text: str) -> str:
                 break
         kept.append(part)
     return " ".join(kept)
+
+
+HOME_IS = re.compile(
+    r"(?i)^(?:(?:mera|मेरा|my|என்|நம்ம)\s+)?(?:ghar|house|home|घर|வீடு)\s+(?:to\s+|toh\s+|is\s+|तो\s+|)(?=\S)"
+)
 
 
 def extract_address(raw: str, expecting: str | None) -> dict:
@@ -581,7 +625,7 @@ def extract_address(raw: str, expecting: str | None) -> dict:
                 or re.search(r"(?i)^(?:me|my|by|mere|mera)\b", value)
             ):
                 continue
-            out["landmark"] = value
+            out["landmark"] = HOME_IS.sub("", value)
             text = text[: m.start()] + ", " + text[m.end() :]
             break
     rest = HOUSE_IS.sub(r"\1 ", _clean(_drop_preamble(text)))
@@ -663,6 +707,7 @@ OPT_OUT = rx(
     r"(?:மெசேஜ|செய்தி)\S*\s+அனுப்புற\S*\s+நிறுத்து\S*", r"தொந்தரவு\s+(?:பண்ணாதீ|செய்யாதீ)\S*",
     rf"{MSG}\s+(?:bhejna\s+|karna\s+)?(?:mat|mt)(?!\s+(?:bh[ou]+l|dekh))(?:\s+(?:karo|kro|kare|karna|bhejo|bhejna|kar do|kijiye))?", rf"{MSG}\s+(?:panna|pana|anuppa|anupa)\s+(?:vendam|vendaam|venam|venaam)", rf"{MSG}\s+(?:pann?a+[dt]h?[ei]+n?ga\w*|anupp?a+[dt]h?[ei]+n?ga\w*)", r"மெசேஜ்?\S*\s+(?:பண்ணாதீ\S*|பண்ண\s*(?:வேண்டாம்|வேணாம்))",
     rf"{MSG}\s+(?:bhejna\s+)?na\s+(?:karo|kare|bhejo|bheje|kijiye)(?!\s+to(?![a-z]))",
+    rf"(?:bnd|band|bandh)\s+(?:karo|kro|kare|kar\s*do|kr\s*do|kijiye)\s+(?:(?:ye|yeh|apne|apna|sab|yaar|bhai|aise)\s+)*{MSG}", r"(?:bnd|band|bandh)\s+(?:karo|kro|kar\s*do|kr\s*do)\s+(?:(?:yaar|bhai|ab)\s+)*(?:ye|yeh)\s+sab", r"बंद\s+(?:करो|करें|कीजिए|कर\s+दो|कर\s+दीजिए)\s+(?:(?:ये|यह|अपने|सब|यार|भाई)\s+)*(?:मैसेज|मेसेज|संदेश|सब)",
     r"bhejna\s+(?:band|bandh)(?!\s+ky)", rf"{MSG}\s+(?:nahi|nahin|nhi)\s+chahiye", r"stop\s+karo(?=\W*$)", r"(?:ye|yeh)\s+sab\s+band(?!\s+hai)",
     r"(?:मैसेज|संदेश|मेसेज)\s+(?:भेजना\s+|करना\s+)?मत(?!\s+भूल)(?:\s+(?:करो|करें|कीजिए|भेजो|भेजें|भेजिए))?",
     r"(?:मैसेज|संदेश|मेसेज)\s+(?:न\s+(?:करें|करो|भेजें|भेजो|भेजिए)|नहीं\s+चाहिए)", "भेजना बंद", r"(?:ये|यह)\s+सब\s+बंद(?!\s+है)",
@@ -674,6 +719,7 @@ ABUSE = rx(
     r"f+u+c+k\w*", "shit", "bullshit", "scammers?", r"wast\w+ my time", "pathetic", "rubbish",
     "pagal", "bekaar", "bekar", r"dimaa?g\s+(?:mat|na)\s+kha\w*", r"baar\s+baar\s+(?:message|msg|call)\w*", "bakwas", "bakwaas", "gadhe",
     "chutiy\\w*", "harami", "kutte", "kamine", "pareshan mat", "pareshaan mat", "saale",
+    "chor", "bewakoof", "bewkuf", "bhaad mein ja\\w*", "chor ho", "चोर", "साले", "बेवकूफ", "बेवकूफ़", r"भाड़\s+में\s+जा\S*", "घटिया", "நாயே", "போடா", "திருடன", "திருட்டு",
     "बेकार", "परेशान मत", "पागल", "दिमाग मत", "बकवास", "गधे", "कमीने", "हरामी", "कुत्ते", "मूर्ख", "बार बार मैसेज",
     "பயனற்ற", "தொல்லை", "முட்டாள்", "பைத்திய", "கேவலம", "மோசமான", "loosu", "thollai",
 )  # fmt: skip
@@ -685,7 +731,9 @@ PROMISE = rx(
 NOT_ORDERED = rx(
     r"(?:never|did not|didn't|didnt|haven't|havent|not)\s+(?:order\w*|place\w*|book\w*|buy|bought|purchase\w*)(?:\s+(?:this|it|any\s?thing|any order))?",
     r"(?:not|isn't|isnt)\s+my\s+(?:order|parcel|package)", "wrong person",
-    r"order\s+(?:hi\s+|toh\s+)?(?:nahi|nahin|nhi)\s+(?:kiya|ki|kia|diya|kara)", r"(?:nahi|nhi)\s+(?:mangaya|mangwaya|manga)", "mera order nahi",
+    r"order\s+(?:hi\s+|toh\s+)?(?:nahi|nahin|nhi)\s+(?:kiya|ki|kia|diya|kara)", r"(?:nahi|nhi)\s+(?:mangaya|mangwaya|manga)", r"(?:mangaya|mangwaya|manga)\s+(?:hi\s+|toh\s+)?(?:nahi|nahin|nhi)",
+    r"mera\s+(?:order\s+|parcel\s+)?(?:nahi|nahin|nhi)\s+(?:hai|h|tha)", "mera order nahi", r"(?:मंगाया|मंगवाया|मँगाया|मँगवाया)\s+(?:ही\s+|तो\s+)?नहीं", r"मेरा\s+(?:ऑर्डर\s+|पार्सल\s+)?(?:है\s+ही\s+)?नहीं(?:\s+है)?(?!\s+(?:आया|मिला|पहुंचा))",
+    r"(?:என்|என்னோட|என்னுடைய)\s+(?:ஆர்டர்|பார்சல்)\s+(?:இல்ல|கிடையாது)", r"(?:என்னுடையது|என்னோடது|என்னது)\s+(?:இல்ல|கிடையாது)", r"ஆர்டர்\s+(?:பண்ணவே|செய்யவே)\s+இல்ல",
     r"(?:ऑर्डर|आर्डर)\s+(?:ही\s+)?नहीं\s+(?:किया|दिया|की)", r"नहीं\s+(?:मंगाया|मंगवाया)",
     r"ஆர்டர்\s+(?:செய்யவில்லை|செய்யல|பண்ணவில்லை|பண்ணல)", "order pannala", "order pannalai",
 )  # fmt: skip
@@ -735,6 +783,7 @@ OTHER_RETURN = rx(
 PREPAID = rx(
     r"(?:pay|paying|payment|paid)\s+(?:it\s+)?(?:online|now|by|via|through|using|with)", "upi", "online", "payment link", "pay link", "gpay", "google pay", "phonepe", "paytm",
     "net banking", "netbanking", "credit card", "debit card", "by card", "prepaid", "qr code", "link bhej\\w*",
+    "जीपे", "गूगल पे", "फोनपे", "फोन पे", "पेटीएम", "ஜிபே", "கூகுள் பே", "போன்பே", "ஃபோன்பே", "பேடிஎம்",
     "ऑनलाइन", "यूपीआई", "लिंक भेज", "भुगतान लिंक", "प्रीपेड", "ஆன்லைன்", "யுபிஐ", "லிங்க் அனுப்பு", "பேமெண்ட் லிங்க்",
 )  # fmt: skip
 # They want to stay on cash. Checked before PREPAID.
@@ -766,14 +815,28 @@ STATUS = rx(
     r"kaun\s?sa\s+(?:order|parcel|product)", r"kahan?\s+hai", "kya hua", r"kya\s+(?:order|parcel)", "konsa order",
     "कौन सा ऑर्डर", "कहां है", "क्या हुआ", "किस चीज का", "எந்த ஆர்டர்", "எங்கே", "என்ன ஆர்டர்", "ஏன் வரவில்லை", "என்ன ஆச்சு",
 )  # fmt: skip
+EXCHANGE = rx(
+    r"exchang\w*",
+    r"replace\w*",
+    r"replacement",
+    r"(?:different|another|other|bigger|smaller)\s+(?:size|colou?r)",
+    r"size\s+(?:galat|chhota|bada|wrong)",
+    "एक्सचेंज",
+    r"बदल\s+कर\s+(?:दूसरा|दूसरी)",
+    "எக்ஸ்சேஞ்ச்",
+    r"வேற\s+(?:சைஸ்|கலர்)",
+)
 AMOUNT = rx(
+    r"(?:what|whats|what's)\s+(?:is\s+)?(?:the\s+|my\s+)?(?:total\s+|cod\s+|exact\s+|final\s+|bill\s+)?(?:amount|bill|cost)",
     "how much", "what amount", "total amount", "price", "kitna", "kitne", "kitni", "कितना", "कितने", "कितनी", "எவ்வளவு", "evlo", "evvalavu",
 )  # fmt: skip
 IDENTITY = rx(
     "who are you", "who is this", r"why\s+(?:are you|you)\s+(?:messag|text|contact)\w*", "how did you get my number", "are you a bot", "are you a robot", "is this a scam", "is this real", "fraud", "genuine", "kaun ho", "aap kaun", "kaun bol", "bot ho",
+    "நீங்க யாரு", "நீங்கள் யாரு", "யாரு நீங்க", "யாரு பேசு", "aap kon", "kon ho",
     "कौन हो", "आप कौन", "कौन बोल", "நீங்கள் யார்", "யார் நீங்க", "நீ யார்",
 )  # fmt: skip
 OFF_TOPIC = rx(
+    r"(?:is it|will it)\s+(?:be\s+)?rain\w*", "barish", "बारिश", "மழை வரும", "மழை பெய்",
     "cricket", "match", "score", "ipl", "recommend\\w*", "weather", "joke", "movie", "film", "politics", "election", "recipe", "news", "good phone", "accha phone", "acha phone", "poem", "song",
     "मैच", "क्रिकेट", "मौसम", "फिल्म", "चुटकुला", "மேட்ச்", "கிரிக்கெட்", "வானிலை", "படம்",
 )  # fmt: skip
@@ -819,6 +882,9 @@ HESITATE = rx(
     "ruko", "ruk jao", "ruk jaiye", "sochna", r"soch\w*", r"baad\s+me(?:in)?", r"pooch\w*", r"puch\w*", "dekhta hoon", "dekhti hoon", "pakka nahi",
     r"सोच\S*", r"बाद\s+में", r"पूछ\S*", "रुकिए", "पक्का नहीं", "யோசி", r"(?<!வந்த )(?<!முடிந்த )(?<!முடிஞ்ச )(?:அப்புறம்|பிறகு)", "கேட்டு", "தெரியவில்லை", "உறுதியாக இல்லை", "apram", "yosichu",
 )  # fmt: skip
+ASKS_TO_COME = re.compile(
+    r"deliver|bring|send|come|bhej|\blao|le aa|aana|aao|parcel|भेज|लाओ|आना|पार्सल|வாங்க|கொண்டு|அனுப்பு|பார்சல்"
+)
 QUESTION = re.compile(
     r"\?|^\W*(?:is|are|am|will|would|can|could|do|does|did|why|what|when|how|kya|kyu|kyun|क्या|क्यों)(?![a-z\u0900-\u097f])"
 )
@@ -874,6 +940,21 @@ NUMBER_WRONG = re.compile(
 )
 
 
+# "It's flat 21, not 12", "21 hai, 12 nahi": here it is clear which number is the new one.
+NUMBER_SWAP = re.compile(
+    r"(?<![\w/-])(?P<n1>\d{1,4}[a-z]?)\W+(?:and\s+)?not\s+(?:(?:flat|house|door|plot|number|no|the)\W+)*(?P<o1>\d{1,4}[a-z]?)(?!\w|\s*(?:am|pm))"
+    r"|(?<![\w/-])(?P<n2>\d{1,4}[a-z]?)\s*(?:hai|h|है)\W+(?P<o2>\d{1,4}[a-z]?)\s+(?:nahi|nahin|nhi|नहीं)(?!\w)"
+    r"|(?<![\w/-])(?P<n3>\d{1,4}[a-z]?)\W+(?P<o3>\d{1,4}[a-z]?)\s+(?:illa\w*|இல்ல\S*)"
+)
+
+
+def number_swap(folded: str) -> tuple[str, str] | None:
+    m = NUMBER_SWAP.search(folded)
+    if not m or any(extract_when(folded, date(2024, 1, 1))) or re.search(r"(?<!\d)\d{6}(?!\d)", folded):
+        return None
+    return next((m[f"n{i}"], m[f"o{i}"]) for i in (1, 2, 3) if m[f"n{i}"])
+
+
 def understand(text: str, today: date, expecting: str | None = None) -> Understanding:
     folded = fold(text)
     u = Understanding(language=detect_language(text))
@@ -887,8 +968,9 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
         u.intents, u.confidence = ["opt_out"], 1.0
         return u
 
-    corrects = NUMBER_WRONG.search(folded)
-    for key, value in {} if corrects else extract_address(text, expecting).items():
+    u.swap = number_swap(folded)
+    corrects = None if u.swap else NUMBER_WRONG.search(folded)
+    for key, value in {} if corrects or u.swap else extract_address(text, expecting).items():
         setattr(u, key, value)
 
     # Everything below ignores the address text, so "Sunday Market Road" is not a date.
@@ -913,7 +995,7 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
                 found.append(name)
     for name, pattern in (
         ("abuse", ABUSE), ("promise", PROMISE), ("not_ordered", NOT_ORDERED), ("refuse", REFUSE), ("prepaid", PREPAID),
-        ("paid_claim", PAID_CLAIM), ("human", HUMAN), ("status", STATUS), ("amount", AMOUNT), ("identity", IDENTITY),
+        ("paid_claim", PAID_CLAIM), ("human", HUMAN), ("status", STATUS), ("amount", AMOUNT), ("identity", IDENTITY), ("exchange", EXCHANGE),
         ("off_topic", OFF_TOPIC), ("thanks", THANKS), ("greeting", GREETING), ("change_address", CHANGE_ADDRESS), ("wants", WANTS), ("no_cash", NO_CASH),
     ):  # fmt: skip
         if name not in found and pattern.search(scan):
@@ -931,6 +1013,9 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
         found.append("address")
     if u.date or u.slot:
         found.append("reattempt")
+    if u.has("off_topic") and QUESTION.search(folded) and not u.has_address and not ASKS_TO_COME.search(scan):
+        u.date = u.slot = None  # "what is the weather today?" names a day, not a delivery
+        u.intents[:] = [i for i in found if i != "reattempt"]
     yes, no = YES.search(scan), NO.search(CHANGE_ADDRESS.sub(" ", scan))
     if no and not (
         yes
@@ -955,8 +1040,18 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
     u.agrees, u.agrees_return = consent.to_change(folded), consent.to_return(folded)
     if u.agrees and not u.has("yes", "no", "wants", "keep_cash") and not u.has_address:
         found.append("yes")  # "zaroor", "of course": agreement without one of the usual words
+    elif "slot" in u.agrees and u.has("wants") and not u.has("yes", "no"):
+        found.append("yes")  # "haan bhej do": a yes to the time, and they want the parcel
+    u.not_then = not u.slot and _turns_down_a_time(scan, today)
     u.confidence = _confidence(u)
     return u
+
+
+def _turns_down_a_time(scan: str, today: date) -> bool:
+    if PAST.search(scan) or WAS_AWAY.search(scan) or ELSEWHERE.search(scan):
+        return False
+    said_no = UNAVAILABLE.search(scan) or BUSY.search(scan) or ENGLISH_NOT.search(scan)
+    return bool(said_no and (_dates_in(scan, today) or any(p.search(scan) for p in SLOT_WORDS.values())))
 
 
 def _resolve_overlaps(u: Understanding, scan: str) -> None:
@@ -1028,10 +1123,13 @@ def _confidence(u: Understanding) -> float:
         "identity",
         "change_address",
         "keep_cash",
+        "exchange",
         "call_first",
         "hesitate",
         "complaint",
     ):
+        return 0.8
+    if u.not_then:
         return 0.8
     return 0.5 if u.has("wants") else 0.0
 
@@ -1082,7 +1180,7 @@ thoda to toh tum wala woh yaar ye yeh
 பிறகு மாலை மதியம் முடியாது முடியும் வந்து வர வரும் வாங்க வீட்டில் வெளியே வேண்டும் வேண்டாம் வேலை
 actually agree alone although always amount angry anymore arrive arrived asleep bad balance bought boss boy break brought busy buy bring
 calls cancel cancelled card care cash cheap cheaper check child children class clear college complain complaint confirm correct cost couple
-daughter decide decided didn't different doesn't don't drop dropped enough exam expensive fault feel fever fine flatmate forget forgot fully
+daughter decide decided difficult tough tricky hard easy possible impossible unlikely available unavailable hectic packed late early nobody somebody didn't different doesn't don't drop dropped enough exam expensive fault feel fever fine flatmate forget forgot fully
 guard hand hands hardly hate haven't hear hold holiday hospital i'll i'm i've idea ill important instead isn't it's job kids kindly
 lie lift list locked lost love lunch meet meeting messages mind mistake mood morning's move moved neighbour neighbor nice nobody's normally
 notice opened parents particular pass pick pings placed plan plans play prefer price promise quickly rather receiving refuse regular reject
@@ -1090,7 +1188,7 @@ remember remove rider ring roommate rude salary school search security service s
 son stand stay step stuck stupid supposed surely that's there's they're till tired tomorrow's touch training trouble trust try trying
 turn upset useless usually visit wasn't watchman wedding weren't whenever whichever whoever whole won won't wouldn't wrongly you'll you're
 aane aaye aayi aisa ajeeb andar apna apne apni bachche badal badla badlo bahut bara bas batana batati batayein beta bola bolo boss bula bye
-chahta chahti chalega chalo chhod chhoti chhutti chhutta dafa dekho dijiye dono dost doosra dusra dusre duty fir galat gaya gayi gussa
+mushkil muskil dikkat pareshani rahunga rahungi rahenge dekhte dekhta dekhunga sochke pakka puchke bataunga bataungi pareshan chahta chahti chalega chalo chhod chhoti chhutti chhutta dafa dekho dijiye dono dost doosra dusra dusre duty fir galat gaya gayi gussa
 gusse haath har hafte hamare hamari hamesha hota hoti hue hui humko inka intezaar iska iske isko isliye itna itne jaise jata jaungi
 jaunga jaye jayega jo kaam kaafi kaisa kam karein karke karta karte karti karunga karungi karwa khatam khud khula kholo kitni koshish
 kripya kyuki kyunki lagega lekin liya liye lunga lungi maine maloom mana mangaya manga matlab milega mila mile mummy naya nayi
@@ -1099,13 +1197,13 @@ samaj sirf sochkar soch sunna suno tabhi tarah thaki thoda thodi time tumhara un
 अगर अपना अपनी अपने आएगा आएंगे आऊंगा आएं आई आए इतना इस इसका इसके इसको इसलिए उस उसका उसके उसको उन ऐसा ऑफिस ऑर्डर कभी कम करके करते करता
 करती करेंगे करूंगा करूंगी करें कहा कहां कहीं काफी काम कार्ड कितना कितनी कितने किया कृपया कैसे कैश क्योंकि खुद खत्म गई गए गलत घंटे चाहता चाहती चाहते चाहिये
 छुट्टी छोड़ जल्दी जवाब जाऊंगा जाएगा जाओ जाता जाते जैसे जो ज्यादा ठीक डिलीवरी तब तरह तुम तो थे थोड़ा थोड़ी थोड़े दफ्तर दिया दीजिए दीजिये दूसरा दूसरी दूसरे दे देंगे
-देखो देना देर दोनों दोपहर दोबारा नया नई पता पति पत्नी पहले पापा पार्सल पूरा पूरी पूरे पैसा पैसे फोन बच्चे बजे बताओ बताना बदल बस बहुत बार बिल्कुल बुला बोला भाई
+देखो देना देर दोनों दोपहर दोबारा नया नई पता पति पत्नी पहले पापा पार्सल पूरा पूरी पूरे पैसा पैसे फोन बच्चे बजे बताओ बताना बदल बस बहुत बार बिल्कुल बुला बोला भाई मुश्किल दिक्कत परेशानी नामुमकिन रहूंगा रहूंगी रहेंगे रहेगा देखते देखूंगा सोचकर पक्का पूछकर बताऊंगा बताऊंगी
 भेज भेजना भेजें मना मम्मी मंगाया मिला मिलेगा मिलेगी मेरे मैसेज मैंने यहां यही रख रहता रहती रहने रुपये रोज लगता लगेगा लाना ले लेकिन लेंगे लूंगा लूंगी लो वजह वही वहां
 वाला वाली वाले शायद सकता सकती सकते सच सही साथ सिर्फ सोच हम हमारा हमारे हमेशा हर हाथ हुआ हुई हुए ही होगा होगी होता होना
 அங்கே அடுத்த அதனால் அதிகம் அதை அப்பா அப்புறம் அப்போ அப்போது அம்மா அலுவலகம் அல்லது அழைக்க அவர் அனுப்ப அனுப்புங்க ஆனால் ஆனா ஆபீஸ் ஆர்டர் இங்க இதை இப்ப இப்போ இரண்டு
 இருக்கு இருக்கேன் இருக்கிறேன் இருக்கும் இருந்தேன் இருந்து இல்ல இல்லாமல் இன்னும் இன்னொரு உங்க உடனே ஊரில் ஊருக்கு எங்க எதுக்கு எத்தனை எப்போ எப்போது எப்ப எல்லாம் எவ்வளவு எனது
 ஏன் ஏற்கனவே கட்டணம் கண்டிப்பாக காசு காரணம் காத்திருந்தேன் குறைக்க குறைவாக கூட கேட்டேன் கேட்கவில்லை கொஞ்சம் கொடுக்க கொடுங்க கொடுங்கள் கொண்டு கொண்டுவாங்க கையில்
-சீக்கிரம் செய்து செய்யுங்கள் சொல்றேன் சொல்லுங்க சொல்லுங்கள் சொன்னேன் டெலிவரி தப்பு தர தவறு தான் திரும்ப திருப்பி தெரியாது தெரியும் தேவை தேவைப்படாது தேவையில்லை நல்ல நாங்க நாள்
+மாலையில் காலையில் மதியத்தில் நாளைக்கு இருக்க இருப்பேன் இருப்போம் இருக்கமாட்டேன் மாட்டேன் மாட்டோம் மாட்டார்கள் வரமாட்டேன் கஷ்டம் சிரமம் பிரச்சனை முடியாதுங்க யோசிக்க யோசித்து பார்க்கிறேன் சீக்கிரம் செய்து செய்யுங்கள் சொல்றேன் சொல்லுங்க சொல்லுங்கள் சொன்னேன் டெலிவரி தப்பு தர தவறு தான் திரும்ப திருப்பி தெரியாது தெரியும் தேவை தேவைப்படாது தேவையில்லை நல்ல நாங்க நாள்
 நிறுத்து நீங்க நேரம் நேற்று பணம் பரவாயில்லை பார்சல் பார்த்து பேச பேசணும் பொருள் போது போய் போன் மட்டும் மறுபடியும் மாற்ற முடிஞ்சு முடிந்ததும் முடியல முன்னாடி மெசேஜ் யாரும் யாரு
 வந்த வந்தால் வந்தாங்க வரல வரவில்லை வராதீங்க வருவேன் வாங்கிக்கிறேன் வாங்கினேன் விட்டு விலை வீடு வேணாம் வேணும் வேண்டியதில்லை வேற
 aana aanaa appuram anniku annikku adhu ama amma anga anuppunga appa ennaku enakku enna epdi eppo evlo ilai illa illai inga innaiku inniku irukken

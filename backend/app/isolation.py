@@ -19,6 +19,7 @@ class World:
     http: Any  # an httpx.Client whose transport is the simulated TMS
     now: datetime
     use_model: bool = False
+    model: Any = None  # a scripted llm.Provider, for replaying a known misreading
 
 
 _current: ContextVar[World | None] = ContextVar("world", default=None)

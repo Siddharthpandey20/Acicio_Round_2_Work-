@@ -1,6 +1,8 @@
 """Runtime configuration. Everything is read from the environment once."""
 
 import os
+import sys
+import traceback
 from dataclasses import dataclass, field
 
 
@@ -67,3 +69,12 @@ class Settings:
 
 
 settings = Settings()
+
+
+def log_failure(log, what: str) -> None:
+    """The error's type and place. Its message may quote a customer, so it is left out."""
+    kind, _, trace = sys.exc_info()
+    last = traceback.extract_tb(trace)[-1] if trace else None
+    log.error(
+        "%s: %s at %s:%s", what, kind.__name__ if kind else "?", last and last.name, last and last.lineno
+    )

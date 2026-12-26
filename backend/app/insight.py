@@ -19,6 +19,8 @@ def decisions(case: dict, events: list[dict]) -> list[dict]:
             turn["checks"].append(
                 {"ok": e["data"].get("ok", False), "text": e["title"], "detail": e["data"].get("detail")}
             )
+        elif e["type"] == "action_rejected":
+            turn["rejected"] = {"title": e["title"], **e["data"]}
         elif e["type"] in ("tms_accepted", "tms_rejected", "tms_no_answer"):
             turn["writes"].append({"kind": e["data"].get("action"), "result": e["type"].removeprefix("tms_")})
         elif e["type"] == "decision":

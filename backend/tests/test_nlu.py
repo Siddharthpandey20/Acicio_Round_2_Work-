@@ -148,3 +148,23 @@ def test_redaction_removes_personal_data():
     out = redact(text, ["Kavya Sharma", "108, Civil Lines"])
     for secret in ("Kavya", "Sharma", "98765", "43210", "mail.com", "Civil", "400013"):
         assert secret not in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Tomorrow evening will be difficult for me", "evening is going to be tough", "Not tomorrow", "kal shaam mushkil hoga",
+        "कल शाम मुश्किल होगा", "நாளை மாலை கஷ்டம்", "மாலையில் வீட்டில் இருக்க மாட்டேன்", "tomorrow is a bit hectic",
+    ],
+)  # fmt: skip
+def test_a_time_turned_down_is_not_a_request_for_it(text):
+    u = understand(text, MON)
+    assert u.not_then and not (u.date or u.slot) and not u.has("yes", "refuse")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["It is difficult to find, come tomorrow evening", "kal shaam ko aana", "I was busy today", "evening"],
+)
+def test_a_time_asked_for_is_not_turned_down(text):
+    assert not understand(text, MON).not_then

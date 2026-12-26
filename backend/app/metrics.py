@@ -42,7 +42,7 @@ def is_fixed(case: dict) -> bool:
 
 
 def is_delivered(case: dict) -> bool:
-    return "delivered" in (case["tms_status"] or "") and "un" not in (case["tms_status"] or "")
+    return (case["tms_status"] or "").strip().lower() == "delivered"  # not "undelivered", not "rto_delivered"
 
 
 def primary_outcome(case: dict) -> str:

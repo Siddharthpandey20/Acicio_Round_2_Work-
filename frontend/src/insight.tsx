@@ -50,6 +50,7 @@ export function Decisions({ items }: { items: Decision[] }) {
                   ))}
                 </Row>
               )}
+              {d.rejected && <Row label="Stopped"><span className="text-red font-medium">{d.rejected.title}</span><span className="text-muted block">The model answered “{d.rejected.model_read.map((i) => INTENT[i] ?? i).join(', ')}”, {Math.round(d.rejected.model_confidence * 100)}% sure. The rules read “{d.rejected.rules_read.map((i) => INTENT[i] ?? i).join(', ')}”. A model's yes alone never changes a shipment.</span></Row>}
               <Row label="TMS">
                 {d.writes.length ? d.writes.map((w, i) => (
                   <span key={i} className={cx('block', w.result === 'rejected' && 'text-red', w.result === 'no_answer' && 'text-amber')}>{ACTION[w.kind] ?? w.kind} {{ accepted: 'accepted', rejected: 'rejected', no_answer: 'sent, not confirmed yet' }[w.result]}</span>

@@ -178,6 +178,12 @@ def simulate(body: Simulation):
     return lab.trace(seen)
 
 
+@router.get("/lab/drills")
+def drills():
+    """What happens when the model is wrong. A scripted model misreads one message, the rest is the live code."""
+    return [lab.drill(key) for key in lab.DRILLS]
+
+
 # Playbooks -------------------------------------------------------------------------------------------------------
 
 

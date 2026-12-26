@@ -4,8 +4,9 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi.testclient import TestClient
 
-from app import actions, cases, engine, nlu, reader, tms
+from app import actions, cases, engine, lab, nlu, reader, tms
 from tests.conftest import PASSCODE
 from tests.test_llm import GOOD, gemini  # noqa: F401
 from tests.test_review import ship
@@ -406,3 +407,30 @@ def test_names_and_places_never_pass_the_word_filter(name):
 )
 def test_everyday_sentences_reach_the_model_whole(text):
     assert "[WORD]" not in nlu.for_llm(text)
+
+
+# The incident Dellivery's operations head asks about: the agent rescheduled something wrongly ---------------------
+
+
+@pytest.mark.parametrize("key", list(lab.DRILLS))
+def test_a_misread_yes_is_stopped_recorded_and_recovered_from(key):
+    """The model reads "that will be difficult" as yes, very sure of itself. This is the regression test for that incident."""
+    d = lab.drill(key)
+    wrong = d["turns"][1]
+    refused = wrong["decision"]["rejected"]
+    assert "yes" in refused["model_read"] and refused["model_confidence"] >= 0.95
+    assert "yes" not in refused["rules_read"] and refused["title"].startswith("Not sent to the TMS")
+    assert wrong["decision"].get("writes", []) == [] and wrong["replies"]
+    # The customer still gets what they asked for: one booking, for the time they really chose.
+    want = {"wrong-return": ("2026-12-15", "morning")}.get(key, ("2026-12-16", "morning"))
+    assert d["tms"]["writes"] == ["reattempt"] and d["tms"]["bookings"] == 1
+    assert (d["tms"]["next_attempt"]["date"], d["tms"]["next_attempt"]["slot"]) == want
+
+
+def test_the_drill_is_behind_sign_in_and_leaves_the_real_tms_alone(http, mock):
+    from app.main import app
+
+    assert TestClient(app).get("/api/ops/lab/drills").status_code == 401
+    before = len(mock.requests)
+    assert len(http.get("/api/ops/lab/drills").json()) == len(lab.DRILLS)
+    assert len(mock.requests) == before

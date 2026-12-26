@@ -325,7 +325,8 @@ def _note(status: str) -> None:
 def ask(protected: str, today: date, last_question: str, reason: str) -> Opinion:
     """Read one already protected message. Never raises."""
     world = isolation.current()
-    if not provider_name() or (world and not world.use_model):
+    scripted = world.model if world else None
+    if not scripted and (not provider_name() or (world and not world.use_model)):
         return Opinion("off")
     if health()["paused_until"] > utcnow().timestamp():
         return Opinion("paused")
@@ -340,7 +341,7 @@ def ask(protected: str, today: date, last_question: str, reason: str) -> Opinion
     )
     started, usage = time.monotonic(), Usage()
     try:
-        raw, usage = provider().complete(SYSTEM, user, SCHEMA)
+        raw, usage = (scripted or provider()).complete(SYSTEM, user, SCHEMA)
         opinion = Opinion("ok", Reading.model_validate_json(raw), usage)
     except ProviderError as exc:
         opinion = Opinion(exc.status, usage=usage)

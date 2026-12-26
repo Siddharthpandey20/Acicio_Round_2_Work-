@@ -68,13 +68,13 @@ def shipment_for(reason: str, language: str, brand: str) -> dict:
 
 def simulate(
     turns: list[str], reason: str, language: str, *, brand: str = "Test brand", config: dict | None = None, rollout: dict | None = None,
-    source: str = "eval", fault: str | None = None, use_model: bool = False,
+    source: str = "eval", fault: str | None = None, use_model: bool = False, model=None,
 ) -> dict:  # fmt: skip
     """Play one conversation in a world of its own and return everything that happened in it."""
     ndr = shipment_for(reason, language, brand)
     mock = MockTMS([ndr], rate_limit=10**6, today=lambda: clock.now_ist().date())
     world = isolation.World(
-        SQLiteStore(":memory:"), httpx.Client(transport=mock.transport()), TEST_DAY, use_model
+        SQLiteStore(":memory:"), httpx.Client(transport=mock.transport()), TEST_DAY, use_model, model
     )
     with isolation.enter(world), world.http:
         if config:
@@ -164,6 +164,63 @@ def trace(seen: dict) -> dict:
         "state": seen["record"]["state"], "needs_human": mask_all(seen["record"]["needs_human"], known),
         "dispute": (seen["record"]["dispute"] or {}).get("claims"), "proposal": mask_all(seen["record"]["proposal"], known), "model": seen["model"],
     }  # fmt: skip
+
+
+# The incident drill -------------------------------------------------------------------------------------------------
+
+DRILLS = {
+    "wrong-reschedule": {
+        "title": "“That will be difficult” is read as yes",
+        "asked": "Book tomorrow evening?",
+        "reason": "CUSTOMER_NOT_REACHABLE", "language": "en",
+        "turns": ["Tomorrow evening", "Tomorrow evening will be difficult for me", "Tuesday no. Wednesday morning please", "Yes"],
+        "misread": {"difficult": (["yes"], 0.97)},
+    },
+    "wrong-return": {
+        "title": "“Bring it, I will take it” is read as yes to a return",
+        "asked": "Send the parcel back?",
+        "reason": "CUSTOMER_REFUSED", "language": "hinglish",
+        "turns": ["nahi chahiye", "ruko, le aao main le lunga", "kal subah", "haan"],
+        "misread": {"le aao": (["yes", "refuse"], 0.95)},
+    },
+    "wrong-reschedule-ta": {
+        "title": "“I will not be home that evening” is read as yes",
+        "asked": "Book tomorrow evening?",
+        "reason": "CUSTOMER_NOT_REACHABLE", "language": "ta",
+        "turns": ["நாளை மாலை", "மாலையில் வீட்டில் இருக்க மாட்டேன்", "புதன்கிழமை காலை", "ஆமாம்"],
+        "misread": {"மாட்டேன்": (["yes"], 0.96)},
+    },
+}  # fmt: skip
+
+
+class Misreader:
+    """Stands in for the model and is wrong on cue. Everything after it is the live code."""
+
+    name = model = "scripted"
+
+    def __init__(self, language: str, misread: dict):
+        self.language, self.misread = language, misread
+
+    def complete(self, system: str, user: str, schema: dict) -> tuple[str, llm.Usage]:
+        said = json.loads(user)["customer_message"]
+        intents, sure = next((v for k, v in self.misread.items() if k in said), (["unclear"], 0.1))
+        why = "Scripted misreading" if sure > 0.5 else ""
+        answer = {
+            "intents": intents,
+            "language": self.language,
+            "date": "",
+            "slot": "none",
+            "confidence": sure,
+            "why": why,
+            "opening": "",
+        }
+        return json.dumps(answer), llm.Usage()
+
+
+def drill(key: str) -> dict:
+    d = DRILLS[key]
+    seen = simulate(d["turns"], d["reason"], d["language"], model=Misreader(d["language"], d["misread"]))
+    return {"id": key, "title": d["title"], "asked": d["asked"], **trace(seen)}
 
 
 # Runs ----------------------------------------------------------------------------------------------------------

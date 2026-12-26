@@ -8,7 +8,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 
-from . import cases, rollout
+from . import cases, nlu, rollout
 from .clock import iso
 from .store import get_store
 from .tms import TMSClient, TMSRejected, TMSUnavailable, unwrap
@@ -100,6 +100,11 @@ def drop_unsent(awb: str) -> None:
             _save(record, status="superseded", resolved_at=iso())
 
 
+def _safe(message: str, payload: dict) -> str:
+    """What the TMS said, without anything of the customer's that it may have echoed."""
+    return nlu.redact(message, [str(v) for v in payload.values() if isinstance(v, str)])[:200]
+
+
 def supersede(awb: str, ndr_id: str) -> None:
     """A newer failed attempt makes unconfirmed writes for the older one moot. They are never sent again."""
     for record in open_actions(awb):
@@ -167,7 +172,7 @@ def perform(
             record,
             status="rejected",
             attempts=record["attempts"] + exc.attempts,
-            error=exc.message,
+            error=_safe(exc.message, payload),
             resolved_at=iso(),
         )
         cases.event(
@@ -176,10 +181,10 @@ def perform(
             "tms_rejected",
             f"{LABELS[kind]} rejected by TMS",
             action=kind,
-            detail=exc.message,
+            detail=_safe(exc.message, payload),
             http=exc.status,
         )
-        return Outcome("rejected", record, exc.message, exc.code)
+        return Outcome("rejected", record, _safe(exc.message, payload), exc.code)
     except TMSUnavailable as exc:
         if exc.uncertain and _applied(client, case, kind, payload, seen):
             return _accept(case, record, exc.attempts, reconciled=True, body=seen)
@@ -191,7 +196,7 @@ def perform(
 
 
 def _still_unknown(case: dict, record: dict, exc: TMSRejected | TMSUnavailable) -> Outcome:
-    _save(record, attempts=record["attempts"] + exc.attempts, error=exc.message)
+    _save(record, attempts=record["attempts"] + exc.attempts, error=nlu.redact(exc.message)[:200])
     cases.event(
         case, "tms", "tms_no_answer", f"{LABELS[record['kind']]} not confirmed yet", action=record["kind"],
         detail="Will retry with the same idempotency key", attempts=exc.attempts,
@@ -241,8 +246,16 @@ def _applied(client: TMSClient, case: dict, kind: str, payload: dict, seen: dict
     try:
         seen.update(unwrap(client.shipment(case["awb"]).body))
     except (TMSRejected, TMSUnavailable):
+        cases.event(case, "tms", "tms_read_back", "Could not read the shipment back", action=kind)
         return None
-    return shows(seen, kind, payload)
+    found = shows(seen, kind, payload)
+    title = (
+        "Read the shipment back: the change is there"
+        if found
+        else "Read the shipment back: the change is not there"
+    )
+    cases.event(case, "tms", "tms_read_back", title, action=kind, found=found)
+    return found
 
 
 def shows(shipment: dict, kind: str, payload: dict) -> bool:

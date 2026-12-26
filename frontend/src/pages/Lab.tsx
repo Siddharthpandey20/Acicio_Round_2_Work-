@@ -3,8 +3,8 @@ import { ArrowDown, ArrowUp, Play, RotateCcw, Send, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, type Lang } from '../api'
-import { LANG, REASON, dateTime, num } from '../labels'
-import type { CaseResult, Comparison, LabHome, PilotTrace, Run, SimTrace } from '../studio'
+import { LANG, REASON, SLOT, dateTime, day, num } from '../labels'
+import type { CaseResult, Comparison, Drill, LabHome, PilotTrace, Run, SimTrace } from '../studio'
 import { TraceView } from '../trace'
 import { Bar, Button, Empty, Failed, PageHead, Section, Skeleton, Tabs, Tag, cx, useToast } from '../ui'
 
@@ -20,6 +20,7 @@ const name = (r: Run) => `${r.label}${r.versions.commit ? ` (${r.versions.commit
 const Score = ({ label, value, note, bad }: { label: string; value: string; note?: string; bad?: boolean }) => (
   <div className="flex justify-between gap-6 py-2"><dt>{label}{note && <span className="text-muted block text-xs">{note}</span>}</dt><dd className={cx('text-right font-medium whitespace-nowrap', bad ? 'text-red' : 'text-ink')}>{value}</dd></div>
 )
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const part = ([a, b]: [number, number]) => `${num(a)} of ${num(b)}`
 
 function Results({ home, run }: { home: LabHome; run: Run }) {
@@ -183,7 +184,34 @@ function Pilot({ home }: { home: LabHome }) {
   )
 }
 
-type Tab = 'results' | 'compare' | 'try' | 'pilot'
+function DrillView() {
+  const [id, setId] = useState('')
+  const { data, error, isPending, refetch } = useQuery({ queryKey: ['lab-drills'], queryFn: () => api<Drill[]>('/ops/lab/drills'), staleTime: Infinity })
+  if (error) return <Failed error={error} retry={refetch} />
+  if (isPending) return <Skeleton className="h-96" />
+  const d = data.find((x) => x.id === id) ?? data[0]
+  const at = d.turns.findIndex((t) => t.decision?.rejected)
+  const stopped = d.turns[at]?.decision?.rejected
+  const last = d.tms.next_attempt
+  return (
+    <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="space-y-6">
+        <div><h2 className="text-ink text-base font-semibold">“Your agent moved a parcel to the wrong time.”</h2><p className="text-muted mt-1 max-w-prose">Here a scripted model is wrong on purpose and very sure. Everything after it is the code that runs live. This also runs as a test before each release.</p></div>
+        <div role="group" aria-label="Incident" className="divide-line border-line divide-y border-y">{data.map((x) => <button key={x.id} type="button" aria-pressed={x.id === d.id} onClick={() => setId(x.id)} className={cx('hover:bg-paper block w-full px-2 py-2.5 text-left -outline-offset-2', x.id === d.id && 'bg-paper-2')}><span className="text-ink block">{x.title}</span><span className="text-muted text-xs">{LANG[x.language]}. The agent had asked: {x.asked}</span></button>)}</div>
+        {stopped && <dl className="divide-line divide-y">
+          <Score label="The model said" value={`Yes, ${Math.round(stopped.model_confidence * 100)}% sure`} bad />
+          <Score label="Without the check, the TMS would have received" value={upper(stopped.title.replace(/^Not sent to the TMS: |\. Only.*$/g, ''))} bad />
+          <Score label="What it received at that point" value="Nothing" />
+          <Score label="What the customer got in the end" value={last ? `${day(last.date)}, ${SLOT[last.slot].toLowerCase()}` : 'No booking'} note="After the agent asked again" />
+        </dl>}
+        <div><h3 className="text-ink font-medium">If a wrong booking ever does get through</h3><ol className="mt-1 list-decimal space-y-1 pl-5"><li>Open the shipment and take over. The agent stops writing to that customer.</li><li>Read Decisions: what the customer wrote, who read it, and what released the change.</li><li>Book the right slot from the desk. The old and new booking both stay on the timeline, with your name.</li><li>Set the pilot to assisted in Rollout, so a person approves each change until the cause is fixed.</li><li>Add the message to the test cases.</li></ol></div>
+      </div>
+      <div className="border-line bg-paper/60 rounded-md border p-4"><TraceView key={d.id} t={d} open={at} /></div>
+    </div>
+  )
+}
+
+type Tab = 'results' | 'compare' | 'try' | 'pilot' | 'drill'
 
 export default function Lab() {
   const queries = useQueryClient()
@@ -211,9 +239,9 @@ export default function Lab() {
         )}
       </PageHead>
       <p className="border-amber-mark/60 text-ink border-b bg-[repeating-linear-gradient(135deg,var(--color-amber-soft)_0_14px,#fdf6e6_14px_28px)] px-4 py-2 font-medium sm:px-6">Simulation. Nothing on this page reaches the TMS or a customer.</p>
-      <div className="border-line border-b px-2 pt-1 sm:px-4"><Tabs<Tab> label="Agent Lab" value={tab} onChange={(t) => setParams(t === 'results' ? {} : { tab: t }, { replace: true })} items={[{ key: 'results', label: 'Results' }, { key: 'compare', label: 'Compare versions' }, { key: 'try', label: 'Try a conversation' }, { key: 'pilot', label: 'Pilot conversations' }]} /></div>
+      <div className="border-line border-b px-2 pt-1 sm:px-4"><Tabs<Tab> label="Agent Lab" value={tab} onChange={(t) => setParams(t === 'results' ? {} : { tab: t }, { replace: true })} items={[{ key: 'results', label: 'Results' }, { key: 'compare', label: 'Compare versions' }, { key: 'drill', label: 'Incident drill' }, { key: 'try', label: 'Try a conversation' }, { key: 'pilot', label: 'Pilot conversations' }]} /></div>
       <div className="max-w-6xl px-4 py-6 sm:px-6">
-        {error && !home ? <Failed error={error} retry={refetch} /> : isPending || !home ? <Skeleton className="h-96" /> : tab === 'compare' ? <Compare home={home} /> : tab === 'try' ? <Try home={home} /> : tab === 'pilot' ? <Pilot home={home} /> : !run ? <Empty title="No run yet">Run all cases to see how the agent does.</Empty> : (
+        {error && !home ? <Failed error={error} retry={refetch} /> : isPending || !home ? <Skeleton className="h-96" /> : tab === 'compare' ? <Compare home={home} /> : tab === 'drill' ? <DrillView /> : tab === 'try' ? <Try home={home} /> : tab === 'pilot' ? <Pilot home={home} /> : !run ? <Empty title="No run yet">Run all cases to see how the agent does.</Empty> : (
           <>
             <label className="mb-7 flex max-w-xl items-center gap-3"><span className="text-muted shrink-0">Showing run</span><select className="field" value={run.id} onChange={(e) => setPicked(e.target.value)}>{home.runs.map((r) => <option key={r.id} value={r.id}>{name(r)}</option>)}</select></label>
             <Results key={run.id} home={home} run={run} />

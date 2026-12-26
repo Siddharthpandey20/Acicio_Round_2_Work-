@@ -64,7 +64,7 @@ def test_second_conversation_cannot_double_book(talk, mock):
 
 def test_sunday_and_window_are_corrected(talk, mock):
     _, out = talk(1, "sunday morning")
-    assert "Thursday, 17 Dec" in out[1][0]  # beyond 3 days: last allowed day is offered
+    assert "Thursday 17 Dec" in out[1][0]  # beyond 3 days: last allowed day is offered
     clock.frozen += timedelta(days=5)  # Saturday
     _, out = talk(7, "tomorrow morning", "yes")
     assert "Sunday" in out[1][0] and ship(mock, 7)["reattempts"] == [
