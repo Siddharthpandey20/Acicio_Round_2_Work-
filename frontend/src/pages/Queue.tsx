@@ -123,8 +123,9 @@ export function Queue() {
 
   const set = (changes: Record<string, string>) =>
     setParams(
-      (old) => {
-        const next = new URLSearchParams(old)
+      () => {
+        // From the address, not the last render: two filters set quickly must both stay.
+        const next = new URLSearchParams(window.location.search)
         if (!('page' in changes) && !('peek' in changes)) next.delete('page')
         if (!('peek' in changes)) next.delete('peek')
         for (const [k, v] of Object.entries(changes)) v ? next.set(k, v) : next.delete(k)

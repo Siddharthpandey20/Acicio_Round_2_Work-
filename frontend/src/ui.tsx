@@ -120,8 +120,16 @@ export const Failed = ({ error, retry }: { error: Error; retry: () => void }) =>
 export function Tabs<T extends string>({ value, onChange, items, label, light }: { value: T; onChange: (v: T) => void; items: { key: T; label: string; count?: number; hot?: boolean }[]; label: string; light?: boolean }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const at = items.findIndex((i) => i.key === value)
-  // On a phone the row scrolls: keep the chosen tab in it.
-  useEffect(() => { const el = refs.current[at]; const row = el?.parentElement; if (el && row) row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2 }, [at])
+  // A narrow row scrolls: keep the chosen tab in it, also when counts arrive or a side panel opens.
+  useEffect(() => {
+    const el = refs.current[at]
+    const row = el?.parentElement
+    if (!el || !row) return
+    const show = () => { row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2 }
+    const watch = new ResizeObserver(show)
+    for (const x of [row, ...row.children]) watch.observe(x)
+    return () => watch.disconnect()
+  }, [at, items.length])
   const move = (e: React.KeyboardEvent, i: number) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (!step) return
@@ -130,7 +138,7 @@ export function Tabs<T extends string>({ value, onChange, items, label, light }:
     onChange(items[next].key)
   }
   return (
-    <div role="tablist" aria-label={label} className={cx('relative flex min-w-0 overflow-x-auto [scrollbar-width:none]', items.length === 5 ? 'gap-5 xl:gap-3.5' : 'gap-5')}>
+    <div role="tablist" aria-label={label} className={cx('relative flex min-w-0 overflow-x-auto [scrollbar-width:none]', items.length === 5 ? 'gap-5 xl:gap-3.5' : items.length > 6 ? 'gap-4' : 'gap-5')}>
       {items.map((it, i) => (
         <button
           key={it.key} ref={(el) => void (refs.current[i] = el)} role="tab" type="button" aria-selected={value === it.key} tabIndex={value === it.key ? 0 : -1}

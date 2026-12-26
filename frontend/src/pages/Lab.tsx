@@ -272,7 +272,7 @@ export default function Lab() {
     } catch (e) { toast((e as Error).message, 'error') } finally { setProgress(null) }
   }
   const run = home && (home.runs.find((r) => r.id === picked) ?? release(home))
-  const go = (c: Record<string, string>) => setParams((old) => { const next = new URLSearchParams(old); for (const [k, v] of Object.entries(c)) v ? next.set(k, v) : next.delete(k); return next }, { replace: true })
+  const go = (c: Record<string, string>) => setParams(() => { const next = new URLSearchParams(window.location.search); for (const [k, v] of Object.entries(c)) v ? next.set(k, v) : next.delete(k); return next }, { replace: true })
   return (
     <>
       <PageHead title="Agent Lab" sub={<span className="text-ink inline-flex items-center gap-1.5 rounded border border-dashed border-ink-3 px-1.5 py-0.5 text-xs font-medium">Simulation, no TMS or customer contact</span>}>
