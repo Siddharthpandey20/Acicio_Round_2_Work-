@@ -16,7 +16,8 @@ def ready(mock, http):
 def test_queue_filters_and_masks(ready):
     body = ready.get("/api/ops/shipments").json()
     assert body["total"] == 7 and body["counts"]["open"] == 7
-    assert body["rows"][0]["name_masked"] == "Asha R." and "9000" not in str(body)
+    assert body["rows"][0]["name_masked"] == "Asha R."
+    assert "90000000" not in str(body)  # every test phone starts so; shorter could match a random id
     assert ready.get("/api/ops/shipments?reason=ADDRESS_ISSUE").json()["total"] == 2
     assert ready.get("/api/ops/shipments?q=000004").json()["total"] == 1
     assert ready.get("/api/ops/shipments?view=desk").json()["total"] == 0

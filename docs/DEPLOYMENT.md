@@ -1,0 +1,46 @@
+# Deployment
+
+One AWS stack in `ap-south-1`: a Lambda with a function URL (pages and API), a Lambda that runs every minute (sync, reminders, retries), and one DynamoDB table. Nothing runs when idle, so there is no fixed monthly cost apart from storage.
+
+## Deploy from GitHub
+
+1. In AWS, create an IAM user with only the policy in [`infra/deploy-policy.json`](../infra/deploy-policy.json), then an access key for it. Administrator rights are not needed. The policy covers this stack only, but it does let the user write the permissions of the stack's own roles, so delete the key when the pilot is set up.
+2. In GitHub, Settings, Secrets and variables, Actions, add:
+
+| Secret | |
+|---|---|
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Required |
+| `GEMINI_API_KEY` | Optional. Connects the language model |
+| `OPS_PASSCODE` | Optional. At least 8 characters. Created if missing |
+| `TMS_API_KEY`, `APP_ENCRYPTION_KEY` | Optional. Created on the first run |
+| `WEBHOOK_SECRET` | Optional. Enables `/api/webhooks/tms/{secret}` |
+
+3. Actions, "Deploy to AWS", run it. It builds, deploys, prints the URL, and runs `live_check.py` against it. The `model` job tests Gemini with real calls.
+
+Created values are kept in SSM Parameter Store under `/rescue-desk/`. **Never lose `APP_ENCRYPTION_KEY`**: saved chats cannot be read without it. From a laptop: `scripts/deploy_aws.sh`.
+
+## Checklist
+
+- [ ] `GET /api/health` answers `ok: true`, `eval_api: true`, `tms_configured: true`
+- [ ] `live_check.py --app URL` passes: 13 conversations, pages load, `/api/ops` answers 401 without a session
+- [ ] `/demo` completes a booking and shows its TMS receipt
+- [ ] Desk opens with the passcode. Settings shows the TMS as connected
+- [ ] If a Gemini key is set, Settings shows the model as answering after the first chat
+- [ ] The AWS account allows enough parallel Lambda runs. New accounts can be limited to 10, and each customer message holds one while the TMS answers. The deploy prints a note when the limit is low
+
+## Roll back
+
+| Problem | Do |
+|---|---|
+| The deploy itself fails | Nothing. CloudFormation returns to the last working version |
+| The new version misbehaves | `git revert` the commit and push to `main`, or re-run the last good "Deploy to AWS" run |
+| The model misbehaves | Remove the `GEMINI_API_KEY` secret and deploy. Rules carry on alone |
+| The agent must stop writing to new customers | Set `AUTO_OUTREACH=false` on the Worker function. Replies still work |
+| Data was damaged | Restore the table to a point in the last 35 days. Point-in-time recovery is on |
+| Remove everything | Delete the stack. The table is kept on purpose, delete it by hand |
+
+Stored documents only gain fields, so an older version can read what a newer one wrote.
+
+## Without AWS
+
+The `Dockerfile` serves everything on one port. `render.yaml` is a Render blueprint. Mount a disk at `/data` and run one instance.

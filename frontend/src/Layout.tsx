@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, BarChart3, LayoutDashboard, ListFilter, LogOut, MessagesSquare, Settings2 } from 'lucide-react'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { ApiError, api, useOverview, useSession, useSystem } from './api'
-import { ago } from './labels'
+import { since } from './labels'
 import { Button, Failed, Skeleton, Wordmark, cx } from './ui'
 
 const NAV = [
@@ -62,7 +62,7 @@ function Health() {
       ? [false, 'Local test TMS, not live']
       : tms.error
         ? [false, 'TMS not answering, retrying']
-        : [true, tms.last_full_pass_at ? `TMS read ${ago(tms.last_full_pass_at)} ago`.replace('just now ago', 'just now') : 'Reading NDRs from the TMS']
+        : [true, tms.last_full_pass_at ? `TMS read ${since(tms.last_full_pass_at)}` : 'Reading NDRs from the TMS']
   const [llmOk, llmText] = !llm.provider ? [null, 'Replies by rules only'] : llm.paused ? [false, 'Language model paused, rules working'] : llm.verified ? [true, 'Language model answering'] : [null, 'Language model not used yet']
   return (
     <ul className="space-y-1 text-xs text-white/75">
@@ -86,6 +86,8 @@ function Desk({ name }: { name: string }) {
   const queries = useQueryClient()
   const { pathname } = useLocation()
   const { data } = useOverview('pilot')
+  const page = NAV.find((n) => n.to !== '/' && pathname.startsWith(n.to))?.label ?? (pathname.startsWith('/shipments/') ? pathname.split('/')[2] : 'Overview')
+  useEffect(() => { document.title = `${page} · Rescue Desk` }, [page])
   const signOut = async () => {
     await api('/ops/logout', { method: 'POST' }).catch(() => {})
     queries.clear()

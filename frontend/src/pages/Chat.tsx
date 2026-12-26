@@ -108,7 +108,7 @@ export function ChatPanel({ id, className }: { id: string; className?: string })
       <header className="bg-teal-2 flex items-center gap-3 px-4 py-2.5 text-white">
         <Logo size={36} />
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="font-semibold">Dellivery</p>
+          <h2 className="font-semibold">Dellivery</h2>
           <p className="truncate text-xs text-white/80">{chat.brand} · {chat.item} · {inr(chat.amount)}</p>
         </div>
       </header>
@@ -120,7 +120,7 @@ export function ChatPanel({ id, className }: { id: string; className?: string })
               <div className={cx('text-ink max-w-[84%] rounded-xl px-3 pt-2 pb-1.5 text-[0.9375rem] leading-relaxed break-words whitespace-pre-line shadow-[0_1px_1px_rgb(20_33_58/.12)]', me ? 'rounded-tr-sm bg-[#d5eee6]' : 'bg-card rounded-tl-sm')}>
                 {x.sender === 'human' && <span className="text-teal block text-xs font-semibold">Delivery team</span>}
                 {x.text}
-                <span className="text-faint mt-0.5 flex items-center justify-end gap-1 text-2xs">{clock(x.at)}{me && <CheckCheck size={13} className="text-teal" aria-label="Delivered" />}</span>
+                <span className="text-muted mt-0.5 flex items-center justify-end gap-1 text-2xs">{clock(x.at)}{me && <CheckCheck size={13} className="text-teal" aria-label="Delivered" />}</span>
               </div>
             </div>
           )
@@ -151,6 +151,7 @@ export function ChatPage() {
   const { id = '' } = useParams()
   return (
     <main className="bg-paper-2 flex h-dvh justify-center">
+      <h1 className="sr-only">Your delivery chat</h1>
       <ChatPanel id={id} className="h-full w-full max-w-xl sm:shadow-lg" />
     </main>
   )

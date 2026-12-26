@@ -4,9 +4,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, api, useSession, useShipment, type Decision, type Message, type Shipment, type TimelineEvent } from '../api'
 import { Decisions, Receipts, extracted, intents } from '../insight'
-import { ACTION, HTML_LANG, LANG, OUTCOME, REASON, SLOT, ago, clock, dateTime, day, inr } from '../labels'
+import { ACTION, HTML_LANG, LANG, OUTCOME, REASON, SLOT, TMS_STATUS, clock, dateTime, day, inr, since } from '../labels'
 import { Button, Dialog, Empty, Failed, Section, Skeleton, Tabs, cx, useToast } from '../ui'
 import { StateTag } from './Overview'
+
+/** The feed's own report first, then the status in the latest answer to a change of ours. */
+function tmsStatus(s: Shipment) {
+  const status = s.tms_status ?? s.receipts.find((r) => r.tms?.status)?.tms?.status ?? 'NDR'
+  return TMS_STATUS[status.toUpperCase()] ?? status[0].toUpperCase() + status.slice(1).toLowerCase().replaceAll('_', ' ')
+}
 
 type Run = (path: string, body?: object, done?: string) => Promise<unknown>
 
@@ -85,7 +91,7 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
       <header className="border-line flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <div>
           <h2 className="text-ink font-semibold">Conversation</h2>
-          <p className="text-muted text-xs">{LANG[s.language]}{!s.language_confirmed && ' (assumed until the customer writes)'}</p>
+          <p className="text-muted text-xs">{LANG[s.language]}{!s.last_customer_at && ' (assumed until the customer writes)'}</p>
         </div>
         <div className="flex gap-2">
           <a href={`/chat/${s.conversation_id}`} target="_blank" rel="noreferrer" className="text-muted hover:text-ink inline-flex h-9 items-center gap-1.5 px-1 text-[0.8125rem]">Customer view <ExternalLink size={13} /></a>
@@ -281,7 +287,7 @@ function Facts({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }) {
           <Item label="Payment">{s.payment_mode === 'COD' ? 'Cash on delivery' : 'Prepaid, link sent by TMS'}, {inr(s.amount)}</Item>
           <Item label="Courier said">{s.remark || 'Nothing recorded'}</Item>
           <Item label="Attempt">{s.attempt_no}{s.attempted_at && `, ${dateTime(s.attempted_at)}`}</Item>
-          <Item label="TMS status">{s.receipts.find((r) => r.tms?.status)?.tms?.status ?? (s.tms_status ? `NDR ${s.tms_status}` : 'NDR open')}</Item>
+          <Item label="TMS status">{tmsStatus(s)}</Item>
           {s.next_reminder_at && <Item label="Reminder">{dateTime(s.next_reminder_at)}</Item>}
         </dl>
       </Section>
@@ -307,7 +313,7 @@ export function Workspace() {
       <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-ink font-mono text-lg font-medium">{s.awb}</h1>
         <StateTag state={s.state} takeover={s.takeover} />
-        <span>{REASON[s.reason] ?? s.reason}, failed {ago(s.attempted_at)} ago</span>
+        <span>{REASON[s.reason] ?? s.reason}, failed {since(s.attempted_at)}</span>
         <span className="sm:ml-auto"><span className="text-muted">Next: </span><span className="text-ink font-medium">{s.next_action}</span></span>
       </div>
       {s.needs_human && (

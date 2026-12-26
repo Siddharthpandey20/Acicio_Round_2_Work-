@@ -100,9 +100,9 @@ export function Queue() {
           <Tabs label="Queue views" value={view} onChange={(v) => set({ view: v })} items={VIEWS.map((v) => ({ ...v, count: data?.counts[v.key] }))} />
         </div>
         <div className="border-line grid grid-cols-2 items-center gap-2 border-b p-3 sm:flex sm:flex-wrap">
-          <div className="relative col-span-2 min-w-48 flex-1 lg:max-w-64">
+          <div className="relative col-span-2 min-w-40 flex-1 lg:max-w-64">
             <Search size={15} className="text-faint absolute top-2.5 left-2.5" aria-hidden="true" />
-            <input type="search" aria-label="Search shipments" placeholder="AWB, customer, city or pincode" value={text} onChange={(e) => setText(e.target.value)} className="field pl-8" />
+            <input type="search" aria-label="Search shipments" placeholder="AWB, name, city, pincode" value={text} onChange={(e) => setText(e.target.value)} className="field pl-8" />
           </div>
           <Pick name="reason" label="Any reason" options={Object.entries(REASON)} />
           <Pick name="language" label="Any language" options={Object.entries(LANG)} />
@@ -111,13 +111,13 @@ export function Queue() {
           <Pick name="replied" label="Replied or not" options={[['true', 'Customer replied'], ['false', 'No reply yet']]} />
           {filters.length > 0 && <Button variant="ghost" onClick={clear}><X size={14} /> Clear</Button>}
           <label className="text-muted col-span-2 flex items-center gap-2 sm:ml-auto">
-            Sort
-            <select className="field w-auto" value={get('sort', 'priority')} onChange={(e) => set({ sort: e.target.value })}>
-              <option value="priority">Priority</option>
-              <option value="failed_oldest">Longest since failure</option>
-              <option value="failed_newest">Newest failure</option>
-              <option value="activity">Latest activity</option>
-              <option value="amount">Order value</option>
+            <span className="sr-only">Sort</span>
+            <select className="field w-44" value={get('sort', 'priority')} onChange={(e) => set({ sort: e.target.value })}>
+              <option value="priority">Sort: priority</option>
+              <option value="failed_oldest">Sort: oldest failure</option>
+              <option value="failed_newest">Sort: newest failure</option>
+              <option value="activity">Sort: latest activity</option>
+              <option value="amount">Sort: order value</option>
             </select>
           </label>
         </div>
@@ -133,11 +133,11 @@ export function Queue() {
         ) : (
           <div className={cx('transition-opacity', isPlaceholderData && 'opacity-60')}>
             {/* Wide screens: table */}
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto xl:block">
               <table className="w-full text-left">
                 <thead className="text-faint text-xs">
                   <tr className="border-line border-b">
-                    {['Priority', 'Shipment', 'Customer', 'Why it failed', 'State', 'Next action', 'Since failure'].map((h) => (
+                    {['Priority', 'Shipment', 'Customer', 'Why it failed', 'State and next action', 'Since failure'].map((h) => (
                       <th key={h} scope="col" className="px-3 py-2 font-medium whitespace-nowrap first:pl-5 last:pr-5 last:text-right">{h}</th>
                     ))}
                   </tr>
@@ -146,7 +146,7 @@ export function Queue() {
                   {data.rows.map((r) => (
                     <Fragment key={r.awb}>
                     <tr onClick={(e) => !(e.target as HTMLElement).closest('a, button') && navigate(`/shipments/${r.awb}`)} className="hover:bg-paper cursor-pointer align-top">
-                      <td className="w-56 py-2.5 pr-3 pl-5"><Priority p={r.priority} open={why === r.awb} toggle={() => setWhy(why === r.awb ? null : r.awb)} /></td>
+                      <td className="w-56 min-w-44 py-2.5 pr-3 pl-5"><Priority p={r.priority} open={why === r.awb} toggle={() => setWhy(why === r.awb ? null : r.awb)} /></td>
                       <td className="px-3 py-2.5">
                         <Link to={`/shipments/${r.awb}`} className="text-ink font-mono text-[0.8125rem] font-medium whitespace-nowrap hover:underline">{r.awb}</Link>
                         <span className="text-muted block text-xs whitespace-nowrap">{r.brand} · {r.payment_mode === 'COD' ? 'COD' : 'Prepaid'} {inr(r.amount)}</span>
@@ -159,18 +159,17 @@ export function Queue() {
                         <span className="text-muted block text-xs">{r.city} {r.pincode} · {LANG[r.language]}</span>
                       </td>
                       <td className="px-3 py-2.5"><span className="whitespace-nowrap">{REASON[r.reason] ?? r.reason}</span><span className="text-muted block max-w-44 truncate text-xs" title={r.remark}>{r.remark}</span></td>
-                      <td className="px-3 py-2.5"><StateTag state={r.state} takeover={r.takeover} /></td>
-                      <td className="text-ink px-3 py-2.5 lg:whitespace-nowrap">{r.next_action}</td>
+                      <td className="px-3 py-2.5"><StateTag state={r.state} takeover={r.takeover} /><span className="text-ink mt-1 block min-w-36 text-xs">{r.next_action}</span></td>
                       <td className="py-2.5 pr-5 pl-3 text-right whitespace-nowrap">{ago(r.attempted_at)}<span className="text-muted block text-xs">attempt {r.attempt_no}</span></td>
                     </tr>
-                    {why === r.awb && <tr className="bg-paper"><td colSpan={7} className="py-3 pr-5 pl-[2.1rem]"><Why p={r.priority} /></td></tr>}
+                    {why === r.awb && <tr className="bg-paper"><td colSpan={6} className="py-3 pr-5 pl-[2.1rem]"><Why p={r.priority} /></td></tr>}
                     </Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
             {/* Phones: list */}
-            <ul className="divide-line divide-y md:hidden">
+            <ul className="divide-line divide-y xl:hidden">
               {data.rows.map((r) => (
                 <li key={r.awb}>
                   <Link to={`/shipments/${r.awb}`} className="block px-4 py-3">

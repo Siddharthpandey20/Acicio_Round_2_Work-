@@ -1,4 +1,4 @@
-# Client notes
+# Discovery
 
 ## What the data said
 
@@ -29,24 +29,24 @@
 
 ## Cost per rescue, for finance
 
-Cost per fix = (all messages sent × price per message + model usage) ÷ shipments fixed. It includes messages to people who never answer. The console calculates it live. The message price is an assumption (₹0.15, `MESSAGE_COST_INR`) until Dellivery confirms its rate.
+Cost per resolved shipment = (all messages sent × price per message + model usage) ÷ shipments resolved. It includes messages to people who never answer. The console calculates it live. The message price is an assumption (₹0.15, `MESSAGE_COST_INR`) until Dellivery confirms its rate.
 
-It is driven by the reply rate. With about 2 messages to someone silent, 4 to someone who replies, and 60% of replies ending in a fix:
+It is driven by the reply rate. With about 2 messages to someone silent, 4 to someone who replies, and 60% of replies ending in a resolution:
 
-| Customers who reply | Cost per fix |
+| Customers who reply | Cost per resolved shipment |
 |---|---|
 | 10% | ₹5.50 |
 | 20% | ₹3.00 |
 | 35% | ₹1.93 |
 
-Desk time is not included. A fix is not yet a delivery: at the 70% re-attempt success target, divide by 0.7. Compare with ₹150 to ₹200 for each return.
+Desk time is not included. A resolution is not yet a delivery: at the 70% re-attempt success target, divide by 0.7. Compare with ₹150 to ₹200 for each return.
 
 ## Four-week rollout
 
 | Week | Scope | Go on if |
 |---|---|---|
 | 1 | One brand, desk watches every chat | No double bookings, no wrong writes |
-| 2 | Three brands, desk handles hand-offs only | Median time to fix under 2 hours |
+| 2 | Three brands, desk handles hand-offs only | Median time to resolution under 2 hours |
 | 3 | All pilot brands, half of NDRs held out as today | Reply rate above the desk's 35% |
 | 4 | Compare against the held-out half | RTO below 24%, re-attempt success above 70% |
 
@@ -57,6 +57,6 @@ Without the held-out half, a drop in RTO could just be the season.
 | Sign | Do |
 |---|---|
 | Sidebar says "TMS not answering" | Nothing. Work resumes by itself, unconfirmed writes are kept |
-| "TMS pending" keeps growing | Check with the TMS team. Do not re-enter bookings by hand: that is how doubles happen |
+| "TMS changes unconfirmed" keeps growing | Check with the TMS team. Do not re-enter bookings by hand: that is how doubles happen |
 | Agent misreads a phrase | Take over, fix the shipment, then add the phrase to `backend/tests/test_nlu.py` and `nlu.py` |
 | Stop all outreach | Set `AUTO_OUTREACH=false` and restart. Replies are still handled |

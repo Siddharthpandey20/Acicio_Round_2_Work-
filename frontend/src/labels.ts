@@ -57,6 +57,9 @@ export const INTENT: Record<string, string> = {
   no_cash: 'has no cash', yes: 'yes', no: 'no', thanks: 'thanks', greeting: 'hello', hesitate: 'not sure', question: 'asks a question', call_first: 'call before coming',
   maybe_stop: 'may want no messages', torn: 'keep or return is unclear',
 }
+export const TMS_STATUS: Record<string, string> = {
+  NDR: 'NDR open', REATTEMPT_SCHEDULED: 'Re-attempt scheduled', RTO_CONFIRMED: 'Return confirmed', DELIVERED: 'Delivered',
+}
 export const MODEL_STATUS: Record<string, string> = {
   timeout: 'took too long', rate_limited: 'was over its rate limit', unavailable: 'was not available', refused_key: 'refused the key', invalid: 'gave an answer that failed validation', paused: 'is paused after failures',
 }
@@ -73,6 +76,8 @@ export function ago(iso: string | null): string {
   if (min < 48 * 60) return `${Math.floor(min / 60)}h ${min % 60}m`
   return `${Math.floor(min / 1440)}d ${Math.floor((min % 1440) / 60)}h`
 }
+
+export const since = (iso: string | null) => `${ago(iso)} ago`.replace('just now ago', 'just now')
 
 export function minutes(n: number | null): string {
   if (n === null) return 'No data'
