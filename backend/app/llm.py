@@ -11,7 +11,7 @@ import math
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal, Protocol
 
 import httpx
@@ -90,8 +90,12 @@ status: asks where the parcel is or what happened. amount: asks how much to pay.
 yes, no: answers our last question. hesitate: undecided, wants to think or ask someone. thanks, greeting. unclear: none of these.
 Watch negation: "don't cancel" and "wapas mat karo" are wants, not refuse. "I'm not sure" is hesitate, not yes.
 When someone changes their mind inside one message, use what they want at the end.
-date: only if they name a day or a number of days. Work it out from today's date. "kal" means tomorrow unless it is about the past.
-slot: morning before 12:00, afternoon 12:00 to 16:00, evening after 16:00. "none" if they gave no time.
+date: the day the parcel should come, looked up in the calendar we send. "kal" means tomorrow unless it is about the past. A message
+often names other days: a trip, an exam, a function, a salary day, a day they are away, busy or turn down, a day they then correct.
+Never return those. "The day after that", "uske agle din", "அதுக்கு அடுத்த நாள்" count from the day just named: away until the 16th and
+"the day after" is the 17th. Empty string if they name no day for the delivery, or offer two and do not choose.
+slot: the time the parcel should come, not the time of something else. morning before 12:00, afternoon 12:00 to 16:00, evening after
+16:00. "none" if they gave no time.
 language: the language and script they wrote in. hinglish is Hindi in Latin letters. ta is Tamil, also in Latin letters.
 confidence: below 0.6 when it could mean two different things.
 why: for our staff, in English, under 20 words. What in the message shows the intent.
@@ -322,6 +326,13 @@ def _note(status: str) -> None:
     get_store().update("LLM", "health", fn)
 
 
+def _calendar(today: date) -> dict[str, str]:
+    """Small models are poor at weekday arithmetic, so the dates are given."""
+    days = [today + timedelta(days=n) for n in range(9)]
+    names = {0: ", today", 1: ", tomorrow", 2: ", day after tomorrow"}
+    return {f"{d:%A} {d.day}{names.get(n, '')}": d.isoformat() for n, d in enumerate(days)}
+
+
 def ask(protected: str, today: date, last_question: str, reason: str) -> Opinion:
     """Read one already protected message. Never raises."""
     world = isolation.current()
@@ -337,6 +348,7 @@ def ask(protected: str, today: date, last_question: str, reason: str) -> Opinion
     user = json.dumps(
         {
             "today": f"{today.isoformat()}, {today.strftime('%A')}",
+            "calendar": _calendar(today),
             "why_delivery_failed": reason,
             "our_last_question": last_question,
             "customer_message": protected,

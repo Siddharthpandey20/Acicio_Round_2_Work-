@@ -147,19 +147,25 @@ def agree(
         return found
 
     if rules.has("reattempt") and "reattempt" in said and sure >= 0.7:
-        # The calendar is the rules' job. The model only fills what they left open.
-        if not rules.date and day:
+        # One day named: the calendar is the rules' job, and the model only fills what they left open. Several days
+        # named ("exam on the 15th, viva on the 16th, come the day after"): telling them apart is a question of
+        # meaning, where the model is better. Either way the customer sees the date and has to say yes to it.
+        many_days, many_times = nlu.several(folded, today)
+        if day and day.isoformat() != rules.date and (many_days or not rules.date):
+            if rules.date:
+                out.note = "Several days were named. The model told them apart, and the customer confirms the date."
             out.date = day.isoformat()
-        if not rules.slot and slot:
+        if slot and slot != rules.slot and (many_times or not rules.slot):
             out.slot = slot
     same = said & set(rules.intents)
     if "opt_out" in said and sure >= 0.8 and rules.intents:
         out.intents.append("maybe_stop")  # the reply will remind them how to stop
-    out.note = (
-        "Rules and the model agree."
-        if same
-        else "The model read it differently. Rules were sure, so they decided."
-    )
+    if not out.note:
+        out.note = (
+            "Rules and the model agree."
+            if same
+            else "The model read it differently. Rules were sure, so they decided."
+        )
     return out
 
 

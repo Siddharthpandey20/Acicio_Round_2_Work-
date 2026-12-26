@@ -588,6 +588,17 @@ def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
     return day, slot
 
 
+def several(text: str, today: date) -> tuple[bool, bool]:
+    """Does the message name more than one day, and more than one time of day? Then their roles must be weighed."""
+    folded = _in_figures(respell(NOT_A_TIME.sub(" ", fold(text))))
+    days = [d for _, d in _dates_in(folded, today)]
+    counted = any(p.search(folded) for p in (DAY_LATER, DAY_AFTER, DAY_EARLIER))
+    times = {name for name, pattern in SLOT_WORDS.items() if pattern.search(folded)}
+    times |= {_slot_from_hour(m) for m in HOUR.finditer(HOUR_RANGE.sub(_start_of_range, folded))}
+    turned_down = any(p.search(folded) for p in (UNAVAILABLE, BUSY, ELSEWHERE, ERRAND))
+    return len(set(days)) + counted > 1 or bool(days and turned_down), len(times) > 1
+
+
 def _counted_from(clause: str, anchor: date | None, today: date) -> tuple[str, list[tuple[int, date]]]:
     """Days given by counting from one already named: "the day after that", "usse ek din pehle"."""
     found = []
