@@ -150,6 +150,18 @@ def test_sandbox_customers_share_a_phone_but_not_an_opt_out(talk, mock):
     assert talk(6)[1][0] == []
 
 
+def test_a_stop_under_one_key_does_not_silence_another_account(http, mock):
+    """Every sandbox key is seeded with the same customers."""
+    phone = {"name": "A", "phone": "9111111111"}
+    for n in (5, 6):
+        mock.ndrs[A(n)].update(customer=phone)
+    first = http.post("/api/eval/conversations", json={"awb": A(5), "tms_api_key": "key-one"}).json()
+    http.post(f"/api/eval/conversations/{first['conversation_id']}/messages", json={"text": "STOP"})
+    assert http.post("/api/eval/conversations", json={"awb": A(6), "tms_api_key": "key-two"}).json()[
+        "messages"
+    ]
+
+
 # Dates --------------------------------------------------------------------------------------------
 
 

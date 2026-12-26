@@ -5,6 +5,7 @@
 # infra/deploy-policy.json lists the only permissions it needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+TMS=${TMS_BASE_URL:-https://d2fx6o52qv8n2b.cloudfront.net}
 REGION=${AWS_REGION:-ap-south-1} STACK=${STACK:-rescue-desk} OUT=build/lambda
 
 rm -rf "$OUT" && mkdir -p "$OUT"
@@ -30,12 +31,18 @@ kept() { # name, value given by the caller, command that makes one
 }
 new_encryption_key() { python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())'; }
 new_tenant() {
-  curl -fsS --retry 5 --retry-all-errors -X POST "${TMS_BASE_URL:-https://em6eedf3kv.ap-south-1.awsapprunner.com}/v1/sandbox/tenants" \
+  curl -fsS --retry 5 --retry-all-errors -X POST "$TMS/v1/sandbox/tenants" \
     -H 'Content-Type: application/json' -d '{"name":"Dellivery Rescue Desk"}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["api_key"])'
 }
 new_passcode() { python3 -c 'import secrets; print("-".join(secrets.token_hex(3) for _ in range(3)))'; }
 APP_ENCRYPTION_KEY=$(kept APP_ENCRYPTION_KEY "${APP_ENCRYPTION_KEY:-}" new_encryption_key)
 TMS_API_KEY=$(kept TMS_API_KEY "${TMS_API_KEY:-}" new_tenant)
+# A key belongs to one sandbox address. If this address does not know the key, use one made for it.
+STATUS=$(curl -s -o /dev/null -w '%{http_code}' --retry 6 --retry-all-errors -K - "$TMS/v1/ndr?per_page=1" <<< "header = \"Authorization: Bearer $TMS_API_KEY\"" || true)
+if [ "$STATUS" = 401 ]; then
+  echo "The stored TMS key is not from this sandbox address. Using one made for it."
+  TMS_API_KEY=$(kept TMS_API_KEY_OFFICIAL "" new_tenant)
+fi
 OPS_PASSCODE=$(kept OPS_PASSCODE "${OPS_PASSCODE:-}" new_passcode)
 if [ "${GITHUB_ACTIONS:-}" ]; then for secret in "$APP_ENCRYPTION_KEY" "$TMS_API_KEY" "$OPS_PASSCODE"; do echo "::add-mask::$secret"; done; fi
 

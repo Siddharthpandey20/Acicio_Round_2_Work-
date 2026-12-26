@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-TMS = os.getenv("TMS_BASE_URL", "https://em6eedf3kv.ap-south-1.awsapprunner.com")
+TMS = os.getenv("TMS_BASE_URL", "https://d2fx6o52qv8n2b.cloudfront.net")
 TODAY = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 DAYS = [d for i in (1, 2, 3) if (d := TODAY + timedelta(days=i)).weekday() != 6]
 D1 = DAYS[0]

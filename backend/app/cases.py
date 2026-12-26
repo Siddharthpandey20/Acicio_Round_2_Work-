@@ -87,14 +87,17 @@ def opening_language(ndr: dict) -> str:
     return CITY_LANGUAGE.get(((ndr.get("address") or {}).get("city") or "").lower(), "en")
 
 
-def _customer_id(ndr: dict, phone: str) -> str:
+def customer_id(ndr: dict, phone: str, tenant: str) -> str:
     """Who an opt-out applies to: the phone number, so STOP covers every parcel of that customer.
+
+    It holds inside one TMS account. Every sandbox key is seeded with the same 2,000 customers, so without
+    this a STOP in one account would silence another account's customer.
 
     NDRs made with `POST /v1/sandbox/ndr` (ids NDRS + 8 hex digits) all carry one template phone
     number, so there the shipment is the only thing that tells two test customers apart.
     """
     shared = re.fullmatch(r"NDRS[0-9A-F]{8}", str(ndr.get("ndr_id") or ""))
-    return crypto.fingerprint(ndr["awb"] if shared or not phone else phone)
+    return crypto.fingerprint(f"{tenant}:{ndr['awb'] if shared or not phone else phone}")
 
 
 def from_ndr(ndr: dict, tms_key: str, source: str) -> dict:
@@ -124,7 +127,7 @@ def from_ndr(ndr: dict, tms_key: str, source: str) -> dict:
         "pincode": str(address.get("pincode") or ""),
         "name_masked": mask_name(name),
         "phone_masked": mask_phone(phone),
-        "customer_id": _customer_id(ndr, phone),
+        "customer_id": customer_id(ndr, phone, crypto.fingerprint(tms_key)),
         "private": seal({"name": name, "phone": phone, "address": address}),
         "tms_key": crypto.encrypt(tms_key),
         "language": language,

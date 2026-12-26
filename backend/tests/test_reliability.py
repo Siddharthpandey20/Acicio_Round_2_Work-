@@ -1,16 +1,66 @@
+import json
 import threading
 import time
 from datetime import timedelta
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from app import actions, cases, clock, engine, tms, worker
 from app.config import settings
+from app.sim_tms import MockTMS
 from app.store import LockTimeout, SQLiteStore, lock, set_store
 from app.tms import RateLimiter, TMSClient, TMSRejected, TMSUnavailable
+from tests.conftest import NDRS
 
 AWB = "DLVTEST000001"
+
+
+def two_addresses(monkeypatch, known_at: str):
+    """Two sandbox addresses with separate keys, as the real ones are. Returns the calls each one got."""
+    fake = MockTMS(json.loads(json.dumps(NDRS)), rate_limit=10_000, today=lambda: clock.now_ist().date())
+    inner, seen = fake.transport(), []
+
+    def route(request):
+        seen.append((request.url.host, request.method))
+        if request.url.host != known_at:
+            return httpx.Response(401, json={"error": {"code": "UNAUTHORIZED", "message": "Invalid API key"}})
+        return inner.handle_request(request)
+
+    monkeypatch.setattr(tms.settings, "tms_base_url", "https://first.test")
+    monkeypatch.setattr(tms.settings, "tms_fallback_url", "https://second.test")
+    tms._home.clear()
+    tms.set_http_client(httpx.Client(transport=httpx.MockTransport(route)))
+    return fake, seen
+
+
+@pytest.mark.parametrize("known_at", ["first.test", "second.test"])
+def test_an_evaluator_key_works_whichever_sandbox_address_made_it(monkeypatch, known_at):
+    from app.main import app
+
+    fake, seen = two_addresses(monkeypatch, known_at)
+    client = TestClient(app)
+    started = client.post("/api/eval/conversations", json={"awb": AWB, "tms_api_key": "k"})
+    assert started.status_code == 200, started.text
+    tms._home.clear()  # the next message may reach another instance
+    for text in ("Wednesday evening", "yes"):
+        client.post(
+            f"/api/eval/conversations/{started.json()['conversation_id']}/messages", json={"text": text}
+        )
+    assert fake.shipments[AWB]["next_attempt"]["slot"] == "evening"
+    assert {host for host, method in seen if method == "POST"} == {known_at}
+
+
+def test_a_key_neither_address_knows_is_refused(monkeypatch):
+    from app.main import app
+
+    _, seen = two_addresses(monkeypatch, "nowhere")
+    assert (
+        TestClient(app).post("/api/eval/conversations", json={"awb": AWB, "tms_api_key": "k"}).status_code
+        == 401
+    )
+    assert [host for host, _ in seen] == ["first.test", "second.test"]
 
 
 def keys(mock, path):

@@ -11,7 +11,7 @@ import uuid
 
 import httpx
 
-BASE = os.getenv("TMS_BASE_URL", "https://em6eedf3kv.ap-south-1.awsapprunner.com")
+BASE = os.getenv("TMS_BASE_URL", "https://d2fx6o52qv8n2b.cloudfront.net")
 
 args = argparse.ArgumentParser(description=__doc__)
 args.add_argument("--webhook", help="register this URL for the existing TMS_API_KEY instead")

@@ -115,6 +115,16 @@ class RateLimiter:
         get_store().update("RATE", self.key_id, fn)
 
 
+def _base_url(key_id: str) -> str:
+    """The address that knows this key. Most keys are never recorded and belong to the first one."""
+    if isolation.current() or not settings.tms_fallback_url:
+        return settings.tms_base_url
+    if key_id not in _home:
+        _home[key_id] = (get_store().get("TMSHOST", key_id) or {}).get("url") or settings.tms_base_url
+    return _home[key_id]
+
+
+_home: dict[str, str] = {}
 _http: httpx.Client | None = None
 _http_lock = threading.Lock()
 
@@ -207,6 +217,8 @@ class TMSClient:
         now = time.monotonic()
         deadline = self.expires - READ_BACK_S if write else max(self.expires, now + 2)
         attempts, uncertain, last = 0, False, "no attempt was possible"
+        base = _base_url(self.key_id)
+        other = "" if isolation.current() or base == settings.tms_fallback_url else settings.tms_fallback_url
 
         while attempts < 7:
             if not self.limiter.acquire(self.background, deadline):
@@ -215,9 +227,7 @@ class TMSClient:
             attempts += 1
             delay = random.uniform(0.2, min(6.0, 0.5 * 2**attempts))
             try:
-                res = _client().request(
-                    method, settings.tms_base_url + path, params=params, json=json, headers=headers
-                )
+                res = _client().request(method, base + path, params=params, json=json, headers=headers)
             except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
                 last = type(exc).__name__  # never reached the TMS, so nothing was applied
             except httpx.TransportError as exc:
@@ -229,7 +239,13 @@ class TMSClient:
                     except ValueError:
                         body = {}
                     replayed = res.headers.get("idempotent-replay") == "true"
+                    if base != _base_url(self.key_id):
+                        get_store().put("TMSHOST", self.key_id, {"url": base})
+                        _home[self.key_id] = base
                     return TMSResult(res.status_code, body, attempts, replayed)
+                if res.status_code == 401 and other:
+                    base, other = other, ""  # a 401 changed nothing, so the same call may go to the other
+                    continue
                 if res.status_code == 429:
                     delay = _retry_after(res) + random.uniform(0.05, 0.3)
                     self.limiter.block(delay)

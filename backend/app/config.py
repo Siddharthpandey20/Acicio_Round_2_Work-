@@ -12,10 +12,11 @@ def _flag(name: str, default: bool) -> bool:
 @dataclass
 class Settings:
     tms_base_url: str = field(
-        default_factory=lambda: os.getenv(
-            "TMS_BASE_URL", "https://em6eedf3kv.ap-south-1.awsapprunner.com"
-        ).rstrip("/")
+        default_factory=lambda: os.getenv("TMS_BASE_URL", "https://d2fx6o52qv8n2b.cloudfront.net").rstrip("/")
     )
+    # The sandbox has run on two addresses, each with its own keys. A key the first one does not know is
+    # tried on the second, so a conversation works with a key from either.
+    tms_fallback_url: str = field(default_factory=lambda: os.getenv("TMS_FALLBACK_URL", "").rstrip("/"))
     tms_api_key: str = field(default_factory=lambda: os.getenv("TMS_API_KEY", ""))
     # The TMS allows 30/min per key. We stay under it and split it, so polling cannot keep a
     # customer waiting and a busy chat hour cannot stop new NDRs from coming in.

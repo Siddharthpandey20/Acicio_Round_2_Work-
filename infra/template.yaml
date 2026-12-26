@@ -8,7 +8,8 @@ Parameters:
   GeminiApiKey: { Type: String, NoEcho: true, Default: "" }
   OpsPasscode: { Type: String, NoEcho: true, MinLength: 8, Description: Opens the operations desk. }
   WebhookSecret: { Type: String, NoEcho: true, Default: "" }
-  TmsBaseUrl: { Type: String, Default: "https://em6eedf3kv.ap-south-1.awsapprunner.com" }
+  TmsBaseUrl: { Type: String, Default: "https://d2fx6o52qv8n2b.cloudfront.net" }
+  TmsFallbackUrl: { Type: String, Default: "https://em6eedf3kv.ap-south-1.awsapprunner.com", Description: The sandbox address used before. Its keys still work. }
 
 Globals:
   Function:
@@ -17,12 +18,13 @@ Globals:
     Environment:
       Variables:
         STORE: dynamo
-        DYNAMO_TABLE: !Ref Table
+        DYNAMO_TABLE: !Ref PilotTable
         STATIC_DIR: /var/task/dist
         RUN_WORKER: "false"
         ENABLE_EVAL_API: "true"
         DEMO_REPLIES: "true" # the pilot runs on the TMS sandbox
         TMS_BASE_URL: !Ref TmsBaseUrl
+        TMS_FALLBACK_URL: !Ref TmsFallbackUrl
         TMS_API_KEY: !Ref TmsApiKey
         APP_ENCRYPTION_KEY: !Ref EncryptionKey
         GEMINI_API_KEY: !Ref GeminiApiKey
@@ -30,7 +32,8 @@ Globals:
         WEBHOOK_SECRET: !Ref WebhookSecret
 
 Resources:
-  Table:
+  # Named for the official sandbox. The table of the earlier sandbox was retained, not deleted.
+  PilotTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
@@ -52,7 +55,7 @@ Resources:
       Timeout: 180 # an evaluator reply waits for the TMS write, retries included
       FunctionUrlConfig: { AuthType: NONE }
       Policies:
-        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - DynamoDBCrudPolicy: { TableName: !Ref PilotTable }
 
   # Function URLs need this second permission as well as the one SAM creates.
   WebInvoke:
@@ -70,7 +73,7 @@ Resources:
       Handler: app.lambda_handler.scheduled
       Timeout: 240
       Policies:
-        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+        - DynamoDBCrudPolicy: { TableName: !Ref PilotTable }
       Events:
         EveryMinute:
           Type: ScheduleV2

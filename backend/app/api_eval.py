@@ -62,7 +62,9 @@ def _open(awb: str, key: str) -> tuple[dict, list[dict]]:
         case = cases.get(awb)
         if case["tenant"] != crypto.fingerprint(key):
             # The TMS just honoured this key for this shipment, so it is the one to use from now on.
-            case.update(tenant=crypto.fingerprint(key), tms_key=crypto.encrypt(key))
+            tenant, phone = crypto.fingerprint(key), str(cases.private(case)["phone"])
+            case.update(tenant=tenant, tms_key=crypto.encrypt(key))
+            case["customer_id"] = cases.customer_id(case, phone, tenant)
             cases.save(case)
         if not case.get("evaluated"):
             case["evaluated"] = (
