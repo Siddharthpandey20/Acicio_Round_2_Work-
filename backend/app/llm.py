@@ -7,6 +7,7 @@ status, so the caller can fall back to rules and the desk can see why.
 
 import json
 import logging
+import math
 import re
 import time
 from dataclasses import dataclass, field
@@ -162,6 +163,8 @@ class GeminiProvider:
                 # SDK v3 defaults to `v1`, where the "-latest" model aliases do not exist.
                 api_version=settings.gemini_api_version,
                 timeout=int(settings.llm_timeout_s * 1000),
+                # Google refuses a server deadline under 10 s. We still stop waiting after our own timeout.
+                headers={"X-Server-Timeout": str(max(10, math.ceil(settings.llm_timeout_s)))},
                 retry_options=types.HttpRetryOptions(attempts=1),  # the rules answer faster than a retry
                 client_args={"transport": self.transport} if self.transport else None,
             ),

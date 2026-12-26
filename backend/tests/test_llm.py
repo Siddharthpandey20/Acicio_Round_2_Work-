@@ -84,6 +84,7 @@ def test_request_uses_schema_header_key_and_no_private_words(talk, gemini):
     talk(1, "Asha Rao 9876543210 here, please come some other day")
     request, sent = gemini.requests[0], gemini.sent
     assert "Asha" not in sent and "Rao" not in sent and "98765" not in sent and "9000000001" not in sent
+    assert int(request.headers["x-server-timeout"]) >= 10  # Google answers 400 to anything shorter
     assert request.headers["x-goog-api-key"] == "g-key" and "g-key" not in str(request.url)
     config = json.loads(sent)["generationConfig"]
     assert config["responseMimeType"] == "application/json"
