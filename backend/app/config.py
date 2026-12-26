@@ -59,6 +59,8 @@ class Settings:
     run_worker: bool = field(default_factory=lambda: _flag("RUN_WORKER", True))
     worker_interval_s: float = field(default_factory=lambda: float(os.getenv("WORKER_INTERVAL_S", "20")))
     sync_pages_per_tick: int = field(default_factory=lambda: int(os.getenv("SYNC_PAGES_PER_TICK", "6")))
+    # Lets a signed-in operator play demo customer replies on pilot shipments. Only for the sandbox.
+    demo_replies: bool = field(default_factory=lambda: _flag("DEMO_REPLIES", False))
     auto_outreach: bool = field(default_factory=lambda: _flag("AUTO_OUTREACH", True))
     static_dir: str = field(default_factory=lambda: os.getenv("STATIC_DIR", ""))
 

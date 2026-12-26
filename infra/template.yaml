@@ -22,6 +22,7 @@ Globals:
         STATIC_DIR: /var/task/dist
         RUN_WORKER: "false"
         ENABLE_EVAL_API: "true"
+        DEMO_REPLIES: "true" # the pilot runs on the TMS sandbox
         TMS_BASE_URL: !Ref TmsBaseUrl
         TMS_API_KEY: !Ref TmsApiKey
         APP_ENCRYPTION_KEY: !Ref EncryptionKey

@@ -1,6 +1,7 @@
 import pytest
 
 from app import cases, engine, nlu
+from app.config import settings
 from tests.conftest import sign_in
 
 OPS = "/api/ops/shipments/DLVTEST000001"
@@ -21,6 +22,18 @@ def test_queue_filters_and_masks(ready):
     assert ready.get("/api/ops/shipments?reason=ADDRESS_ISSUE").json()["total"] == 2
     assert ready.get("/api/ops/shipments?q=000004").json()["total"] == 1
     assert ready.get("/api/ops/shipments?view=desk").json()["total"] == 0
+
+
+def test_demo_replies_are_off_by_default_and_marked_when_on(ready, http, monkeypatch):
+    url = "/api/ops/shipments/DLVTEST000001/replay"
+    assert ready.post(url, json={"text": "tomorrow evening"}).status_code == 404
+    monkeypatch.setattr(settings, "demo_replies", True)
+    assert ready.post(url, json={"text": "tomorrow evening"}).json()["state"] == cases.CONFIRMING
+    assert ready.post(url, json={"text": "yes"}).json()["state"] == cases.RESOLVED
+    assert cases.get("DLVTEST000001")["source"] == "replay"
+    cid = cases.get("DLVTEST000003")["conversation_id"]
+    http.post(f"/api/chat/{cid}/messages", json={"text": "hello"})
+    assert ready.post("/api/ops/shipments/DLVTEST000003/replay", json={"text": "x"}).status_code == 409
 
 
 def test_takeover_pauses_automation(ready, mock):

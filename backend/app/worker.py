@@ -47,7 +47,8 @@ def _tick(deadline: float) -> dict:
             return None
 
     now = iso()
-    for case in cases.all_cases(max_age_s=0):
+    known = cases.all_cases(max_age_s=0)
+    for case in known:
         if time.monotonic() > deadline:
             return done
         awb = case["awb"]
@@ -65,7 +66,7 @@ def _tick(deadline: float) -> dict:
     if settings.tms_api_key:
         done["webhooks"] = guard(_drain_webhooks, deadline) or 0
         done["ingested"] = guard(_sync, deadline) or 0
-    if settings.auto_outreach:
+    if settings.auto_outreach and (done["ingested"] or any(c["state"] == cases.NEW for c in known)):
         for case in cases.all_cases(max_age_s=0):
             if time.monotonic() > deadline:
                 break

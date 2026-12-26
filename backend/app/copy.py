@@ -128,6 +128,12 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Theek hai, {day}. Kaunsa time theek rahega: {slots}?",
         "ta": "சரி, {day}. எந்த நேரம் வசதி: {slots}?",
     },
+    "ask_slot_next": {
+        "en": "The next day we can come is {day}. Which time suits you: {slots}?",
+        "hi": "इसके बाद हम {day} को आ सकते हैं। कौन सा समय ठीक रहेगा: {slots}?",
+        "hinglish": "Iske baad hum {day} ko aa sakte hain. Kaunsa time theek rahega: {slots}?",
+        "ta": "அடுத்து {day} அன்று வரலாம். எந்த நேரம் வசதி: {slots}?",
+    },
     "sunday": {
         "en": "We do not deliver on Sundays.",
         "hi": "रविवार को डिलीवरी नहीं होती।",
@@ -354,6 +360,18 @@ T: dict[str, dict[str, str]] = {
         "hi": "मैं केवल इस डिलीवरी में मदद कर सकता हूँ। {question}",
         "hinglish": "Main sirf is delivery mein madad kar sakta hoon. {question}",
         "ta": "இந்த டெலிவரிக்கு மட்டுமே என்னால் உதவ முடியும். {question}",
+    },
+    "sorry_trouble": {
+        "en": "Sorry about the trouble. I have noted it for our team.",
+        "hi": "परेशानी के लिए माफ़ी। मैंने इसे हमारी टीम के लिए दर्ज कर लिया है।",
+        "hinglish": "Pareshani ke liye sorry. Maine ise hamari team ke liye note kar liya hai.",
+        "ta": "சிரமத்திற்கு மன்னிக்கவும். எங்கள் குழுவிற்காக இதைப் பதிவு செய்துள்ளேன்.",
+    },
+    "take_time": {
+        "en": "No problem, take your time. Please reply here when you are ready.",
+        "hi": "कोई बात नहीं, आराम से सोच लीजिए। तैयार होने पर यहीं जवाब दें।",
+        "hinglish": "Koi baat nahi, aaram se soch lijiye. Ready hone par yahin reply karein.",
+        "ta": "பரவாயில்லை, நேரம் எடுத்துக்கொள்ளுங்கள். தயாரானதும் இங்கேயே பதில் அனுப்புங்கள்.",
     },
     "unclear": {
         "en": "Sorry, I did not understand that. {question}",

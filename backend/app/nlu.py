@@ -723,8 +723,17 @@ CHANGE_ADDRESS = rx(
     r"(?:address|adress|pin\s?code)\s+(?:is\s+|was\s+)?(?:wrong|incorrect|change\w*|galat|incomplete|update)", r"(?:change|update|wrong|correct|new|galat)\s+(?:the\s+|my\s+)?(?:address|pin\s?code)", r"address\s+(?:badal\w*|change)", "shifted", "moved",
     "पता गलत", r"पता बदल\S*", "पिनकोड गलत", "முகவரி தவறு", "முகவரி மாற்ற", "முகவரியை மாற்ற", "பின்கோடு தவறு",
 )  # fmt: skip
+# About what already happened. Read first and taken out, so "nobody came" is not read as "no".
+COMPLAINT = rx(
+    r"(?:nobody|no\s?one|never|didn'?t|did\s+not)\s+(?:even\s+)?(?:came|come|called|call|rang|ring|showed\s+up|show\s+up|turned\s+up|arrived|visited)(?:\s+me)?",
+    r"(?:second|third|2nd|3rd)\s+time", r"wait(?:ed|ing)\s+(?:at\s+home\s+)?(?:all|the\s+whole|whole)\s+day", "complain\\w*", r"(?:bad|poor|terrible)\s+service", "rude",
+    r"(?:fake|false|wrong)\s+(?:remark|update|attempt|status)", "lying", "lied",
+    r"(?:koi|rider|courier|delivery\s*boy|wo|woh)\s+(?:bhi\s+)?(?:nahi|nahin|nhi)\s+a+y[ai]", r"(?:call|phone)\s+(?:bhi\s+|tak\s+)?(?:nahi|nahin|nhi)\s+(?:kiya|a+ya)", "jhooth\\w*", "jhoot", "shikayat", r"d(?:oo|u)sri\s+baar",
+    r"कोई\s+(?:भी\s+)?नहीं\s+आया", r"(?:कॉल|फोन)\s+(?:भी\s+|तक\s+)?नहीं\s+(?:किया|आया)", "झूठ", "शिकायत", r"दूसरी\s+बार",
+    "யாரும் வரவில்லை", "யாரும் வரல", "அழைக்கவில்லை", "போன் செய்யவில்லை", "புகார்", "இரண்டாவது முறை",
+)  # fmt: skip
 HESITATE = rx(
-    "not sure", "unsure", "wait", "later", "maybe", "let me", "think", "not now", "not yet", "hold on", r"ask\s+my", r"check\s+with",
+    "not sure", "don't know", "dont know", r"(?:let|tell)\s+you\s+later", r"pata\s+(?:nahi|nahin|nhi)", r"baad\s+me(?:in)?\s+bata\w*", r"पता\s+नहीं", "unsure", "wait", "later", "maybe", "let me", "think", "not now", "not yet", "hold on", r"ask\s+my", r"check\s+with",
     "ruko", "ruk jao", "ruk jaiye", "sochna", r"soch\w*", r"baad\s+me(?:in)?", r"pooch\w*", r"puch\w*", "dekhta hoon", "dekhti hoon", "pakka nahi",
     r"सोच\S*", r"बाद\s+में", r"पूछ\S*", "रुकिए", "पक्का नहीं", "யோசி", "அப்புறம்", "பிறகு", "கேட்டு", "தெரியவில்லை", "உறுதியாக இல்லை", "apram", "yosichu",
 )  # fmt: skip
@@ -781,7 +790,7 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
 
     found = u.intents
     # Phrases that contain an intent word but mean something else are read first and taken out.
-    for name, pattern in (("wants", KEEP), ("", OTHER_RETURN), ("keep_cash", KEEP_CASH), ("call_first", CALL_FIRST), ("yes", NO_PROBLEM)):  # fmt: skip
+    for name, pattern in (("wants", KEEP), ("", OTHER_RETURN), ("complaint", COMPLAINT), ("keep_cash", KEEP_CASH), ("call_first", CALL_FIRST), ("yes", NO_PROBLEM)):  # fmt: skip
         if pattern.search(scan):
             scan = pattern.sub(" ; ", scan)
             if name:
@@ -896,6 +905,7 @@ def _confidence(u: Understanding) -> float:
         "keep_cash",
         "call_first",
         "hesitate",
+        "complaint",
     ):
         return 0.8
     return 0.5 if u.has("wants") else 0.0

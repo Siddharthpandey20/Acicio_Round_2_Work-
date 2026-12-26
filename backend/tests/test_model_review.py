@@ -275,6 +275,47 @@ def test_new_failure_during_takeover_keeps_the_agent_silent(http, talk):
     assert cases.messages(cases.get(A(1))) == []
 
 
+# Replies that read badly on real demo conversations ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your rider never called me! This is the second time",
+        "nobody came yesterday, I waited the whole day",
+        "rider nahi aaya tha",
+        "कोई नहीं आया",
+        "யாரும் வரவில்லை",
+    ],
+)
+def test_complaint_is_answered_not_misunderstood(talk, text):
+    out = talk(1, text)[1][-1][-1]
+    assert out.startswith(("Sorry about", "Pareshani", "परेशानी", "சிரம")) and "?" in out
+    assert cases.get(A(1))["pending"] is None
+
+
+def test_complaint_with_a_time_moves_on_and_a_second_one_goes_to_the_desk(talk):
+    out = talk(1, "nobody came last time. tomorrow evening please")[1][-1][-1]
+    assert out.startswith("Sorry about") and "Tuesday, 15 Dec, evening" in out
+    say(1, "no, wrong. this is bad service")
+    say(1, "bad service again")
+    assert cases.get(A(1))["needs_human"]
+
+
+@pytest.mark.parametrize("text", ["abhi pata nahi, baad mein bataunga", "not sure, will tell you later"])
+def test_undecided_customer_is_given_time(talk, text):
+    out = talk(1, text)[1][-1][-1]
+    assert "take your time" in out or "aaram se" in out
+    assert cases.get(A(1))["handoff_at"] and not cases.get(A(1))["pending"]
+
+
+def test_a_far_date_is_not_turned_into_a_near_one(talk):
+    out = talk(1, "I am travelling, can you come next month?")[1][-1][-1]
+    assert "3 days ahead" in out and "Got it" not in out and "Which day" in out
+    out = say(1, "25 december morning")
+    assert "3 days ahead" in out and "Is this correct" not in out
+
+
 # Limits ---------------------------------------------------------------------------------------------------------
 
 

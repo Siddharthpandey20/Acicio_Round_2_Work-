@@ -13,7 +13,7 @@ from .auth import require_ops
 from .clock import now_ist
 from .config import settings
 from .copy import LANGS
-from .store import LockTimeout, get_store
+from .store import LockTimeout, get_store, lock
 
 Desk = Annotated[str, Depends(require_ops)]  # the signed-in operator
 router = APIRouter(prefix="/api/ops", tags=["operations"], dependencies=[Depends(require_ops)])
@@ -225,6 +225,24 @@ def action(awb: str, body: OperatorAction, name: Desk):
     except engine.TMSUnavailable as exc:
         raise HTTPException(503, "The TMS did not answer. Nothing was changed.") from exc
     return {"result": outcome.status, "message": outcome.message, "shipment": shipment(awb)}
+
+
+@router.post("/shipments/{awb}/replay", include_in_schema=False)
+def replay(awb: str, body: OperatorMessage):
+    """Play a demo customer's reply. The shipment is marked, so it is never counted as a real one."""
+    if not settings.demo_replies:
+        raise HTTPException(404, "Not available")
+    case = _load(awb)
+    if case["source"] != "replay":
+        if case["source"] != "ops" or case["last_customer_at"]:
+            raise HTTPException(409, "A real customer has written here")
+        engine.start(case)
+        with lock(awb):
+            case = cases.get(awb)
+            case["source"] = "replay"
+            cases.save(case)
+    engine.handle(awb, body.text)
+    return {"state": cases.get(awb)["state"]}
 
 
 class BrandSettings(BaseModel):

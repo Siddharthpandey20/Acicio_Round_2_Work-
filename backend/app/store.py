@@ -28,7 +28,7 @@ class Store(Protocol):
         """Atomic read-modify-write. fn returns (new_doc, result); new_doc None means no write."""
         ...
 
-    def query(self, pk: str, prefix: str = "") -> list[Doc]: ...
+    def query(self, pk: str, prefix: str = "", fresh: bool = True) -> list[Doc]: ...
     def delete(self, pk: str, sk: str) -> None: ...
 
 
@@ -93,7 +93,7 @@ class SQLiteStore:
                 )
             return result
 
-    def query(self, pk: str, prefix: str = "") -> list[Doc]:
+    def query(self, pk: str, prefix: str = "", fresh: bool = True) -> list[Doc]:
         rows = self._conn().execute(
             "SELECT doc FROM docs WHERE pk=? AND sk>=? AND sk<? ORDER BY sk",
             (pk, prefix, prefix + "\U0010ffff"),
@@ -166,7 +166,7 @@ class DynamoStore:
                 time.sleep(random.uniform(0, min(0.5, 0.01 * 2**attempt)))
         raise RuntimeError(f"Too much contention updating {pk}/{sk}")
 
-    def query(self, pk: str, prefix: str = "") -> list[Doc]:
+    def query(self, pk: str, prefix: str = "", fresh: bool = True) -> list[Doc]:
         expr, values = "pk = :p", {":p": {"S": pk}}
         if prefix:
             expr += " AND begins_with(sk, :s)"
@@ -178,7 +178,7 @@ class DynamoStore:
                 TableName=self.table,
                 KeyConditionExpression=expr,
                 ExpressionAttributeValues=values,
-                ConsistentRead=True,
+                ConsistentRead=fresh,  # half the price without, may miss the last second
                 **kwargs,
             )
             out += [json.loads(i["doc"]["S"]) for i in res["Items"]]

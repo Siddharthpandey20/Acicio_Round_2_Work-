@@ -231,6 +231,9 @@ def _polish(case: dict, u: nlu.Understanding, replies: list) -> list:
     ):
         cases.event(case, "agent", "opening", "Reply opens with a sentence written by the model")
         replies = [f"{u.opening} {replies[0]}", *replies[1:]]
+    elif u.has("complaint") and case["state"] in cases.ACTIVE and not case["needs_human"]:
+        cases.event(case, "agent", "complaint", "Complaint noted for the desk")
+        replies = [f"{say('sorry_trouble', case['language'])} {replies[0]}", *replies[1:]]
     return replies
 
 
@@ -345,7 +348,7 @@ def _describe(u: nlu.Understanding) -> str:
         "prepaid": "wants to pay online", "paid_claim": "says they already paid", "human": "asked for a person",
         "promise": "asked for a discount or refund", "abuse": "angry message", "off_topic": "off topic", "status": "asked about the order",
         "amount": "asked for the amount", "identity": "asked who we are", "no_cash": "has no cash ready", "keep_cash": "wants to pay cash", "call_first": "wants a call before delivery", "wants": "still wants the parcel", "yes": "said yes",
-        "no": "said no", "thanks": "said thanks", "greeting": "said hello", "hesitate": "is not sure yet",
+        "complaint": "is unhappy about the last attempt", "no": "said no", "thanks": "said thanks", "greeting": "said hello", "hesitate": "is not sure yet",
     }  # fmt: skip
     top = [names[i] for i in names if i in u.intents][:2]
     return "Customer " + " and ".join(top) if top else "Message not understood"
@@ -374,6 +377,8 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
 
     if u.has("call_first"):
         case["flags"]["call_first"] = True
+    if u.has("complaint"):
+        case["flags"]["complaints"] = case["flags"].get("complaints", 0) + 1
     if case["state"] == ACTION_PENDING:
         same = {"date": u.date, "slot": u.slot}
         same = all(v in (None, (pending.get("reattempt") or {}).get(k)) for k, v in same.items())
@@ -508,6 +513,14 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         case["resolved_at"] = None
         cases.event(case, "agent", "closed", "Closed politely after an angry message, nothing written to TMS")
         return [say("abuse_close", lang)]
+    if u.has("complaint"):
+        # The apology is added in _polish. A second complaint is for a person.
+        if case["flags"]["complaints"] > 1:
+            return _escalate(case, "Customer complained again", "Call customer")
+        if not u.has("wants"):
+            if confirming and not pending.get("rto"):
+                return [_summary(case)]
+            return [_question(case) or _booked_text(case)]
     if u.has("wants"):
         case["flags"].pop("ABUSE", None)
         if case["booking"]:
@@ -530,6 +543,8 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         if case["booking"]:
             return [_booked_text(case)]
         return [say("thanks", lang)]
+    if u.has("hesitate") and case["state"] in cases.ACTIVE:
+        return [say("take_time", lang)]
     if u.has("yes") and case["state"] == COLLECTING_ADDRESS:
         return [say("ask_address", lang)]
     if u.has("yes", "keep_cash", "call_first") and case["state"] in (WAITING, COLLECTING_SLOT):
@@ -698,11 +713,22 @@ def _advance(case: dict) -> list[str]:
                 date=want["date"],
             )
             note = say(verdict.problem, lang)
+            if verdict.problem == "too_far":
+                # Someone who is away until next month has not chosen Tuesday. Ask, do not suggest.
+                want.pop("date")
+                key = "ask_day" if slot else "ask_when"
+                text = say(key, lang, slot=SLOTS[lang].get(slot), days=_days(lang, slot))
+                return _ask(case, COLLECTING_SLOT, f"{note} {text}")
             want["date"] = verdict.suggestion.isoformat()
         if not slot:
             day = date.fromisoformat(want["date"])
             open_slots = [SLOTS[lang][s] for s in schedule.SLOTS if schedule.is_bookable(day, s, now)]
-            text = say("ask_slot", lang, day=day_label(day, lang), slots=join_or(open_slots, lang))
+            text = say(
+                "ask_slot" if verdict.ok else "ask_slot_next",
+                lang,
+                day=day_label(day, lang),
+                slots=join_or(open_slots, lang),
+            )
             return _ask(case, COLLECTING_SLOT, f"{note} {text}".strip())
         if verdict.ok:
             cases.event(

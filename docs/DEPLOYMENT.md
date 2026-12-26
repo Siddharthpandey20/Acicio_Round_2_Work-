@@ -1,10 +1,10 @@
 # Deployment
 
-One AWS stack in `ap-south-1`: a Lambda with a function URL (pages and API), a Lambda that runs every minute (sync, reminders, retries), and one DynamoDB table. Nothing runs when idle, so there is no fixed monthly cost apart from storage.
+One AWS stack in `ap-south-1`: a Lambda with a function URL (pages and API), a Lambda that runs every minute (sync, reminders, retries), and one DynamoDB table. There is no server to pay for. The worker reads all open cases once a minute, about 0.7 million DynamoDB read units a day at 2,000 shipments, so expect a few dollars a month. We have not seen a real bill yet.
 
 ## Deploy from GitHub
 
-1. In AWS, create an IAM user with only the policy in [`infra/deploy-policy.json`](../infra/deploy-policy.json), then an access key for it. Administrator rights are not needed. The policy covers this stack only, but it does let the user write the permissions of the stack's own roles, so delete the key when the pilot is set up.
+1. In AWS, create an IAM user with only the policy in [`infra/deploy-policy.json`](../infra/deploy-policy.json), then an access key for it. Administrator rights are not needed. The policy was written from the template and has not been used on a real account yet: if AWS refuses one action, the log names it. The policy covers this stack only, but it does let the user write the permissions of the stack's own roles, so delete the key when the pilot is set up.
 2. In GitHub, Settings, Secrets and variables, Actions, add:
 
 | Secret | |
@@ -15,7 +15,7 @@ One AWS stack in `ap-south-1`: a Lambda with a function URL (pages and API), a L
 | `TMS_API_KEY`, `APP_ENCRYPTION_KEY` | Optional. Created on the first run |
 | `WEBHOOK_SECRET` | Optional. Enables `/api/webhooks/tms/{secret}` |
 
-3. Actions, "Deploy to AWS", run it. It builds, deploys, prints the URL, and runs `live_check.py` against it. The `model` job tests Gemini with real calls.
+3. Actions, "Deploy to AWS", run it. It builds, deploys, prints the URL, and runs `live_check.py` against it. Then it plays about 36 invented customer replies on pilot shipments, once, so the desk is not empty. The console labels them as demo data. The `model` job tests Gemini with real calls.
 
 Created values are kept in SSM Parameter Store under `/rescue-desk/`. **Never lose `APP_ENCRYPTION_KEY`**: saved chats cannot be read without it. From a laptop: `scripts/deploy_aws.sh`.
 

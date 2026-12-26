@@ -54,7 +54,7 @@ export const INTENT: Record<string, string> = {
   opt_out: 'stop messages', refuse: 'does not want it', not_ordered: 'did not order it', address: 'gives an address', change_address: 'address is wrong',
   reattempt: 'new delivery time', prepaid: 'pay online', keep_cash: 'stay on cash', paid_claim: 'says they paid', human: 'wants a person', promise: 'wants a discount or refund',
   abuse: 'angry', off_topic: 'off topic', status: 'asks about the order', amount: 'asks the amount', identity: 'asks who we are', wants: 'wants the parcel',
-  no_cash: 'has no cash', yes: 'yes', no: 'no', thanks: 'thanks', greeting: 'hello', hesitate: 'not sure', question: 'asks a question', call_first: 'call before coming',
+  no_cash: 'has no cash', yes: 'yes', no: 'no', thanks: 'thanks', greeting: 'hello', hesitate: 'not sure', complaint: 'complaint', question: 'asks a question', call_first: 'call before coming',
   maybe_stop: 'may want no messages', torn: 'keep or return is unclear',
 }
 export const TMS_STATUS: Record<string, string> = {

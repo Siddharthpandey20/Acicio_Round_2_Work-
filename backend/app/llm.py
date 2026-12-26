@@ -25,7 +25,7 @@ log = logging.getLogger("rescue.llm")
 Intent = Literal[
     "reattempt", "wants", "change_address", "prepaid", "keep_cash", "no_cash", "paid_claim", "refuse", "not_ordered",
     "opt_out", "abuse", "promise", "human", "status", "amount", "identity", "off_topic", "thanks", "greeting", "yes", "no",
-    "hesitate", "unclear",
+    "hesitate", "complaint", "unclear",
 ]  # fmt: skip
 
 
@@ -83,7 +83,7 @@ intents, most important first:
 reattempt: gives a day or time for delivery. wants: still wants the parcel, no day given. change_address: address or pincode is wrong.
 prepaid: wants to pay online. keep_cash: wants to stay on cash. no_cash: has no cash ready. paid_claim: says they already paid.
 refuse: does not want it, wants it cancelled or returned. not_ordered: says they never ordered it. opt_out: wants no more messages.
-abuse: only insults. promise: asks for a discount, refund, compensation or free delivery. human: wants a person or a call.
+complaint: unhappy about what already happened, such as nobody came or called. abuse: only insults. promise: asks for a discount, refund, compensation or free delivery. human: wants a person or a call.
 status: asks where the parcel is or what happened. amount: asks how much to pay. identity: asks who is writing. off_topic: unrelated.
 yes, no: answers our last question. hesitate: undecided, wants to think or ask someone. thanks, greeting. unclear: none of these.
 Watch negation: "don't cancel" and "wapas mat karo" are wants, not refuse. "I'm not sure" is hesitate, not yes.

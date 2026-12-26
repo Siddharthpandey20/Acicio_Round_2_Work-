@@ -195,9 +195,10 @@ def _cache_put(case: dict) -> None:
 
 
 def all_cases(max_age_s: float = 4) -> list[dict]:
-    """Every case. Cached for a few seconds because the console polls and the table is small."""
+    """Every case. Cached for a few seconds because the console polls and the table is small.
+    May be a second old: whoever acts on a case reads it again under its lock."""
     if time.monotonic() - _cache["at"] > max_age_s or not _cache["at"]:
-        rows = {c["awb"]: c for c in get_store().query("CASE")}
+        rows = {c["awb"]: c for c in get_store().query("CASE", fresh=False)}
         with _cache_lock:
             _cache.update(at=time.monotonic(), cases=rows)
     return list(_cache["cases"].values())
