@@ -1,70 +1,100 @@
 @import 'tailwindcss';
 
-/* One white work surface on a warm frame, divided by hairlines instead of floating cards.
-   Ink carries structure and primary actions. Colour is kept for state:
-   teal = settled, amber = needs a person, red = return or failure. */
+/* Road-sign identity: asphalt, white and one sign yellow. Yellow means "this product" or "you are here".
+   It never carries a state. State has its own four colours: ok = accepted, info = in conversation,
+   warn = a person is needed, bad = return or failure. The reasons are in docs/DESIGN.md. */
 @theme {
-  --font-sans: 'IBM Plex Sans Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', system-ui, sans-serif;
+  --font-sans: 'Public Sans Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', system-ui, sans-serif;
+  --font-sign: 'Barlow Semi Condensed', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', 'Public Sans Variable', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-  --color-ink: #14213a;
-  --color-ink-2: #22314f;
-  --color-ink-3: #3a4a69;
-  --color-body: #333a48;
-  --color-muted: #5c6270;
-  --color-faint: #676d7a;
-  --color-paper: #f5f3ee;
-  --color-paper-2: #ebe8e1;
+  --color-ink: #17191b;
+  --color-ink-2: #2b2e31;
+  --color-ink-3: #50565b;
+  --color-body: #34383c;
+  --color-muted: #5a6066;
+  --color-faint: #666c72;
+  --color-canvas: #f3f4f4;
+  --color-canvas-2: #e7e9e9;
   --color-card: #ffffff;
-  --color-line: #e5e1d9;
-  --color-line-2: #cbc6bb;
-  --color-teal: #0b6b5e;
-  --color-teal-2: #08574d;
-  --color-teal-soft: #dff0eb;
-  --color-teal-bright: #3fbfa8;
-  --color-amber: #8a4f00;
-  --color-amber-mark: #d48a1c;
-  --color-amber-soft: #fcefd5;
-  --color-red: #a5302a;
-  --color-red-soft: #fae6e2;
+  --color-line: #e2e4e5;
+  --color-line-2: #c4c8cb;
 
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
+  --color-sign: #ffd21f;
+  --color-sign-2: #f5c400;
+  --color-sign-soft: #fff5cc;
+
+  --color-ok: #126b45;
+  --color-ok-mark: #1f9d6b;
+  --color-ok-soft: #dcf2e7;
+  --color-info: #1f55b5;
+  --color-info-mark: #2f6fde;
+  --color-info-soft: #e3ecfb;
+  --color-warn: #a04208;
+  --color-warn-mark: #e8711a;
+  --color-warn-soft: #fdeadb;
+  --color-bad: #b01e2c;
+  --color-bad-mark: #bf1f3c;
+  --color-bad-soft: #fbe4e5;
+
+  /* Five sizes for the desk. Nothing is smaller than 12px. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.1875rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.3125rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.375rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.625rem;
+  --text-metric: 2.125rem;
+  --text-metric--line-height: 2.25rem;
+
+  --shadow-pop: 0 1px 2px rgb(23 25 27 / 0.08), 0 12px 32px -8px rgb(23 25 27 / 0.28);
 }
 
 @layer base {
-  body {
-    @apply bg-paper text-body font-sans text-sm antialiased;
-    font-variant-numeric: tabular-nums;
-  }
+  html { scroll-behavior: smooth; }
+  body { @apply bg-canvas text-body font-sans text-base antialiased; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { @apply text-ink; }
   :lang(hi), :lang(ta) { line-height: 1.65; }
-  button, a, [role='tab'] { @apply cursor-pointer; }
+  button, a, summary, [role='tab'] { @apply cursor-pointer; }
   button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--color-info-mark); outline-offset: 2px; border-radius: 4px; }
+  .on-ink :focus-visible { outline-color: var(--color-sign); }
   input, select, textarea { @apply bg-card; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
 }
 
 @layer components {
-  .field {
-    @apply border-line-2 text-ink placeholder:text-faint h-9 w-full rounded-md border bg-card px-3 text-sm transition-colors;
-  }
+  .sign { font-family: var(--font-sign); font-weight: 600; }
+  .field { @apply border-line-2 text-ink placeholder:text-faint h-9 w-full rounded-md border bg-card px-3 text-base transition-colors; }
   .field:hover:not(:disabled) { border-color: var(--color-ink-3); }
   .field:focus-visible { outline-offset: 0; }
   select.field {
     appearance: none; padding-right: 1.75rem; background-repeat: no-repeat; background-position: right 0.6rem center;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%235c6270' stroke-width='1.6'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%235a6066' stroke-width='1.6'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
   }
+  .centre-line { background: repeating-linear-gradient(90deg, var(--color-sign) 0 28px, transparent 28px 52px); }
+  .hatch { background: repeating-linear-gradient(135deg, var(--color-line) 0 5px, transparent 5px 10px); }
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 .rise { animation: rise 160ms ease-out; }
+@keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+.slide { animation: slide 170ms cubic-bezier(0.2, 0.7, 0.3, 1); }
 @keyframes pulse-soft { 50% { opacity: 0.5; } }
-.skeleton { @apply bg-paper-2 rounded; animation: pulse-soft 1.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
+.skeleton { @apply bg-canvas-2 rounded; animation: pulse-soft 1.4s ease-in-out infinite; }
 
 @keyframes dot { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
 .dots > i { width: 5px; height: 5px; border-radius: 9px; background: currentColor; animation: dot 1.2s infinite; }
 .dots > i:nth-child(2) { animation-delay: 0.15s; }
 .dots > i:nth-child(3) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media print { body { background: #fff; } }

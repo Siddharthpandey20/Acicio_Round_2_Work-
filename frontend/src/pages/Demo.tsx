@@ -1,28 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { ArrowRight, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Chat, type Lang, type Trace } from '../api'
 import { Decisions, Receipts } from '../insight'
-import { LANG, REASON } from '../labels'
-import { Button, Empty, Section, Tabs, Wordmark, cx } from '../ui'
+import { LANG } from '../labels'
+import { Button, Tabs, Wordmark, buttonClass, cx } from '../ui'
 import { ChatPanel } from './Chat'
 
-const IDEAS: Record<string, string[]> = {
-  CUSTOMER_NOT_REACHABLE: ['kal nahi, parso shaam ko aana', 'Sunday morning please', 'give me 20% off and I will take it'],
-  ADDRESS_ISSUE: ['Flat 4, Rose Villa, near City Mall, 560034', 'गली 3, मकान 21, हनुमान मंदिर के पास, 800016', 'My pincode is 999999'],
-  COD_NOT_READY: ['Cash nahi hai, UPI chalega?', 'I already paid', 'பணம் இல்லை, நாளை மாலை வாங்க'],
-  CUSTOMER_REFUSED: ['I never ordered this', 'வேண்டாம், திருப்பி அனுப்புங்கள்', "Don't cancel it, come in the evening"],
-  FUTURE_DELIVERY_REQUESTED: ['நாளை மறுநாள் காலை', 'next week', 'STOP'],
-}
+const SCENES: { reason: string; title: string; courier: string; say: string[] }[] = [
+  { reason: 'CUSTOMER_NOT_REACHABLE', title: 'Nobody at the door', courier: 'Phone switched off, no answer at door', say: ['kal nahi, parso shaam ko aana', 'Sunday morning please', 'give me 20% off and I will take it'] },
+  { reason: 'ADDRESS_ISSUE', title: 'Wrong address', courier: 'House number missing', say: ['Flat 4, Rose Villa, near City Mall, 560034', 'गली 3, मकान 21, हनुमान मंदिर के पास, 800016', 'My pincode is 999999'] },
+  { reason: 'COD_NOT_READY', title: 'Cash not ready', courier: 'COD amount not ready', say: ['Cash nahi hai, UPI chalega?', 'I already paid', 'பணம் இல்லை, நாளை மாலை வாங்க'] },
+  { reason: 'CUSTOMER_REFUSED', title: 'Refused', courier: 'Customer refused at the door', say: ['I never ordered this', 'வேண்டாம், திருப்பி அனுப்புங்கள்', "Don't cancel it, come in the evening"] },
+  { reason: 'FUTURE_DELIVERY_REQUESTED', title: 'Come another day', courier: 'Asked for a later delivery', say: ['நாளை மறுநாள் காலை', 'next week', 'STOP'] },
+]
 
 /** Public. A test parcel from the TMS sandbox, seen from both sides. */
 export default function Demo() {
-  const [reason, setReason] = useState('CUSTOMER_NOT_REACHABLE')
+  const [reason, setReason] = useState(SCENES[0].reason)
   const [language, setLanguage] = useState<Lang>('hinglish')
   const [id, setId] = useState<string | null>(null)
   const [tab, setTab] = useState<'decisions' | 'receipts'>('decisions')
   const queries = useQueryClient()
   const chat = useRef<HTMLDivElement>(null)
+  useEffect(() => { document.title = 'Live demo · Dellivery Rescue Desk' }, [])
+  const scene = SCENES.find((s) => s.reason === reason)!
   const start = useMutation({
     mutationFn: () => api<{ conversation_id: string }>('/chat/demo', { body: { reason, language } }),
     onSuccess: (r) => { setId(r.conversation_id); requestAnimationFrame(() => chat.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) },
@@ -35,46 +38,51 @@ export default function Demo() {
   const written = trace?.receipts.filter((r) => r.status === 'accepted').length ?? 0
 
   return (
-    <div className="bg-card flex min-h-dvh flex-col lg:h-dvh">
-      <header className="border-line bg-paper border-b">
-        <div className="flex items-center justify-between px-4 py-2.5 sm:px-6">
-          <Link to="/demo"><Wordmark /></Link>
-          <Link to="/" className="text-ink font-medium hover:underline">Operator sign-in</Link>
-        </div>
+    <div className="bg-canvas flex min-h-dvh flex-col lg:h-dvh">
+      <header className="on-ink bg-ink flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 text-white sm:px-6">
+        <Link to="/"><Wordmark light size={26} /></Link>
+        <span className="order-last text-sm text-white/75 max-md:w-full md:order-none">Synthetic customer and parcel, real TMS sandbox</span>
+        <Link to="/overview" className="text-sm font-medium hover:underline">Sign in to the desk</Link>
       </header>
-      <main className="grid min-h-0 flex-1 lg:grid-cols-[17rem_minmax(20rem,28rem)_minmax(0,1fr)]">
-          <div className="px-4 py-5 sm:px-6 lg:overflow-y-auto">
-            <h1 className="text-ink text-lg font-semibold">Chat as a customer</h1>
-            <p className="text-muted mt-1 text-[0.8125rem]">Each chat creates a test parcel in the TMS sandbox, and every booking is really written there. This is a web chat, not a WhatsApp connection.</p>
-            <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); start.mutate() }}>
-              <label className="block"><span className="text-ink mb-1 block font-medium">Why it failed</span>
-                <select className="field" value={reason} onChange={(e) => setReason(e.target.value)}>{Object.entries(REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-              </label>
-              <label className="block"><span className="text-ink mb-1 block font-medium">Customer's language</span>
-                <select className="field" value={language} onChange={(e) => setLanguage(e.target.value as Lang)}>{Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-              </label>
-              <Button type="submit" variant="primary" busy={start.isPending} className="w-full">{start.isPending ? 'Creating the parcel…' : id ? 'Start a new chat' : 'Start chat'}</Button>
-              {start.error && <p role="alert" className="text-red">{start.error.message}</p>}
-            </form>
-            <p className="text-ink mt-5 mb-1.5 font-medium">{id ? 'Send one of these, or type your own' : 'Things to try'}</p>
-            <ul className="space-y-1.5">
-              {IDEAS[reason].map((t) => (
-                <li key={t}><button type="button" disabled={!id || say.isPending} onClick={() => say.mutate(t)} className="border-line enabled:hover:border-ink-3 enabled:hover:bg-paper disabled:text-muted w-full rounded-md border px-2.5 py-1.5 text-left text-[0.8125rem]">{t}</button></li>
-              ))}
-            </ul>
-            {say.error && <p role="alert" className="text-red mt-2">{say.error.message}</p>}
-          </div>
-          <div ref={chat} className={cx('border-line min-h-0 border-x max-lg:border-y', id ? 'h-[min(44rem,85dvh)] lg:h-full' : 'bg-paper grid place-items-center max-lg:hidden')}>
-            {id ? <ChatPanel key={id} id={id} className="h-full" /> : <Empty title="No chat open yet">Choose why the delivery failed and a language, then start the chat. You can switch language at any time.</Empty>}
-          </div>
-          <Section className="min-h-0 px-4 py-5 sm:px-6 lg:overflow-y-auto" title="What the agent did" note={trace ? `Next: ${trace.next_action.toLowerCase()}` : 'Each message you send is explained here.'}>
-            {trace && (
-              <>
-                <div className="border-line mb-4 border-b"><Tabs label="Agent record" value={tab} onChange={setTab} items={[{ key: 'decisions', label: 'Decisions', count: trace.decisions.length }, { key: 'receipts', label: 'TMS receipts', count: written }]} /></div>
-                {tab === 'decisions' ? <Decisions items={trace.decisions} /> : <Receipts items={trace.receipts} />}
-              </>
-            )}
-          </Section>
+      <main className={cx('grid min-h-0 flex-1', id ? 'lg:grid-cols-[19rem_minmax(20rem,28rem)_minmax(0,1fr)]' : 'lg:grid-cols-[19rem_minmax(0,1fr)]')}>
+        <div className="bg-card p-5 lg:overflow-y-auto">
+          <h1 className="sign text-xl">Play the customer</h1>
+          <form className="mt-4" onSubmit={(e) => { e.preventDefault(); start.mutate() }}>
+            <fieldset disabled={start.isPending}><legend className="text-ink mb-2 font-medium">What went wrong</legend>
+              <div className="grid gap-1.5 max-lg:grid-cols-2">{SCENES.map((s) => (
+                <label key={s.reason} className={cx('cursor-pointer rounded-md border px-3 py-2 transition-colors has-focus-visible:outline-2', s.reason === reason ? 'border-ink bg-sign-soft' : 'border-line hover:border-line-2')}>
+                  <input type="radio" name="reason" value={s.reason} checked={s.reason === reason} onChange={() => setReason(s.reason)} className="sr-only" /><span className="text-ink block font-medium">{s.title}</span><span className="text-muted block text-sm max-sm:hidden">{s.courier}</span>
+                </label>
+              ))}</div>
+            </fieldset>
+            <label className="mt-4 block"><span className="text-ink mb-1 block font-medium">Your language</span><select className="field" value={language} onChange={(e) => setLanguage(e.target.value as Lang)}>{Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <Button type="submit" variant={id ? 'secondary' : 'sign'} busy={start.isPending} className="mt-3 h-10 w-full">{start.isPending ? 'Creating the parcel…' : id ? <><RotateCcw size={14} /> New chat</> : <>Start the chat <ArrowRight size={15} /></>}</Button>
+            {start.error && <p role="alert" className="text-bad mt-2">{start.error.message}</p>}
+          </form>
+          {id && (
+            <div className="border-line mt-5 border-t pt-4">
+              <p className="text-ink mb-2 font-medium">Try saying</p>
+              <ul className="space-y-1.5">{scene.say.map((t) => <li key={t}><button type="button" disabled={say.isPending} onClick={() => say.mutate(t)} className="border-line-2 hover:border-ink-3 text-ink w-full rounded-md border px-3 py-1.5 text-left text-sm disabled:opacity-50">{t}</button></li>)}</ul>
+              {say.error && <p role="alert" className="text-bad mt-2">{say.error.message}</p>}
+            </div>
+          )}
+        </div>
+        <div ref={chat} className={cx('border-line min-h-0 border-x max-lg:border-y', id ? 'h-[min(44rem,85dvh)] lg:h-full' : 'grid place-items-center p-6 max-lg:hidden')}>
+          {id ? <ChatPanel key={id} id={id} className="h-full" /> : (
+            <div className="w-full max-w-2xl"><p className="text-muted text-sm">The courier wrote</p><p className="sign text-ink mt-1 text-[2rem] leading-9">{scene.courier}</p><div className="centre-line my-8 h-1.5" aria-hidden="true" /><ol className="grid gap-6 md:grid-cols-3">{([['Pick what went wrong', 'Each chat creates its own test parcel.'], ['Answer as the customer', 'Any language, switch whenever you like.'], ['See the TMS answer', 'You are told “booked” only after it accepts.']] as const).map(([k, v], i) => <li key={k}><span className="sign text-muted text-xl leading-6">{i + 1}</span><span className="text-ink mt-1 block font-medium">{k}</span><span className="text-muted block text-sm">{v}</span></li>)}</ol></div>
+          )}
+        </div>
+        {id && <section aria-label="What the agent did" className="bg-card min-h-0 p-5 lg:overflow-y-auto" tabIndex={0}>
+          <h2 className="sign text-xl">What the agent did</h2>
+          {!trace ? <p className="text-muted mt-1">Its decisions and the TMS receipts appear here.</p> : (
+            <>
+              <p className="text-muted mt-1 mb-2">Next: {trace.next_action.toLowerCase()}</p>
+              <div className="border-line mb-4 border-b"><Tabs label="Agent record" value={tab} onChange={setTab} items={[{ key: 'decisions', label: 'Decisions', count: trace.decisions.length }, { key: 'receipts', label: 'TMS receipts', count: written }]} /></div>
+              {tab === 'decisions' ? <Decisions items={trace.decisions} /> : <Receipts items={trace.receipts} />}
+              <div className="border-line mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="text-muted text-sm">Operators see the same record for every parcel.</span><Link to="/overview" className={buttonClass('secondary', true)}>Open the desk</Link></div>
+            </>
+          )}
+        </section>}
       </main>
     </div>
   )

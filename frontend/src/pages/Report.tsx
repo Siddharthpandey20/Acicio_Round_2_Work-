@@ -5,8 +5,8 @@ import { Link } from 'react-router'
 import { api } from '../api'
 import { dateTime, inr, minutes, num } from '../labels'
 import { MODE, range, type Readiness } from '../studio'
-import { Button, Failed, PageHead, Section, Skeleton, cx } from '../ui'
-import { CheckTable, Coverage } from './Studio'
+import { Button, Failed, PageHead, Skeleton, Tag, Title, cx } from '../ui'
+import { CheckList, Coverage } from './Studio'
 
 const PLAN: [string, string, string][] = [
   ['Days 1 and 2: baseline', 'Read the feed. Agree what counts as delivered. Send nothing.', 'Field coverage checked, and the desk’s own reply and resolution rates written down.'],
@@ -22,11 +22,13 @@ const TARGET: [string, string][] = [
   ['Double bookings, unwanted returns, messages after STOP', 'None'],
 ]
 
+const Section = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => <section className="break-inside-avoid"><Title note={note}>{title}</Title>{children}</section>
+
 const Fact = ({ k, v, note }: { k: string; v: ReactNode; note?: string }) => <div className="flex justify-between gap-6 py-2"><dt>{k}{note && <span className="text-muted block text-xs">{note}</span>}</dt><dd className="text-ink text-right font-medium">{v}</dd></div>
 
 export default function Report() {
   const { data: d, error, isPending, refetch } = useQuery({ queryKey: ['readiness'], queryFn: () => api<Readiness>('/ops/readiness') })
-  const head = <PageHead title="Readiness report" sub="For Dellivery's operations and technology teams"><Link to="/studio" className="text-muted hover:text-ink px-2 hover:underline print:hidden">Back to FDE Studio</Link><Button className="print:hidden" onClick={() => print()}><Printer size={14} /> Print or save as PDF</Button></PageHead>
+  const head = <PageHead title="Readiness report" sub="for Dellivery's operations and technology teams"><Link to="/studio" className="text-muted hover:text-ink px-2 text-sm hover:underline">Back to FDE Studio</Link><Button small onClick={() => print()}><Printer size={14} /> Print or save as PDF</Button></PageHead>
   if (error && !d) return <>{head}<div className="p-6"><Failed error={error} retry={refetch} /></div></>
   if (isPending) return <>{head}<div className="space-y-6 p-6"><Skeleton className="h-52" /><Skeleton className="h-72" /></div></>
   const o = d.overview
@@ -42,9 +44,10 @@ export default function Report() {
   return (
     <>
       {head}
-      <article className="max-w-4xl space-y-10 px-4 py-7 sm:px-6">
+      <div className="p-4 sm:p-6 print:p-0"><article className="bg-card border-line mx-auto max-w-4xl space-y-10 rounded-lg border px-5 py-7 sm:px-10 sm:py-9 print:border-0">
+        <div><div className="centre-line mb-5 h-1.5 w-full" aria-hidden="true" /><p className="text-muted">Dellivery Rescue Desk</p><h2 className="sign mt-1 text-[2rem] leading-9">Is it ready for a first week?</h2><p className="mt-3 flex flex-wrap gap-2"><Tag tone={d.rollout.paused ? 'bad' : 'info'}>{d.rollout.paused ? 'Agent stopped' : MODE[d.rollout.mode].label}</Tag>{d.offline?.pilot && <Tag tone="ok">{d.offline.pilot.passed} of {d.offline.pilot.total} pilot conversations, simulated</Tag>}<Tag tone={c && !trouble.length ? 'ok' : 'warn'}>{c ? `${c.checks.length - trouble.length} of ${c.checks.length} integration checks clear` : 'Integration not checked'}</Tag></p></div>
         <Section title="Where it stands today" note={`From this deployment, ${dateTime(new Date().toISOString())}`}>
-          {o.replayed > 0 && <p className="bg-amber-soft text-amber mb-3 rounded px-3 py-2 text-[0.8125rem]">{num(o.replayed)} shipments have demo replies played by a script. Replies and accepted changes below include them and do not show how real customers behave.</p>}
+          {o.replayed > 0 && <p className="bg-warn-soft text-ink mb-3 rounded-md px-3 py-2 text-sm">{num(o.replayed)} shipments have demo replies played by a script. Replies and accepted changes below include them and do not show how real customers behave.</p>}
           <dl className="divide-line grid gap-x-12 sm:grid-cols-2 [&>div]:border-line [&>div]:border-b">
             <Fact k="Rollout" v={d.rollout.paused ? 'Stopped' : MODE[d.rollout.mode].label} note={`${num(d.brands.length)} brands, ${num(d.brands.filter((b) => b.mode !== d.rollout.mode).length)} with their own mode`} />
             <Fact k="Failed deliveries read" v={num(o.total)} note={`${num(o.contacted)} contacted`} />
@@ -68,16 +71,16 @@ export default function Report() {
             </dl>
           ) : <p className="text-muted">Not measured.</p>}
         </Section>
-        <Section title="Integration" note={c ? `Checked ${dateTime(c.at)}` : undefined}>{c ? <div className="space-y-6"><CheckTable c={c} /><Coverage c={c} /></div> : <p className="text-muted">Not checked yet.</p>}</Section>
+        <Section title="Integration" note={c ? `Checked ${dateTime(c.at)}` : undefined}>{c ? <div className="space-y-6"><CheckList c={c} /><Coverage c={c} /></div> : <p className="text-muted">Not checked yet.</p>}</Section>
         <Section title="Open points"><ul className="list-disc space-y-1 pl-5">{open.map((x) => <li key={x}>{x}</li>)}</ul></Section>
         <Section title="Proposed first week" note="A proposal. The numbers are targets to agree on, not results.">
-          <ol className="divide-line divide-y">{PLAN.map(([when, what, gate]) => <li key={when} className="grid gap-x-6 gap-y-1 py-3 first:pt-0 sm:grid-cols-[13rem_minmax(0,1fr)]"><span className="text-ink font-medium">{when}</span><div><p>{what}</p><p className="text-muted mt-0.5 text-[0.8125rem]">Go on if: {gate}</p></div></li>)}</ol>
+          <ol className="divide-line divide-y">{PLAN.map(([when, what, gate]) => <li key={when} className="grid gap-x-6 gap-y-1 py-3 first:pt-0 sm:grid-cols-[13rem_minmax(0,1fr)]"><span className="text-ink font-medium">{when}</span><div><p>{what}</p><p className="text-muted mt-0.5 text-sm">Go on if: {gate}</p></div></li>)}</ol>
         </Section>
         <Section title="Proposed targets">
           <table className="w-full text-left"><tbody className="divide-line divide-y">{TARGET.map(([k, v]) => <tr key={k}><th scope="row" className="py-2 pr-4 font-normal">{k}</th><td className={cx('text-ink py-2 text-right font-medium')}>{v}</td></tr>)}</tbody></table>
-          <p className="text-muted mt-3 text-[0.8125rem]">Fewer returns can only be shown against the half that stays with the old process, over about four weeks.</p>
+          <p className="text-muted mt-3 text-sm">Fewer returns can only be shown against the half that stays with the old process, over about four weeks.</p>
         </Section>
-      </article>
+      </article></div>
     </>
   )
 }

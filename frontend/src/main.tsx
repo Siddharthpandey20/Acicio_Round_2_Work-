@@ -1,4 +1,7 @@
-import '@fontsource-variable/ibm-plex-sans'
+import '@fontsource-variable/public-sans'
+import '@fontsource/barlow-semi-condensed/500.css'
+import '@fontsource/barlow-semi-condensed/600.css'
+import '@fontsource/barlow-semi-condensed/700.css'
 import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import '@fontsource-variable/noto-sans-devanagari'
@@ -12,6 +15,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import { ApiError } from './api'
 import { Layout } from './Layout'
 import { ChatPage } from './pages/Chat'
+import Landing from './pages/Landing'
 import { Overview } from './pages/Overview'
 import { Queue } from './pages/Queue'
 import { Empty, ToastHost } from './ui'
@@ -45,10 +49,12 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <Suspense>
             <Routes>
+              <Route index element={<Landing />} />
               <Route path="/chat/:id" element={<ChatPage />} />
               <Route path="/demo" element={<Demo />} />
               <Route element={<Layout />}>
-                <Route index element={<Overview />} />
+                <Route path="overview" element={<Overview />} />
+                <Route path="signin" element={<Navigate to="/overview" replace />} />
                 <Route path="queue" element={<Queue />} />
                 <Route path="shipments/:awb" element={<Workspace />} />
                 <Route path="analytics" element={<Analytics />} />
@@ -61,7 +67,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route
                   path="*"
                   element={
-                    <Empty title="Page not found" action={<Link to="/" className="text-teal font-medium underline">Go to the overview</Link>}>
+                    <Empty title="Page not found" action={<Link to="/overview" className="text-ink font-medium underline">Go to the overview</Link>}>
                       The link may be out of date.
                     </Empty>
                   }

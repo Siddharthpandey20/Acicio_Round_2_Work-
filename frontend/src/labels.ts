@@ -8,31 +8,31 @@ export const REASON: Record<string, string> = {
   COD_NOT_READY: 'Cash not ready',
 }
 
-export type Tone = 'neutral' | 'ink' | 'teal' | 'amber' | 'red'
+export type Tone = 'neutral' | 'info' | 'ok' | 'warn' | 'bad'
 
 export const STATE: Record<string, { label: string; tone: Tone }> = {
   NEW: { label: 'Not contacted', tone: 'neutral' },
   WAITING_FOR_CUSTOMER: { label: 'Waiting for reply', tone: 'neutral' },
-  COLLECTING_SLOT: { label: 'Choosing a slot', tone: 'ink' },
-  COLLECTING_ADDRESS: { label: 'Needs address', tone: 'ink' },
-  COLLECTING_LANDMARK: { label: 'Needs landmark', tone: 'ink' },
-  CONFIRMING_ACTION: { label: 'Awaiting yes', tone: 'ink' },
-  ACTION_PENDING: { label: 'TMS not confirmed', tone: 'amber' },
-  RESOLVED: { label: 'Resolved', tone: 'teal' },
-  HUMAN_TAKEOVER: { label: 'With operator', tone: 'amber' },
-  REFUSED: { label: 'Returning', tone: 'red' },
+  COLLECTING_SLOT: { label: 'Choosing a slot', tone: 'info' },
+  COLLECTING_ADDRESS: { label: 'Needs address', tone: 'info' },
+  COLLECTING_LANDMARK: { label: 'Needs landmark', tone: 'info' },
+  CONFIRMING_ACTION: { label: 'Awaiting yes', tone: 'info' },
+  ACTION_PENDING: { label: 'TMS not confirmed', tone: 'warn' },
+  RESOLVED: { label: 'Resolved', tone: 'ok' },
+  HUMAN_TAKEOVER: { label: 'With operator', tone: 'warn' },
+  REFUSED: { label: 'Returning', tone: 'bad' },
   OPTED_OUT: { label: 'Opted out', tone: 'neutral' },
   CLOSED: { label: 'Closed', tone: 'neutral' },
 }
 
 export const OUTCOME: Record<string, { label: string; tone: Tone }> = {
-  REATTEMPT_SCHEDULED: { label: 'Re-attempt booked', tone: 'teal' },
-  ADDRESS_UPDATED: { label: 'Address updated', tone: 'teal' },
-  PREPAID_REQUESTED: { label: 'Switched to prepaid', tone: 'teal' },
-  RTO_CONFIRMED: { label: 'Return confirmed', tone: 'red' },
-  WITH_DESK: { label: 'With the desk', tone: 'amber' },
+  REATTEMPT_SCHEDULED: { label: 'Re-attempt booked', tone: 'ok' },
+  ADDRESS_UPDATED: { label: 'Address updated', tone: 'ok' },
+  PREPAID_REQUESTED: { label: 'Switched to prepaid', tone: 'ok' },
+  RTO_CONFIRMED: { label: 'Return confirmed', tone: 'bad' },
+  WITH_DESK: { label: 'With the desk', tone: 'warn' },
   AWAITING_REPLY: { label: 'No reply yet', tone: 'neutral' },
-  IN_PROGRESS: { label: 'In conversation', tone: 'ink' },
+  IN_PROGRESS: { label: 'In conversation', tone: 'info' },
   NOT_CONTACTED: { label: 'Not contacted', tone: 'neutral' },
   OPTED_OUT: { label: 'Opted out', tone: 'neutral' },
   CLOSED_NO_ACTION: { label: 'Closed, no change', tone: 'neutral' },

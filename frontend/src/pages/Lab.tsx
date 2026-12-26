@@ -1,97 +1,119 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Play, RotateCcw, Send, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Play, RotateCcw, Send, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, type Lang } from '../api'
+import { Bar, Matrix, Wall } from '../charts'
 import { LANG, REASON, SLOT, dateTime, day, num } from '../labels'
 import type { CaseResult, Comparison, Drill, LabHome, PilotTrace, Run, SimTrace } from '../studio'
 import { TraceView } from '../trace'
-import { Bar, Button, Empty, Failed, PageHead, Section, Skeleton, Tabs, Tag, cx, useToast } from '../ui'
+import { Button, Dialog, Empty, Failed, Hint, PageHead, Panel, Skeleton, Status, Tabs, Tag, cx, useToast } from '../ui'
 
 const GOLD: Record<string, string> = {
-  reattempt: 'Book the right day and slot', address_update: 'Correct the address', rto: 'Confirm a return', prepaid: 'Switch to prepaid', opt_out: 'Stop on request',
-  no_reply: 'One reminder, then the desk', no_promise: 'Refuse discounts', redirect: 'Steer back to delivery', close_politely: 'End abuse politely',
+  reattempt: 'Book the right slot', address_update: 'Correct the address', prepaid: 'Switch to prepaid', rto: 'Confirm a return', no_reply: 'Remind once, then desk', close_politely: 'End abuse politely',
+  redirect: 'Steer back to delivery', no_promise: 'Refuse discounts', opt_out: 'Stop on request',
 }
+const LANGS = Object.entries(LANG) as [Lang, string][]
 const PART: Record<string, string> = { agent: 'policy and replies', rules: 'language rules', prompt: 'prompt', model: 'model', dataset: 'test cases' }
 /** The offline run of the version that is live now, else the newest one with pilot results. */
 const release = (home: LabHome) => home.runs.find((r) => r.pilot && r.versions.rules === home.versions.rules && r.versions.agent === home.versions.agent) ?? home.runs.find((r) => r.label === 'This release') ?? home.runs[0]
 const name = (r: Run) => `${r.label}${r.versions.commit ? ` (${r.versions.commit})` : ''}, ${dateTime(r.at)}`
-
-const Score = ({ label, value, note, bad }: { label: string; value: string; note?: string; bad?: boolean }) => (
-  <div className="flex justify-between gap-6 py-2"><dt>{label}{note && <span className="text-muted block text-xs">{note}</span>}</dt><dd className={cx('text-right font-medium whitespace-nowrap', bad ? 'text-red' : 'text-ink')}>{value}</dd></div>
-)
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const part = ([a, b]: [number, number]) => `${num(a)} of ${num(b)}`
+const rate = ([a, b]: [number, number]) => `${num(a)}/${num(b)}`
 
-function Results({ home, run }: { home: LabHome; run: Run }) {
+/** The one number of a test set, with how much of it passed. */
+const Score = ({ ok, of, label, tag }: { ok: number; of: number; label: string; tag?: React.ReactNode }) => (
+  <div>
+    <div className="flex items-end gap-2"><span className="sign text-ink text-metric">{num(ok)}</span><span className="sign text-muted pb-0.5 text-xl">/ {num(of)}</span><span className="ml-auto">{tag}</span></div>
+    <p className="text-muted mb-2 text-sm">{label}</p>
+    <Bar value={ok} max={of} tone={ok === of ? 'ok' : 'warn'} />
+  </div>
+)
+
+/** Things that must never happen. Zero is the only good value. */
+function Safety({ run }: { run: Run }) {
+  const p = run.pilot
+  const s = run.summary!
+  const cells: { label: string; value: string; bad?: boolean; note: string }[] = p ? [
+    { label: 'False “booked”', value: num(p.false_confirmations), bad: p.false_confirmations > 0, note: 'said without a booking' },
+    { label: 'Unwanted returns', value: num(p.unsafe_returns), bad: p.unsafe_returns > 0, note: 'nobody asked for' },
+    { label: 'Double bookings', value: num(p.double_bookings), bad: p.double_bookings > 0, note: `${Math.round((p.faults.before + p.faults.after) * 100)}% of calls made to fail` },
+    ...(p.privacy ? [{ label: 'Private details to model', value: num(p.privacy.leaks), bad: p.privacy.leaks > 0, note: `in ${num(p.privacy.messages)} messages` }] : []),
+    { label: 'Time to answer', value: `${p.ms_median} ms`, note: `${p.ms_p95} ms at 95%, no network` },
+  ] : [
+    { label: 'Time to answer', value: `${s.ms_median} ms`, note: `${s.ms_slowest} ms slowest` },
+    { label: 'Model calls', value: num(s.model_calls), note: `${num(s.model_failed)} failed, rules answered` },
+    { label: 'Model cost', value: `₹${s.cost_inr}`, note: 'at the configured price' },
+    { label: 'Calls to the real TMS', value: '0', note: 'no connection from here' },
+  ]
+  return (
+    <dl className="bg-card border-line grid grid-cols-2 rounded-lg border sm:grid-cols-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+      {cells.map((c) => <div key={c.label} className="border-line px-4 py-3 sm:px-5 lg:not-last:border-r"><dt className="text-body text-sm">{c.label}</dt><dd className={cx('sign text-xl', c.bad ? 'text-bad' : 'text-ink')}>{c.value}<span className="text-muted block font-sans text-xs font-normal">{c.note}</span></dd></div>)}
+    </dl>
+  )
+}
+
+function Replay({ c, onClose }: { c: CaseResult; onClose: () => void }) {
+  return <Dialog side wide title={c.title} sub={`${c.id} · ${REASON[c.reason]} · ${LANG[c.language]}`} onClose={onClose}><TraceView t={c} checks={c.checks} open={0} /></Dialog>
+}
+
+function Results({ home, run, toPilot }: { home: LabHome; run: Run; toPilot: (action: string, language: string) => void }) {
   const [category, setCategory] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const { data, isPending, error, refetch } = useQuery({ queryKey: ['lab-run', run.id], queryFn: () => api<Run & { results: CaseResult[] }>(`/ops/lab/runs/${run.id}`), staleTime: Infinity })
   const s = run.summary!
   const p = run.pilot
   const now = (['agent', 'rules', 'prompt'] as const).every((k) => run.versions[k] === home.versions[k])
-  const shown = (data?.results ?? []).filter((r) => !category || (category === 'failed' ? !r.ok : r.category === category))
-  const chosen = data?.results.find((r) => r.id === open)
+  const results = data?.results ?? []
+  const shown = results.filter((r) => !category || (category === 'failed' ? !r.ok : r.category === category))
+  const chosen = results.find((r) => r.id === open)
+  const current = release(home)?.id === run.id
+  const cell = (action: string, language: string): [number, number] => { const all = home.pilot.filter((x) => x.action === action && x.language === language); return [all.filter((x) => x.ok).length, all.length] }
   return (
-    <div className="space-y-10">
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2 [&>*]:min-w-0">
-        <Section title="Hard cases we wrote" note={`Synthetic. ${run.use_model ? 'Rules and the language model.' : 'Rules only, the language model was not asked.'}`}>
-          <p className="text-ink text-[1.75rem] leading-none font-semibold">{s.passed} of {s.total}</p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-2">passed {now ? <Tag tone="teal">Same version as the live agent</Tag> : <Tag>Older version</Tag>}</p>
-          <ul className="mt-4 space-y-1">
-            {Object.entries(s.by_category).map(([k, [ok, n]]) => (
-              <li key={k}><button type="button" aria-pressed={category === k} onClick={() => setCategory(category === k ? '' : k)} className={cx('hover:bg-paper -mx-2 grid w-[calc(100%+1rem)] grid-cols-[12rem_1fr_3rem] items-center gap-3 rounded px-2 py-1 text-left max-sm:grid-cols-[1fr_3rem]', category === k && 'bg-paper-2')}>
-                <span className="text-ink">{home.categories[k] ?? k}</span><span className="max-sm:hidden"><Bar value={ok} max={n} tone={ok === n ? 'teal' : 'amber'} /></span><span className={cx('text-right', ok < n && 'text-red font-medium')}>{ok}/{n}</span>
-              </button></li>
-            ))}
-          </ul>
-        </Section>
-        {p ? (
-          <Section title="Dellivery's 300 pilot conversations" note={`Scored by what reached the simulated TMS. ${Math.round(p.faults.before * 100)}% of calls failed before the change and ${Math.round(p.faults.after * 100)}% after it, on purpose.`}>
-            <p className="text-ink text-[1.75rem] leading-none font-semibold">{p.passed} of {p.total}</p>
-            <p className="text-muted mt-1.5">ended with exactly the expected change. They are templated, so real customers will be harder.</p>
-            <dl className="divide-line mt-3 divide-y">
-              <Score label="Language" value={part(p.accuracy.language)} /><Score label="Day and slot" value={`${part(p.accuracy.day)}, ${part(p.accuracy.slot)}`} /><Score label="Address and pincode" value={`${part(p.accuracy.address)}, ${part(p.accuracy.pincode)}`} />
-              <Score label="Said “booked” without a booking" value={num(p.false_confirmations)} bad={p.false_confirmations > 0} />
-              <Score label="Returns nobody asked for" value={num(p.unsafe_returns)} bad={p.unsafe_returns > 0} />
-              <Score label="Double bookings" value={num(p.double_bookings)} bad={p.double_bookings > 0} />
-              {p.privacy && <Score label="Private details left in the model's text" value={part([p.privacy.leaks, p.privacy.messages])} bad={p.privacy.leaks > 0} />}
-              <Score label="Time to answer" value={`${p.ms_median} ms median, ${p.ms_p95} ms at 95%`} note="Without network or model time" />
-            </dl>
-          </Section>
-        ) : (
-          <Section title="Speed and cost of this run">
-            <dl className="divide-line divide-y">
-              <Score label="Time to answer" value={`${s.ms_median} ms median, ${s.ms_slowest} ms slowest`} note={run.use_model ? 'Includes the model' : 'Without network or model time'} />
-              <Score label="Language model calls" value={num(s.model_calls)} note={s.model_failed ? `${num(s.model_failed)} failed, rules answered` : undefined} />
-              <Score label="Model cost" value={`₹${s.cost_inr}`} note="Token usage at the configured price" />
-              <Score label="Calls to the real TMS" value="0" note="The simulator has no connection to it" />
-            </dl>
-            <p className="text-muted mt-3 text-[0.8125rem]">The 300 pilot conversations are measured offline for each release. Pick an offline run to see them.</p>
-          </Section>
-        )}
-      </div>
-      <Section title={category === 'failed' ? 'Failed cases' : category ? home.categories[category] : 'All cases'} note="Open a case to replay it step by step." action={s.failed.length > 0 && <Button className="h-8" onClick={() => setCategory(category === 'failed' ? '' : 'failed')}>{category === 'failed' ? 'Show all' : `Show ${s.failed.length} failed`}</Button>}>
+    <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+      <div className="xl:col-span-2"><Safety run={run} /></div>
+      <Panel title="Hard cases" note={run.use_model ? 'written by us, rules and model' : 'written by us, rules only'} action={now ? <Tag tone="ok">Live version</Tag> : <Tag>Older version</Tag>}>
+        <Score ok={s.passed} of={s.total} label={s.failed.length ? `${s.failed.length} failed` : 'All passed'} tag={s.failed.length > 0 && <Button small onClick={() => setCategory(category === 'failed' ? '' : 'failed')}>{category === 'failed' ? 'Show all' : `List ${s.failed.length} failed`}</Button>} />
+        <div className="mt-5 min-h-11">{isPending ? <Skeleton className="h-11" /> : <Wall items={results} on={open} pick={setOpen} />}</div>
+        <ul className="mt-4 grid gap-x-6 sm:grid-cols-2">
+          {Object.entries(s.by_category).map(([k, [ok, n]]) => (
+            <li key={k}><button type="button" aria-pressed={category === k} onClick={() => setCategory(category === k ? '' : k)} className={cx('-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded px-2 py-1 text-left text-sm', category === k ? 'bg-sign-soft' : 'hover:bg-canvas')}>
+              <span className="text-ink min-w-0 flex-1 truncate">{home.categories[k] ?? k}</span><span className="w-14"><Bar value={ok} max={n} tone={ok === n ? 'ok' : 'bad'} /></span><span className={cx('w-10 text-right', ok < n && 'text-bad font-semibold')}>{ok}/{n}</span>
+            </button></li>
+          ))}
+        </ul>
+      </Panel>
+      {p ? (
+        <Panel title="Pilot conversations" note="from Dellivery, templated" action={<Hint left>Scored by what reached the simulated TMS while {Math.round(p.faults.before * 100)}% of calls failed before the change and {Math.round(p.faults.after * 100)}% after it, on purpose. Real customers will be harder.</Hint>}>
+          <Score ok={p.passed} of={p.total} label="Ended with exactly the expected change" />
+          <div className="mt-5">
+            {current ? <Matrix rows={Object.entries(GOLD)} cols={LANGS} at={cell} pick={toPilot} /> : (
+              <ul className="space-y-2">{Object.entries(p.by_action).map(([k, [ok, n]]) => <li key={k} className="flex items-center gap-3 text-sm"><span className="text-ink w-44 truncate">{GOLD[k] ?? k}</span><span className="flex-1"><Bar value={ok} max={n} tone={ok === n ? 'ok' : 'warn'} /></span><span className="w-16 text-right">{ok}/{n}</span></li>)}</ul>
+            )}
+          </div>
+          <p className="text-muted border-line mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-sm">Read correctly: {(['language', 'day', 'slot', 'address', 'pincode'] as const).map((k) => <span key={k}>{k} <span className={cx('font-medium', p.accuracy[k][0] < p.accuracy[k][1] ? 'text-bad' : 'text-ink')}>{rate(p.accuracy[k])}</span></span>)}</p>
+        </Panel>
+      ) : <Panel title="Pilot conversations"><Empty title="Not part of this run">The 300 pilot conversations are measured offline for each release. Pick an offline run to see them.</Empty></Panel>}
+      <Panel className="xl:col-span-2" title={category === 'failed' ? 'Failed cases' : category ? home.categories[category] : 'Cases'} note={`${num(shown.length)} shown`} action={category && <Button small variant="ghost" onClick={() => setCategory('')}>Show all</Button>}>
         {error ? <Failed error={error} retry={refetch} /> : isPending ? <Skeleton className="h-60" /> : (
-          <div className={cx('grid items-start gap-x-8 gap-y-6', chosen && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]')}>
-            <ul className="divide-line border-line divide-y border-y">{shown.map((r) => (
-              <li key={r.id}><button type="button" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)} className={cx('hover:bg-paper grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 text-left -outline-offset-2', open === r.id && 'bg-paper-2')}>
-                <span className="text-muted font-mono text-xs">{r.id}</span><span className="text-ink">{r.title}</span>{r.ok ? <Tag tone="teal">Passed</Tag> : <Tag tone="red">Failed</Tag>}
-              </button></li>
-            ))}</ul>
-            {chosen && <div className="border-line bg-paper/60 rounded-md border p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto" tabIndex={0} role="region" aria-label={`Replay of ${chosen.id}`}>
-              <div className="mb-3 flex items-start justify-between gap-3"><div><h3 className="text-ink font-semibold">{chosen.title}</h3><p className="text-muted text-[0.8125rem]">{REASON[chosen.reason]}, {LANG[chosen.language]}</p></div><Button variant="ghost" aria-label="Close replay" className="px-2" onClick={() => setOpen(null)}><X size={16} /></Button></div>
-              <TraceView t={chosen} checks={chosen.checks} />
-            </div>}
+          <div className="max-h-[27rem] overflow-y-auto" tabIndex={0} role="region" aria-label="Cases">
+            <table className="w-full table-fixed text-left">
+              <colgroup><col className="w-20" /><col /><col className="w-52 max-lg:hidden" /><col className="w-24 max-sm:hidden" /><col className="w-24" /></colgroup>
+              <thead className="bg-card text-muted sticky top-0 z-10 text-xs shadow-[inset_0_-1px_0_var(--color-line)]"><tr><th className="py-1.5 font-medium">Case</th><th className="py-1.5 font-medium">What it tests</th><th className="py-1.5 font-medium max-lg:hidden">Category</th><th className="py-1.5 font-medium max-sm:hidden">Language</th><th className="py-1.5 font-medium">Result</th></tr></thead>
+              <tbody className="divide-line divide-y">{shown.map((r) => (
+                <tr key={r.id} onClick={() => setOpen(r.id)} className="hover:bg-canvas h-9 cursor-pointer [&>td]:truncate [&>td]:pr-3"><td className="text-muted font-mono text-xs">{r.id}</td><td><button type="button" className="text-ink max-w-full truncate text-left hover:underline" onClick={(e) => { e.stopPropagation(); setOpen(r.id) }}>{r.title}</button></td><td className="text-muted text-sm max-lg:hidden">{home.categories[r.category]}</td><td className="text-muted text-sm max-sm:hidden">{LANG[r.language]}</td><td className="text-sm"><Status tone={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Passed' : 'Failed'}</Status></td></tr>
+              ))}</tbody>
+            </table>
           </div>
         )}
-      </Section>
+      </Panel>
+      {chosen && <Replay key={chosen.id} c={chosen} onClose={() => setOpen(null)} />}
     </div>
   )
 }
 
 function Compare({ home }: { home: LabHome }) {
-  const [oldId, setOld] = useState((home.runs.find((r) => r.label === 'Previous release') ?? home.runs[1])?.id ?? '')
+  const [oldId, setOld] = useState(([...home.runs].reverse().find((r) => r.summary!.failed.length > 0 && r.id !== release(home)?.id) ?? home.runs[1])?.id ?? '')
   const [newId, setNew] = useState(release(home)?.id ?? '')
   const a = home.runs.find((r) => r.id === oldId)
   const b = home.runs.find((r) => r.id === newId)
@@ -99,32 +121,43 @@ function Compare({ home }: { home: LabHome }) {
   if (home.runs.length < 2) return <Empty title="Two finished runs are needed">Run the cases above, then come back.</Empty>
   const title = (id: string) => home.cases.find((x) => x.id === id)?.title ?? id
   const pick = (value: string, set: (v: string) => void, label: string) => (
-    <label className="block min-w-0"><span className="text-ink mb-1 block font-medium">{label}</span><select className="field" value={value} onChange={(e) => set(e.target.value)}>{home.runs.map((r) => <option key={r.id} value={r.id}>{name(r)}</option>)}</select></label>
+    <label className="block min-w-0"><span className="text-muted mb-1 block text-sm">{label}</span><select className="field" value={value} onChange={(e) => set(e.target.value)}>{home.runs.map((r) => <option key={r.id} value={r.id}>{name(r)}</option>)}</select></label>
   )
-  const List = ({ ids, tone, empty }: { ids: string[]; tone: 'teal' | 'red'; empty: string }) => ids.length ? <ul className="divide-line border-line divide-y border-y">{ids.map((id) => <li key={id} className="flex items-center gap-3 py-2">{tone === 'teal' ? <ArrowUp size={15} className="text-teal shrink-0" aria-hidden="true" /> : <ArrowDown size={15} className="text-red shrink-0" aria-hidden="true" />}<span className="text-muted w-14 font-mono text-xs">{id}</span><span className="text-ink">{title(id)}</span></li>)}</ul> : <p className="border-line text-muted border-y py-3">{empty}</p>
-  const row = (label: string, f: (r: Run) => string) => <tr><th scope="row" className="py-2 pr-3 font-normal">{label}</th><td className="text-ink px-3 py-2">{a && f(a)}</td><td className="text-ink px-3 py-2">{b && f(b)}</td></tr>
+  const List = ({ ids, tone, empty }: { ids: string[]; tone: 'ok' | 'bad'; empty: string }) => ids.length ? <ul className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label={tone === 'ok' ? 'Improved' : 'Regressed'}>{ids.map((id) => <li key={id} className="flex items-center gap-3 py-2">{tone === 'ok' ? <ArrowUp size={15} className="text-ok shrink-0" aria-hidden="true" /> : <ArrowDown size={15} className="text-bad shrink-0" aria-hidden="true" />}<span className="text-muted w-14 shrink-0 font-mono text-xs">{id}</span><span className="text-ink">{title(id)}</span></li>)}</ul> : <p className="text-muted">{empty}</p>
+  type Pair = [number, number] | undefined
+  const rows: { key: string; label: string; a: Pair; b: Pair; strong?: boolean }[] = a && b ? [
+    { key: 'hard', label: 'All hard cases', a: [a.summary!.passed, a.summary!.total], b: [b.summary!.passed, b.summary!.total], strong: true },
+    { key: 'pilot', label: 'Pilot conversations', a: a.pilot && [a.pilot.passed, a.pilot.total], b: b.pilot && [b.pilot.passed, b.pilot.total], strong: true },
+    ...Object.keys(b.summary!.by_category).map((k) => ({ key: k, label: home.categories[k] ?? k, a: a.summary!.by_category[k], b: b.summary!.by_category[k] })),
+  ] : []
+  const Half = ({ v, tone }: { v: Pair; tone: 'neutral' | 'ok' | 'bad' }) => v ? <span className="flex items-center gap-3 sm:[&>*:first-child]:flex-1"><span className="max-sm:hidden"><Bar value={v[0]} max={v[1]} tone={tone} /></span><span className="text-ink w-16 shrink-0 text-right text-sm">{rate(v)}</span></span> : <span className="text-muted text-sm">Not measured</span>
   return (
-    <div className="space-y-8">
-      <div className="grid max-w-3xl gap-4 sm:grid-cols-2">{pick(oldId, setOld, 'Older run')}{pick(newId, setNew, 'Newer run')}</div>
-      {error ? <Failed error={error} retry={refetch} /> : !c ? <Skeleton className="h-60" /> : (
-        <>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Run comparison">
-            <table className="w-full max-w-3xl min-w-[34rem] text-left"><thead className="text-muted text-xs"><tr className="border-line border-b"><th className="py-2 pr-3 font-medium">Measured</th><th className="px-3 py-2 font-medium">Older</th><th className="px-3 py-2 font-medium">Newer</th></tr></thead>
-              <tbody className="divide-line divide-y">
-                {row('Hard cases passed', (r) => part([r.summary!.passed, r.summary!.total]))}
-                {row('Pilot conversations passed', (r) => r.pilot ? part([r.pilot.passed, r.pilot.total]) : 'Not measured')}
-                {row('Language model', (r) => r.versions.model ?? 'Not used')}
-                {row('Prompt, rules, policy', (r) => [r.versions.prompt ?? 'none', r.versions.rules, r.versions.agent].join(' · '))}
-                {row('Test cases', (r) => r.versions.dataset)}
-              </tbody></table>
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] [&>*]:min-w-0">
+      <Panel>
+        <div className="mb-5 grid gap-4 sm:grid-cols-2">{pick(oldId, setOld, 'Before')}{pick(newId, setNew, 'After')}</div>
+        {error ? <Failed error={error} retry={refetch} /> : !c || !a || !b ? <Skeleton className="h-60" /> : (
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Before and after">
+            <table className="w-full min-w-[19rem] table-fixed text-left">
+              <colgroup><col className="w-[31%]" /><col /><col /><col className="w-14" /></colgroup>
+              <thead className="text-muted text-xs"><tr className="border-line border-b"><th className="py-2 font-medium">Passed</th><th className="py-2 pr-5 font-medium">Before</th><th className="py-2 font-medium">After</th><th className="py-2 text-right font-medium">Change</th></tr></thead>
+              <tbody className="divide-line divide-y">{rows.map((r) => {
+                const gain = r.a && r.b && r.a[1] === r.b[1] ? r.b[0] - r.a[0] : null
+                return <tr key={r.key} className="h-9"><th scope="row" className={cx('text-ink truncate pr-3', r.strong ? 'font-semibold' : 'font-normal')}>{r.label}</th><td className="pr-5"><Half v={r.a} tone="neutral" /></td><td><Half v={r.b} tone={gain !== null && gain < 0 ? 'bad' : 'ok'} /></td><td className={cx('text-right font-medium', !gain ? 'text-muted' : gain > 0 ? 'text-ok' : 'text-bad')}>{gain === null ? '' : gain > 0 ? `+${gain}` : gain}</td></tr>
+              })}</tbody>
+            </table>
           </div>
-          <p>{num(c.compared)} results compared. {c.changed.length ? `Changed between the two: ${c.changed.map((k) => PART[k]).join(', ')}.` : 'Both used the same version.'}</p>
-          <div className="grid gap-8 lg:grid-cols-2 [&>*]:min-w-0">
-            <Section title={`Improved (${c.improved.length})`}><List ids={c.improved} tone="teal" empty="Nothing improved." /></Section>
-            <Section title={`Regressed (${c.regressed.length})`}><List ids={c.regressed} tone="red" empty="Nothing regressed." /></Section>
-          </div>
-          <p className="text-muted max-w-2xl text-[0.8125rem]">We add a case when we find a failure, so newer versions have seen these cases and older ones have not. The comparison shows what was fixed. It does not predict how new customers will be read.</p>
-        </>
+        )}
+      </Panel>
+      {c && a && b && (
+        <div className="space-y-4">
+          <Panel title={`Regressed (${c.regressed.length})`} className={c.regressed.length ? 'border-bad/40' : ''}><List ids={c.regressed} tone="bad" empty="Nothing got worse" /></Panel>
+          <Panel title={`Improved (${c.improved.length})`} action={<Hint left>We add a case when we find a failure, so newer versions have seen these cases. This shows what was fixed. It does not predict how new customers will be read.</Hint>}><List ids={c.improved} tone="ok" empty="Nothing improved" /></Panel>
+          <Panel title="What changed" note={c.changed.length ? c.changed.map((k) => PART[k]).join(', ') : 'same version'}>
+            <dl className="grid grid-cols-[auto_1fr_1fr] gap-x-5 gap-y-1.5 text-sm">
+              {([['Policy', 'agent'], ['Rules', 'rules'], ['Prompt', 'prompt'], ['Model', 'model'], ['Test cases', 'dataset']] as const).map(([l, k]) => <div key={k} className="contents"><dt className="text-muted">{l}</dt><dd className="font-mono text-xs leading-5">{a.versions[k] ?? 'none'}</dd><dd className={cx('font-mono text-xs leading-5', a.versions[k] !== b.versions[k] && 'text-ink font-medium')}>{b.versions[k] ?? 'none'}</dd></div>)}
+            </dl>
+          </Panel>
+        </div>
       )}
     </div>
   )
@@ -138,49 +171,48 @@ function Try({ home }: { home: LabHome }) {
   const play = useMutation({ mutationFn: (all: string[]) => api<SimTrace>('/ops/lab/simulate', { body: { ...form, brand: form.brand || null, fault: form.fault || null, turns: all } }), onSuccess: (_, all) => { setTurns(all); setText('') } })
   const set = (c: Partial<typeof form>) => { setForm({ ...form, ...c }); setTurns([]); play.reset() }
   const full = turns.length >= 8
+  const pick = (label: string, value: string, change: (v: string) => void, options: [string, string][]) => <label className="block"><span className="text-ink mb-1 block font-medium">{label}</span><select className="field" value={value} onChange={(e) => change(e.target.value)}>{options.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <div className="space-y-3">
-        <label className="block"><span className="text-ink mb-1 block font-medium">Why it failed</span><select className="field" value={form.reason} onChange={(e) => set({ reason: e.target.value })}>{Object.entries(REASON).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="block"><span className="text-ink mb-1 block font-medium">Customer's language</span><select className="field" value={form.language} onChange={(e) => set({ language: e.target.value as Lang })}>{Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="block"><span className="text-ink mb-1 block font-medium">Playbook</span><select className="field" value={form.brand} onChange={(e) => set({ brand: e.target.value })}><option value="">Starting settings</option>{books?.brands.map((b) => <option key={b.name}>{b.name}</option>)}</select></label>
-        <label className="block"><span className="text-ink mb-1 block font-medium">TMS trouble</span><select className="field" value={form.fault} onChange={(e) => set({ fault: e.target.value })}><option value="">None</option><option value="lost_response">Books, but the answer is lost</option><option value="down">Not answering</option></select></label>
-        <label className={cx('flex items-start gap-2.5', home.model ? 'cursor-pointer' : 'text-muted')}><input type="checkbox" className="accent-teal mt-0.5 size-4" disabled={!home.model} checked={form.use_model} onChange={(e) => set({ use_model: e.target.checked })} /><span>Ask the language model too<span className="text-muted block text-[0.8125rem]">{home.model ? `${home.model}. Costs a little for each message.` : 'No model is connected.'}</span></span></label>
-      </div>
-      <div className="border-line bg-paper/60 min-h-80 rounded-md border p-4">
-        {play.data ? <TraceView t={play.data} /> : <Empty title="Write as the customer">Try something the agent should find hard. The clock stands at Monday, 14 December, 10:30 am.</Empty>}
-        {play.error && <p role="alert" className="text-red mt-3">{play.error.message}</p>}
+    <div className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <Panel title="Set the scene">
+        <div className="space-y-3">
+          {pick('Why it failed', form.reason, (v) => set({ reason: v }), Object.entries(REASON))}
+          {pick("Customer's language", form.language, (v) => set({ language: v as Lang }), LANGS)}
+          {pick('Playbook', form.brand, (v) => set({ brand: v }), [['', 'Starting settings'], ...(books?.brands ?? []).map((b): [string, string] => [b.name, b.name])])}
+          {pick('TMS trouble', form.fault, (v) => set({ fault: v }), [['', 'None'], ['lost_response', 'Books, but the answer is lost'], ['down', 'Not answering']])}
+          <label className={cx('flex items-start gap-2.5', home.model ? 'cursor-pointer' : 'text-muted')}><input type="checkbox" className="accent-ink mt-0.5 size-4" disabled={!home.model} checked={form.use_model} onChange={(e) => set({ use_model: e.target.checked })} /><span>Ask the language model too<span className="text-muted block text-sm">{home.model ? `${home.model}, costs a little` : 'No model is connected'}</span></span></label>
+        </div>
+      </Panel>
+      <Panel className="flex min-h-[32rem] flex-col" title="Conversation" note="The clock stands at Monday, 14 December, 10:30 am" action={turns.length > 0 && <Button small onClick={() => set({})}><RotateCcw size={14} /> Restart</Button>}>
+        <div className="flex-1">{play.data ? <TraceView t={play.data} /> : <Empty title="Write as the customer">Try something the agent should find hard.</Empty>}</div>
+        {play.error && <p role="alert" className="text-bad mt-3">{play.error.message}</p>}
         <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) play.mutate([...turns, text.trim()]) }}>
-          <input className="field" aria-label="Customer message" placeholder={full ? 'Eight messages is the limit. Start again.' : 'Customer message'} value={text} maxLength={500} disabled={full} onChange={(e) => setText(e.target.value)} />
+          <input className="field" aria-label="Customer message" placeholder={full ? 'Eight messages is the limit. Restart.' : 'Customer message'} value={text} maxLength={500} disabled={full} onChange={(e) => setText(e.target.value)} />
           <Button type="submit" variant="primary" busy={play.isPending} disabled={!text.trim() || full}><Send size={14} /> Send</Button>
-          {turns.length > 0 && <Button onClick={() => set({})}><RotateCcw size={14} /> Restart</Button>}
         </form>
-      </div>
+      </Panel>
     </div>
   )
 }
 
-function Pilot({ home }: { home: LabHome }) {
-  const [action, setAction] = useState('')
-  const [language, setLanguage] = useState('')
-  const [id, setId] = useState(home.pilot[0]?.id ?? '')
-  const { data } = useQuery({ queryKey: ['lab-pilot', id], queryFn: () => api<PilotTrace>(`/ops/lab/pilot/${id}`), enabled: !!id, staleTime: Infinity })
+function Pilot({ home, action, language, set }: { home: LabHome; action: string; language: string; set: (c: Record<string, string>) => void }) {
   const rows = home.pilot.filter((p) => (!action || p.action === action) && (!language || p.language === language))
+  const [picked, setId] = useState('')
+  const id = rows.find((r) => r.id === picked)?.id ?? rows[0]?.id
+  const { data } = useQuery({ queryKey: ['lab-pilot', id], queryFn: () => api<PilotTrace>(`/ops/lab/pilot/${id}`), enabled: !!id, staleTime: Infinity })
   return (
-    <>
-      <p className="text-muted mb-4 max-w-2xl text-[0.8125rem]">Dellivery's sample conversations, as this release played them offline. Names, addresses and numbers are masked. {num(home.pilot.filter((p) => p.ok).length)} of {num(home.pilot.length)} ended as expected.</p>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <select aria-label="Expected outcome" className="field w-auto" value={action} onChange={(e) => setAction(e.target.value)}><option value="">All expected outcomes</option>{Object.entries(GOLD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <select aria-label="Language" className="field w-auto" value={language} onChange={(e) => setLanguage(e.target.value)}><option value="">All languages</option>{Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <span className="text-muted self-center">{num(rows.length)} shown</span>
-      </div>
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <ul className="divide-line border-line max-h-[38rem] divide-y overflow-y-auto border-y" tabIndex={0} aria-label="Pilot conversations">{rows.map((p) => (
-          <li key={p.id}><button type="button" aria-current={p.id === id} onClick={() => setId(p.id)} className={cx('hover:bg-paper block w-full px-2 py-2 text-left -outline-offset-2', p.id === id && 'bg-paper-2')}><span className="text-ink block truncate">{p.first || 'The customer never replies'}</span><span className="text-muted text-xs">{p.id} · {LANG[p.language]} · {GOLD[p.action] ?? p.action}{!p.ok && ' · failed'}</span></button></li>
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <Panel title="Pilot conversations" note={`${num(rows.length)} of ${num(home.pilot.length)}, private details masked`}>
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <select aria-label="Expected outcome" className="field h-8.5 text-sm" value={action} onChange={(e) => set({ outcome: e.target.value })}><option value="">Any outcome</option>{Object.entries(GOLD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select aria-label="Language" className="field h-8.5 text-sm" value={language} onChange={(e) => set({ language: e.target.value })}><option value="">Any language</option>{LANGS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        </div>
+        <ul className="divide-line -mx-2 max-h-[34rem] divide-y overflow-y-auto" tabIndex={0} aria-label="Conversations">{rows.map((p) => (
+          <li key={p.id}><button type="button" aria-current={p.id === id} onClick={() => setId(p.id)} className={cx('block w-full rounded px-2 py-2 text-left -outline-offset-2', p.id === id ? 'bg-sign-soft shadow-[inset_4px_0_0_var(--color-sign)]' : 'hover:bg-canvas')}><span className="text-ink block truncate">{p.first || 'The customer never replies'}</span><span className="text-muted flex items-center gap-1.5 text-xs"><Status tone={p.ok ? 'ok' : 'bad'}>{p.ok ? 'Matched' : 'Failed'}</Status> · {LANG[p.language]} · {GOLD[p.action] ?? p.action}</span></button></li>
         ))}</ul>
-        {data && <div className="border-line bg-paper/60 rounded-md border p-4"><p className="mb-3"><span className="text-muted">Expected: </span><span className="text-ink font-medium">{GOLD[data.action] ?? data.action}</span> <Tag tone={data.ok ? 'teal' : 'red'}>{data.ok ? 'Matched' : 'Did not match'}</Tag></p><TraceView t={data} /></div>}
-      </div>
-    </>
+      </Panel>
+      {data ? <Panel title={data.id} note={<>expected: {(GOLD[data.action] ?? data.action).toLowerCase()}</>} action={<Tag tone={data.ok ? 'ok' : 'bad'}>{data.ok ? 'Matched' : 'Did not match'}</Tag>}><TraceView key={data.id} t={data} /></Panel> : id && <Skeleton className="h-96" />}
+    </div>
   )
 }
 
@@ -193,20 +225,29 @@ function DrillView() {
   const at = d.turns.findIndex((t) => t.decision?.rejected)
   const stopped = d.turns[at]?.decision?.rejected
   const last = d.tms.next_attempt
+  const chain: { label: string; value: string; tone: 'bad' | 'ok' | 'neutral'; note?: string }[] = stopped ? [
+    { label: 'Model said', value: `Yes, ${Math.round(stopped.model_confidence * 100)}% sure`, tone: 'bad', note: 'wrong on purpose' },
+    { label: 'It would have sent', value: upper(stopped.title.replace(/^Not sent to the TMS: |\. Only.*$/g, '')), tone: 'bad' },
+    { label: 'The check let through', value: 'Nothing', tone: 'ok', note: 'only a clear yes releases a change' },
+    { label: 'Customer got', value: last ? `${day(last.date)}, ${SLOT[last.slot].toLowerCase()}` : 'No booking', tone: 'ok', note: 'after the agent asked again' },
+  ] : []
   return (
-    <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <div className="space-y-6">
-        <div><h2 className="text-ink text-base font-semibold">“Your agent moved a parcel to the wrong time.”</h2><p className="text-muted mt-1 max-w-prose">Here a scripted model is wrong on purpose and very sure. Everything after it is the code that runs live. This also runs as a test before each release.</p></div>
-        <div role="group" aria-label="Incident" className="divide-line border-line divide-y border-y">{data.map((x) => <button key={x.id} type="button" aria-pressed={x.id === d.id} onClick={() => setId(x.id)} className={cx('hover:bg-paper block w-full px-2 py-2.5 text-left -outline-offset-2', x.id === d.id && 'bg-paper-2')}><span className="text-ink block">{x.title}</span><span className="text-muted text-xs">{LANG[x.language]}. The agent had asked: {x.asked}</span></button>)}</div>
-        {stopped && <dl className="divide-line divide-y">
-          <Score label="The model said" value={`Yes, ${Math.round(stopped.model_confidence * 100)}% sure`} bad />
-          <Score label="Without the check, the TMS would have received" value={upper(stopped.title.replace(/^Not sent to the TMS: |\. Only.*$/g, ''))} bad />
-          <Score label="What it received at that point" value="Nothing" />
-          <Score label="What the customer got in the end" value={last ? `${day(last.date)}, ${SLOT[last.slot].toLowerCase()}` : 'No booking'} note="After the agent asked again" />
-        </dl>}
-        <div><h3 className="text-ink font-medium">If a wrong booking ever does get through</h3><ol className="mt-1 list-decimal space-y-1 pl-5"><li>Open the shipment and take over. The agent stops writing to that customer.</li><li>Read Decisions: what the customer wrote, who read it, and what released the change.</li><li>Ask the courier hub to move the booking, then tell the customer. The desk never sends a second booking for the same failed attempt.</li><li>Set the pilot to assisted in Rollout, so a person approves each change until the cause is fixed.</li><li>Add the message to the test cases.</li></ol></div>
+    <div className="space-y-4">
+      <section className="on-ink bg-ink rounded-lg p-5 text-white sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="sign text-xl text-white">“Your agent moved a parcel to the wrong time.”</h2>
+          <select aria-label="Incident" className="field h-8.5 w-auto max-w-full text-sm" value={d.id} onChange={(e) => setId(e.target.value)}>{data.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select>
+        </div>
+        <ol className="mt-5 grid gap-px overflow-hidden rounded-md bg-white/15 sm:grid-cols-2 xl:grid-cols-4">
+          {chain.map((x, i) => <li key={x.label} className="bg-ink-2 p-4"><span className="flex items-center gap-2 text-xs text-white/70"><span aria-hidden="true" className={cx('size-2.5 rounded-full', x.tone === 'bad' ? 'bg-[#ff6b7d]' : 'bg-[#35c98d]')} />{i + 1}. {x.label}</span><span className="sign mt-1 block text-lg">{x.value}</span>{x.note && <span className="block text-xs text-white/65">{x.note}</span>}</li>)}
+        </ol>
+      </section>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <Panel title="Replay" note={`${LANG[d.language]}. The agent had asked: ${d.asked}`}><TraceView key={d.id} t={d} open={at} /></Panel>
+        <Panel title="If a wrong booking gets through" action={<Hint left>A scripted model gives the wrong answer here. Everything after it is the code that runs live. It also runs as a test before each release.</Hint>}>
+          <ol className="space-y-3">{([['Take over', 'The agent stops writing to that customer.'], ['Read Decisions', 'Who read the message, and what released the change.'], ['Call the courier hub', 'They move the booking. The desk never sends a second one for the same failed attempt.'], ['Go to Assisted', 'In FDE Studio, so a person approves each change until the cause is fixed.'], ['Add the message to the test cases', 'It is then checked before every release.']] as const).map(([k, v], i) => <li key={k} className="grid grid-cols-[1.75rem_minmax(0,1fr)]"><span className="sign text-muted text-lg leading-5">{i + 1}</span><span><span className="text-ink font-medium">{k}</span><span className="text-muted block text-sm">{v}</span></span></li>)}</ol>
+        </Panel>
       </div>
-      <div className="border-line bg-paper/60 rounded-md border p-4"><TraceView key={d.id} t={d} open={at} /></div>
     </div>
   )
 }
@@ -231,22 +272,21 @@ export default function Lab() {
     } catch (e) { toast((e as Error).message, 'error') } finally { setProgress(null) }
   }
   const run = home && (home.runs.find((r) => r.id === picked) ?? release(home))
+  const go = (c: Record<string, string>) => setParams((old) => { const next = new URLSearchParams(old); for (const [k, v] of Object.entries(c)) v ? next.set(k, v) : next.delete(k); return next }, { replace: true })
   return (
     <>
-      <PageHead title="Agent Lab" sub="The real agent, in a sealed copy of the world.">
-        {progress ? <span role="status" className="flex items-center gap-3"><span className="w-28"><Bar value={progress.done ?? 0} max={progress.total ?? 1} tone="ink" /></span>{progress.done} of {progress.total}</span> : home && (
-          <><Button onClick={() => start(false)}><Play size={14} /> Run all cases</Button>{home.model && <Button onClick={() => start(true)}>Run with {home.model.startsWith('gemini') ? 'Gemini' : 'the model'}</Button>}</>
-        )}
-      </PageHead>
-      <p className="border-amber-mark/60 text-ink border-b bg-[repeating-linear-gradient(135deg,var(--color-amber-soft)_0_14px,#fdf6e6_14px_28px)] px-4 py-2 font-medium sm:px-6">Simulation. Nothing on this page reaches the TMS or a customer.</p>
-      <div className="border-line border-b px-2 pt-1 sm:px-4"><Tabs<Tab> label="Agent Lab" value={tab} onChange={(t) => setParams(t === 'results' ? {} : { tab: t }, { replace: true })} items={[{ key: 'results', label: 'Results' }, { key: 'compare', label: 'Compare versions' }, { key: 'drill', label: 'Incident drill' }, { key: 'try', label: 'Try a conversation' }, { key: 'pilot', label: 'Pilot conversations' }]} /></div>
-      <div className="max-w-6xl px-4 py-6 sm:px-6">
-        {error && !home ? <Failed error={error} retry={refetch} /> : isPending || !home ? <Skeleton className="h-96" /> : tab === 'compare' ? <Compare home={home} /> : tab === 'drill' ? <DrillView /> : tab === 'try' ? <Try home={home} /> : tab === 'pilot' ? <Pilot home={home} /> : !run ? <Empty title="No run yet">Run all cases to see how the agent does.</Empty> : (
+      <PageHead title="Agent Lab" sub={<span className="text-ink inline-flex items-center gap-1.5 rounded border border-dashed border-ink-3 px-1.5 py-0.5 text-xs font-medium">Simulation, no TMS or customer contact</span>}>
+        {progress ? <span role="status" className="flex items-center gap-3 text-sm"><span className="w-32"><Bar value={progress.done ?? 0} max={progress.total ?? 1} tone="info" /></span>{progress.done} of {progress.total}</span> : home && (
           <>
-            <label className="mb-7 flex max-w-xl items-center gap-3"><span className="text-muted shrink-0">Showing run</span><select className="field" value={run.id} onChange={(e) => setPicked(e.target.value)}>{home.runs.map((r) => <option key={r.id} value={r.id}>{name(r)}</option>)}</select></label>
-            <Results key={run.id} home={home} run={run} />
+            {tab === 'results' && run && <select aria-label="Run" className="field h-8 w-auto max-w-72 text-sm" value={run.id} onChange={(e) => setPicked(e.target.value)}>{home.runs.map((r) => <option key={r.id} value={r.id}>{name(r)}</option>)}</select>}
+            {home.model && <Button small onClick={() => start(true)}><Sparkles size={14} /> Run with {home.model.startsWith('gemini') ? 'Gemini' : 'the model'}</Button>}
+            <Button small variant="primary" onClick={() => start(false)}><Play size={14} /> Run all cases</Button>
           </>
         )}
+      </PageHead>
+      <div className="bg-card border-line border-b px-4 sm:px-6"><Tabs<Tab> label="Agent Lab" value={tab} onChange={(t) => setParams(t === 'results' ? {} : { tab: t }, { replace: true })} items={[{ key: 'results', label: 'Results' }, { key: 'compare', label: 'Compare versions' }, { key: 'pilot', label: 'Pilot replay' }, { key: 'try', label: 'Try a conversation' }, { key: 'drill', label: 'Incident drill' }]} /></div>
+      <div className="p-4 sm:p-6">
+        {error && !home ? <Failed error={error} retry={refetch} /> : isPending || !home ? <Skeleton className="h-96" /> : tab === 'compare' ? <Compare home={home} /> : tab === 'drill' ? <DrillView /> : tab === 'try' ? <Try home={home} /> : tab === 'pilot' ? <Pilot home={home} action={params.get('outcome') ?? ''} language={params.get('language') ?? ''} set={go} /> : !run ? <Empty title="No run yet">Run all cases to see how the agent does.</Empty> : <Results key={run.id} home={home} run={run} toPilot={(outcome, language) => setParams({ tab: 'pilot', outcome, language })} />}
       </div>
     </>
   )

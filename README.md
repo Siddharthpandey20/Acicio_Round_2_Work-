@@ -2,7 +2,7 @@
 
 When a cash-on-delivery attempt fails, this agent writes to the customer in English, Hindi, Hinglish or Tamil, finds out what went wrong, gets a clear yes to one exact change, and writes it to Dellivery's TMS. The operations desk sees every conversation, why the agent did what it did, and can take over at any point.
 
-![Overview](docs/img/overview.png)
+![Landing page](docs/img/landing.webp)
 
 _Screenshots of the app running locally on a stand-in for the TMS, without a model key. Customer replies are invented demo replies. Names are masked by the app._
 
@@ -10,7 +10,7 @@ _Screenshots of the app running locally on a stand-in for the TMS, without a mod
 |---|---|
 | Live app | <https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws> |
 | Public demo | [`/demo`](https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/demo): chat as a customer on a test parcel and see each decision and TMS receipt |
-| Operations desk | `/` behind a passcode: queue, disputes, Recovery Intelligence, Agent Lab, Playbooks, FDE Studio |
+| Operations desk | [`/overview`](https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/overview), behind a passcode: queue, disputes, Recovery Intelligence, Agent Lab, Playbooks, FDE Studio |
 | Evaluator API | `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages`, no login |
 
 ## What it does that a chatbot does not
@@ -23,11 +23,11 @@ _Screenshots of the app running locally on a stand-in for the TMS, without a mod
 6. **Priority shows its points.** The queue ranks by recorded facts, each with its points. No predictions.
 7. **Numbers keep their meaning.** Contacted, resolved, re-attempt scheduled, delivered and returned are separate counts. Estimates and demo data are labelled.
 
-| Shipment, with each decision | TMS receipt |
+| Overview | Queue, with one shipment open for inspection |
 |---|---|
-| ![Shipment with decisions](docs/img/shipment.png) | ![Receipt](docs/img/receipt.png) |
-| **Queue, with the reason for each rank** | **Public demo** |
-| ![Queue](docs/img/queue.png) | ![Demo](docs/img/demo.png) |
+| ![Overview](docs/img/overview.webp) | ![Queue](docs/img/queue.webp) |
+| **Shipment, with its TMS receipt** | **Public demo** |
+| ![Shipment with receipt](docs/img/shipment.webp) | ![Demo](docs/img/demo.webp) |
 
 ## Three tools for a real rollout
 
@@ -39,9 +39,11 @@ _Screenshots of the app running locally on a stand-in for the TMS, without a mod
 
 | Disputed attempt | Recovery Intelligence |
 |---|---|
-| ![Dispute](docs/img/dispute.png) | ![Recovery Intelligence](docs/img/intelligence.png) |
-| **Agent Lab: a misread message, and why nothing was booked** | **FDE Studio: pre-deployment checks** |
-| ![Incident drill](docs/img/drill.png) | ![FDE Studio](docs/img/studio.png) |
+| ![Dispute](docs/img/dispute.webp) | ![Recovery Intelligence](docs/img/intelligence.webp) |
+| **Agent Lab: test results by language and outcome** | **Incident drill: a misread message, and why nothing was booked** |
+| ![Agent Lab](docs/img/lab.webp) | ![Incident drill](docs/img/drill.webp) |
+| **Playbooks: one workflow per brand** | **FDE Studio: rollout and integration checks** |
+| ![Playbooks](docs/img/playbooks.webp) | ![FDE Studio](docs/img/studio.webp) |
 
 ## Status of the language model
 
@@ -86,4 +88,5 @@ The pack's conversations are templated and the hard cases are failures we found 
 - [Architecture](ARCHITECTURE.md)
 - [Discovery: data findings, decisions, open questions, rollout](docs/discovery.md)
 - [Walkthrough: problem to deployment, lessons, and a client role-play](docs/WALKTHROUGH.md)
+- [Design: identity, structure and sources](docs/DESIGN.md)
 - [Deployment, checks and rollback](docs/DEPLOYMENT.md)
