@@ -17,11 +17,13 @@ def play(*turns, reason=NOT_READY, language="en"):
     [
         ("en", "I don't want it", x)
         for x in ("cancel the return", "stop the return", "no return needed", "ok i'll take it", "ok i will keep it", "yes i will accept the parcel", "ok bring it", "ok send",
-                  "right now I am in office", "good question", "ok give me 5 min", "if my money is returned then ok", "who said return", "yeah right")
+                  "right now I am in office", "good question", "ok give me 5 min", "if my money is returned then ok", "who said return", "yeah right",
+                  "ok confirm my order", "proceed to delivery", "ok i am home", "ok waiting", "refuse the return", "ok so", "can you do that")
     ]
     + [
         ("hinglish", "nahi chahiye", x)
-        for x in ("bilkul nahi", "haan bhejo", "theek hai le aao", "haan le lenge", "wapas mt kro", "return cancel karo", "haan bolo", "wapas kyun", "haan papa se baat karke batata hoon")
+        for x in ("bilkul nahi", "haan bhejo", "theek hai le aao", "haan le lenge", "wapas mt kro", "return cancel karo", "haan bolo", "wapas kyun", "haan papa se baat karke batata hoon",
+                  "delivery kardo", "ok parcel do mujhe", "haan ghar pe rahunga", "vapas na karo", "na ji")
     ]
     + [("hi", "नहीं चाहिए", x) for x in ("बिल्कुल नहीं", "हां ले लूंगा", "ठीक है ले आओ")]
     + [("ta", "vendam", x) for x in ("seri illa", "return pannadhinga", "seri vangikaren", "seri appuram solren")]
@@ -43,7 +45,7 @@ def test_a_clear_return_is_still_one_question(language, first, answer):
 
 @pytest.mark.parametrize(
     "language, first, answer",
-    [("en", "tomorrow evening", x) for x in ("not fine", "cant confirm", "dont confirm yet", "don't book it", "yeah right", "yes send to different address", "ok let me see")]
+    [("en", "tomorrow evening", x) for x in ("not fine", "cant confirm", "dont confirm yet", "don't book it", "yeah right", "yes send to different address", "ok let me see", "ok 17", "yes 11 to 1", "sure switch day")]
     + [("hinglish", "kal shaam ko", x) for x in ("bilkul nahi", "confirm mat karna", "theek hai rehne do", "haan shayad", "ha ha ha")]
     + [("hi", "कल शाम को", "बिल्कुल नहीं"), ("ta", "naalai maalai", "seri illa"), ("ta", "நாளை மாலை", "சரி வராது")],
 )  # fmt: skip
@@ -65,6 +67,9 @@ def test_a_third_unclear_answer_goes_to_a_person():
         ("tomorrow morning no, evening yes", "evening"),
         ("i work at night so tomorrow morning is best", "morning"),
         ("tomorrow 10-12", "morning"),
+        ("exam tomorrow morning so come in afternoon", "afternoon"),
+        ("leaving tonight so come tomorrow morning", "morning"),
+        ("last evening nobody came, come tomorrow afternoon", "afternoon"),
     ],
 )
 def test_the_time_they_asked_for(text, slot):
@@ -77,12 +82,12 @@ def test_a_day_they_are_out_is_not_the_day_they_want():
     assert booked[0]["date"] == "2026-12-16"
 
 
-@pytest.mark.parametrize("text", ["near shivaji nagar stop", "opp KSRTC stop", "रुको", "dont bother calling, just deliver tomorrow evening", "please stop calling my office, call my mobile", "stop delaying and deliver"])  # fmt: skip
+@pytest.mark.parametrize("text", ["near shivaji nagar stop", "opp KSRTC stop", "रुको", "dont bother calling, just deliver tomorrow evening", "please stop calling my office, call my mobile", "stop delaying and deliver", "stop asking and just deliver", "mera whatsapp band hai call karo", "remove my name from the parcel and write my wife's name"])  # fmt: skip
 def test_stop_is_for_good_so_it_must_be_meant(text):
     assert "opt-out" not in play(text, reason="ADDRESS_ISSUE")["writes"]
 
 
-@pytest.mark.parametrize("text", ["STOP", "please stop", "msg panna vendam", "msg mt kro", "बंद करो यह सब", "take me off your list", "மெசேஜ் பண்ணாதீங்க"])  # fmt: skip
+@pytest.mark.parametrize("text", ["STOP", "please stop", "msg panna vendam", "msg mt kro", "बंद करो यह सब", "take me off your list", "மெசேஜ் பண்ணாதீங்க", "STOPP", "no more notifications", "not interested in your messages", "मैसेज ना करें"])  # fmt: skip
 def test_stop_is_understood_in_every_language(text):
     assert play(text)["writes"] == ["opt-out"]
 
@@ -209,3 +214,26 @@ def test_call_me_first_reaches_the_courier_after_approval(pilot, mock):  # noqa:
     engine.handle(A(1), "Yes, please call me before coming")
     assert approve(pilot, pid) == 200 and cases.get(A(1))["flags"]["call_first"]
     assert rollout.current()["mode"] == "assisted" and writes(mock, 1) == ["reattempt"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "of course",
+        "zaroor",
+        "ok great, thanks a lot",
+        "yes 6 pm",
+        "yes, tuesday 15 dec",
+        "haan ghar pe rahunga",
+    ],
+)
+def test_ordinary_ways_to_agree_are_not_asked_again(answer):
+    assert play("tomorrow evening", answer)["writes"] == ["reattempt"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["ok pay on delivery", "yes payment on delivery", "yes but i prefer cash", "haan delivery pe payment"],
+)
+def test_paying_at_the_door_is_not_a_switch_to_prepaid(answer):
+    assert not play("I will pay online", answer, reason="COD_NOT_READY")["writes"]

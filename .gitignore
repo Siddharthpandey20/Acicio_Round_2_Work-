@@ -17,3 +17,4 @@ build/
 ndr_events.jsonl
 data/raw/
 test-results/
+*.tsbuildinfo

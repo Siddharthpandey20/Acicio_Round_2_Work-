@@ -358,7 +358,7 @@ function Story({ s, open }: { s: Shipment; open: (t: Tab) => void }) {
   const quote = wish ? (s.messages.filter((m) => m.sender === 'customer' && m.at <= wish.at).at(-1) ?? last) : last
   const r = s.receipts[0]
   const tms: [string, string, string] = !r
-    ? ['Nothing sent yet', s.state === 'CONFIRMING_ACTION' ? 'Waiting for the customer to say yes' : 'No change without a clear yes', 'text-muted']
+    ? ['Nothing sent yet', s.proposal?.status === 'open' ? 'Waiting for a person to decide' : s.state === 'CONFIRMING_ACTION' ? 'Waiting for the customer to say yes' : 'No change without a clear yes', 'text-muted']
     : r.status === 'accepted'
       ? [`${ACTION[r.kind]} accepted`, r.resolved_at ? `TMS answered ${since(r.resolved_at)}` : 'Confirmed by the TMS', r.kind === 'rto' ? 'text-red' : 'text-teal']
       : r.status === 'pending'
@@ -437,7 +437,7 @@ export function Workspace() {
           <div className="p-4 sm:px-5">
             {tab === 'decisions' ? <Decisions items={s.decisions} /> : tab === 'receipts' ? <Receipts items={s.receipts} /> : tab === 'dispute' && s.dispute ? <DisputePanel s={s} run={run} busy={busy} /> : tab === 'timeline' ? <Timeline events={[...s.timeline].reverse()} /> : (
               <>
-                {s.pending && <div className="border-amber-mark/50 bg-amber-soft/60 mb-4 rounded-md border px-3 py-2"><p className="text-amber text-xs font-medium">{s.state === 'ACTION_PENDING' ? 'Confirmed by the customer, waiting for the TMS' : s.state === 'CONFIRMING_ACTION' ? 'Waiting for the customer to say yes' : 'Collected so far'}</p>{pendingText(s.pending).map((t) => <p key={t} className="text-ink mt-0.5">{t}</p>)}</div>}
+                {s.pending && <div className="border-amber-mark/50 bg-amber-soft/60 mb-4 rounded-md border px-3 py-2"><p className="text-amber text-xs font-medium">{s.state === 'ACTION_PENDING' ? 'Confirmed by the customer, waiting for the TMS' : s.proposal?.status === 'open' ? 'Waiting for a person to decide' : s.state === 'CONFIRMING_ACTION' ? 'Waiting for the customer to say yes' : 'Collected so far'}</p>{pendingText(s.pending).map((t) => <p key={t} className="text-ink mt-0.5">{t}</p>)}</div>}
                 {s.outcomes.length > 0 && <ul className="mb-4 space-y-1">{s.outcomes.map((o) => <li key={o} className="text-ink flex items-start gap-2 font-medium"><Check size={16} className={cx('mt-0.5 shrink-0', o === 'RTO_CONFIRMED' ? 'text-red' : 'text-teal')} />{OUTCOME[o].label}{o === 'REATTEMPT_SCHEDULED' && s.booking && `: ${slotText(s.booking)}. Delivery not reported yet.`}</li>)}</ul>}
                 <Details s={s} />
               </>

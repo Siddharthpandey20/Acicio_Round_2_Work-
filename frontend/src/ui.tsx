@@ -119,7 +119,7 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
     onChange(items[next].key)
   }
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto">
+    <div role="tablist" aria-label={label} className="flex overflow-x-auto">
       {items.map((it, i) => (
         <button
           key={it.key}
@@ -131,7 +131,7 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
           onKeyDown={(e) => move(e, i)}
           onClick={() => onChange(it.key)}
           className={cx(
-            'flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm whitespace-nowrap -outline-offset-2',
+            'flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-[0.5625rem] text-sm whitespace-nowrap -outline-offset-2',
             value === it.key ? 'border-ink text-ink font-medium' : 'text-muted hover:text-ink border-transparent',
           )}
         >

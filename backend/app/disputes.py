@@ -19,6 +19,7 @@ CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
         None,
         _(
             r"\b(?:nobody|no body|no one|no-one|noone|no (?:rider|courier|delivery (?:boy|person|guy|man|agent)))\b(?:\s+\w+){0,3}\s+(?:came|come|visited|showed|arrived|attempted|turned up|reached|knocked|rang)"
+            r"|\b(?:courier|rider|driver|he|boy) never (?:turned|showed) up|(?:koi|rider)\s+(?:bhi\s+)?(?:nahi|nhi)\s+pah?u\w+|कोई\s+\S*\s*(?:देने\s+)?नहीं\s+आया|டெலிவரி\s+\S+\s+வரல"
             r"|\b(?:he|she|they|you|you guys|rider|courier|driver|(?:delivery\s*)?(?:boy|person|guy|man|agent)|and)\s+(?:has |have )?(?:never|did not|didn'?t|hasn'?t|haven'?t|has not|have not)\s+(?:even\s+)?(?:came|come|attempted|attempt|visited|visit|arrived|arrive|showed up|show up|reached|ring|knock)\b"
             r"|^\W*(?:never|did not|didn'?t)\s+(?:even\s+)?(?:came|come|attempted|attempt|visited|visit|arrived|showed up|show up)\b|(?:there was |there were )?no (?:delivery )?attempts?\b|(?:fake|false) (?:delivery )?(?:attempt|remark|update|status)"
             rf"|{_WHO}\s+(?:bhi\s+|to\s+|toh\s+)?a+y[aie]\s+(?:hi\s+)?{_NO}|{_WHO}\s+(?:ne\s+)?(?:bhi\s+)?(?:delivery\s+)?{_NO}\s+(?:a+y[aie]|ki)\b|\bna\s+koi\s+a+ya"
@@ -32,7 +33,7 @@ CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
         _(
             r"\b(?:i|we|someone|somebody|my (?:mother|father|wife|husband|mom|dad|son|daughter|family|brother|sister))\s+(?:was|were|have been|had been)\s+(?:\w+\s+){0,2}(?:at\s+)?home\b(?! when| late|less| but)|^\W*was (?:at )?home\b|\b(?:i|we) waited\b.{0,20}\bhome\b"
             r"|\b(?:i|we)\s*(?:am|'m|are)\s+(?:at\s+)?home\s+(?:all|the whole|whole|entire|full)\b(?!.*(?:tomorrow|today|deliver))"
-            r"|ghar\s+(?:pe|par|pr)\s+(?:hi\s+)?(?:tha|thi|the)\b|घर\s+पर\s+(?:ही\s+)?(?:था|थी|थे)"
+            r"|ghar\s+(?:pe|par|pr)\s+(?:hi\s+)?(?:baith[aei]\s+)?(?:tha|thi|the)\b|घर\s+पर\s+(?:ही\s+)?(?:था|थी|थे)"
             r"|வீட்(?:டில்|ல)\s*(?:தான்\s+)?(?:\S+\s+)?இருந்தேன்|(?:நாள்\s+முழுவதும்|முழு\s+நாளும்|நாள்\s+முழுக்க)\s+(?:நான்\s+)?வீட்டில்(?!\s+இருப்ப)|veetla\s+(?:dhan|than)\s+irundhen"
         ),
     ),
@@ -40,7 +41,8 @@ CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
         "Nobody called",
         {"CUSTOMER_NOT_REACHABLE"},
         _(
-            r"\b(?:nobody|no one|noone|no-one)\s+(?:even\s+)?(?:called|rang|phoned)|(?:never|not|didn'?t|haven'?t)\s+(?:even\s+)?(?:got|get|gotten|received?|have)\s+(?:any\s+|a\s+)?(?:phone\s+)?calls?\b|(?:no|zero) (?:missed )?calls? (?:came|received|from|also|at all)|\bgot no (?:phone )?calls?"
+            r"\b(?:nobody|no one|noone|no-one)\s+(?:even\s+)?(?:called|rang|phoned)|(?:never|not|didn'?t|haven'?t)\s+(?:even\s+)?(?:got|get|gotten|received?|have)\s+(?:any\s+|a\s+)?(?:phone\s+)?calls?\b|(?:no|zero) (?:missed )?calls? (?:came|received|from|also|at all)|\bgot no (?:phone )?calls?|phone (?:never|didn'?t|did not) r[ai]ng"
+            r"|(?:ek|koi) (?:bhi )?(?:missed )?call (?:bhi )?(?:nahi|nhi) (?:hai|mila)|call\s+(?:kooda\s+)?varala"
             r"|\b(?:he|she|they|you|rider|courier|driver|(?:delivery\s*)?(?:boy|person|guy|man|agent)|and)\s+(?:never|did not|didn'?t|has not|hasn'?t)\s+(?:even\s+)?(?:called|call|rang|ring|phoned?)\b|phone was on\b"
             rf"|(?:koi|ek)\s+(?:bhi\s+)?(?:call|phone)\s+(?:bhi\s+)?{_NO}\s+a+(?:ya|yi)|kisi\s+ne\s+(?:bhi\s+)?(?:call|phone)\s+{_NO}|\bna\s+(?:call|phone)\s+a+(?:ya|yi)|(?:कोई|एक\s+भी)\s+(?:कॉल|फोन|फ़ोन)\s+(?:भी\s+)?नहीं\s+आ|किसी\s+ने\s+(?:भी\s+)?(?:कॉल|फोन|फ़ोन)\s+नहीं"
             r"|(?:போன்|அழைப்பு|கால்)\s+(?:எதுவும்\s+)?(?:வரவில்லை|வரல|வரவே\s+இல்ல|பண்ணல|பண்ணவில்லை)|(?:call|phone)\s+(?:varala|varave\s+illa|pannala)"
@@ -51,7 +53,7 @@ CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
         {"CUSTOMER_REFUSED"},
         _(
             r"\b(?:i|we)?\s*(?:have\s+)?(?:never|did not|didn'?t|have not|haven'?t)\s+(?:refused?|reject(?:ed)?|decline[d]?|say no|said no|cancel(?:led|ed)?|(?:say|said) (?:i )?(?:don'?t|do not|didn'?t) want)\b(?!\s+without)|who (?:said|told) (?:you )?(?:that )?i (?:refused|rejected|cancel\w*|don'?t want)"
-            rf"|(?:maine|mene|maene|humne)\s+(?:to\s+|toh\s+|kabhi\s+|kab\s+)*(?:mana|refuse|reject|cancel)\s+(?:hi\s+|to\s+|bhi\s+)?(?:{_NO}|kab)\s*(?:kiya|ki|kia)?|(?:maine|mene|humne)\s+(?:{_NO}|kab)\s+(?:mana|refuse|reject)|(?:maine|mene|humne)\s+kab\s+mana"
+            rf"|(?:maine|mene|maene|humne)\s+(?:to\s+|toh\s+|kabhi\s+|kab\s+)*(?:mana|refuse|reject|cancel)\s+(?:hi\s+|to\s+|bhi\s+)?(?:{_NO}|kab)\s*(?:kiya|ki|kia)?|(?:maine|mene|humne)\s+(?:{_NO}|kab)\s+(?:mana|refuse|reject)|(?:maine|mene|humne)\s+kab\s+mana|(?:maine|mene|humne)\s+.{0, 20}ink?aa?r\s+(?:nahi|nhi)"
             r"|मैंने\s+(?:कभी\s+|तो\s+)?(?:मना|रद्द|कैंसल)\s+(?:ही\s+)?(?:नहीं|कब)\s*किया|मैंने\s+कब\s+मना"
             r"|நான்\s+(?:மறுக்கவில்லை|வேண்டாம்\s*(?:என்று|னு|ன்னு)\s+சொல்ல(?:வில்லை|ல|லை))|refuse\s+pannala|vendam\s?n?nu\s+sollala"
         ),
@@ -76,8 +78,8 @@ CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
         "The address was correct",
         {"ADDRESS_ISSUE"},
         _(
-            r"\b(?:my\s+|the\s+|this\s+)?address\s+(?:is|was)\s+(?:given\s+)?(?:absolutely |completely |perfectly |already |totally )?(?:correct(?:ly)?|right|fine|complete|perfect|full|ok|okay)\b|nothing\s+(?:is\s+)?wrong\s+(?:with|in)\s+(?:my\s+|the\s+)?address|gave (?:the |my )?(?:full|correct|complete|right) address|same address\b.*\balways"
-            r"|(?:address|pata)\s+(?:to\s+|toh\s+|bilkul\s+|ekdum\s+)*(?:sahi|theek|thik|poora|pura)\s+(?:hai|h|tha|hi|diya)\b|(?:पता|एड्रेस)\s+(?:तो\s+|बिल्कुल\s+|एकदम\s+)*(?:सही|ठीक|पूरा)\s+(?:है|था|ही)|முகவரி\s+(?:\S+\s+)?(?:சரியா|சரி\s*தான்)|address\s+correct\s+(?:dhan|than)"
+            r"\b(?:my\s+|the\s+|this\s+)?address\s+(?:is|was)\s+(?:given\s+)?(?:absolutely |completely |perfectly |already |totally )?(?:correct(?:ly)?|right|fine|complete|perfect|full|ok|okay)\b|nothing\s+(?:is\s+)?wrong\s+(?:with|in)\s+(?:my\s+|the\s+)?address|address\s+(?:me|mein)\s+(?:koi\s+)?galti\s+(?:nahi|nhi)|gave (?:the |my )?(?:full|correct|complete|right) address|same address\b.*\balways"
+            r"|(?:address|pata)\s+(?:to\s+|toh\s+|bilkul\s+|ekdu?a?m\s+)*(?:sahi|theek|thik|poora|pura)\s+(?:hai|h|tha|hi|diya)\b|(?:पता|एड्रेस)\s+(?:तो\s+|बिल्कुल\s+|एकदम\s+)*(?:सही|ठीक|पूरा)\s+(?:है|था|ही)|முகவரி\s+(?:\S+\s+)?(?:சரியா|சரி\s*தான்)|address\s+correct\s+(?:dhan|than)"
         ),
     ),
 }
@@ -85,6 +87,7 @@ CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
 _AGREES = _(
     r"\bi (?:was not|wasn'?t) (?:at )?home|phone (?:was|is) (?:switched )?off|(?:missed|could not take|couldn'?t take|did not pick|didn'?t pick)\s+(?:\w+\s+){0,2}call|ghar (?:pe|par) nahi (?:tha|thi)|collect|pick\s*up|घर पर नहीं (?:था|थी)|வீட்டில் இல்லை"
     r"|^\W*if\b|^\W*(?:did|was|were|is|has)\b.*\?|\?\s*$|\bkya\W*$|(?:right|correct|sahi|theek)\b.*\b(?:but|lekin|par)\b.*(?:missing|wrong|galat|nahi)"
+    r"|address\b.*\b(?:except|bas|sirf|ya nahi|missing|add karo)\b|ghar (?:pe|par|pr) (?:tha|thi|the) (?:nahi|nhi)|\bso rah[aei]\b|सो रह|sleeping|asleep|home\s?town|cancel in time|nobody told"
 )
 _ASKS_BACK = _(r"who (?:said|told)|kab|कब")  # "when did I refuse?" is a claim put as a question
 DECISIONS = {
@@ -206,7 +209,7 @@ def evidence(case: dict, shipment: dict | None) -> list[dict]:
     out.append(
         {
             "item": "Shipment history", "have": bool(events), "source": "TMS, shipment", "at": failed[-1].get("at") if failed else None,
-            "shows": f"{len(events)} events, {len(failed)} failed deliver{'y' if len(failed) == 1 else 'ies'}. The NDR counts attempt {carrier['attempt_no']}.",
+            "shows": f"{len(events)} events, {len(failed)} failed deliver{'y' if len(failed) == 1 else 'ies'}. The NDR counts attempt {carrier['attempt_no']}",
             "limit": "Fewer failures on record than attempts counted." if len(failed) < (carrier["attempt_no"] or 1) else "Counts agree.",
         }
     )  # fmt: skip

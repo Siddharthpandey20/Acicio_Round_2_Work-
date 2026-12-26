@@ -207,9 +207,9 @@ MONTHS = [
     rx("nov", "november", "नवंबर", "நவம்பர்"), rx("dec", "december", "दिसंबर", "டிசம்பர்"),
 ]  # fmt: skip
 SLOT_WORDS = {
-    "morning": rx("morning", "mornings", "mrng", "mng", "morng", "mrg", "subah", "subha", "savere", "forenoon", "before noon", "first half", "kalaila", "सुबह", "सवेरे", "காலை", "kaalai", "kaalaila", "kalaila"),
-    "afternoon": rx("afternoon", "(?<!before )noon", "second half", "dopahr", "dopahar", "dopehar", "dophar", "dupahar", "lunch", "दोपहर", "दुपहर", "மதியம்", "மதிய", "பிற்பகல்", "mathiyam", "madhiyam"),
-    "evening": rx("evening", "eve", "evng", "evening's", "shaam", "sham", "night", "tonight", "raat", "शाम", "रात", "மாலை", "இரவு", "சாயங்கால", "சாயந்திர", "சாயந்தர", "maalai", "malai", "saa?ya(?:ng|n)al\\w*", "sayangalam"),
+    "morning": rx("morning", "mornings", "mrng", "mng", "morng", "mrg", "subah", "subha", "savere", "forenoon", "before noon", "before lunch", "first half", "kalaila", "सुबह", "सवेरे", "காலை", "kaalai", "kaalaila", "kalaila"),
+    "afternoon": rx("afternoon", "(?<!before )noon", "second half", "dopahr", "dopahar", "dopehar", "dophar", "dupahar", "(?<!before )lunch", "दोपहर", "दुपहर", "மதியம்", "மதிய", "பிற்பகல்", "mathiyam", "madhiyam"),
+    "evening": rx("(?<!before )(?<!last )evening", "(?<!before )eve", "evng", "evening's", "shaam", "sham", "night", "tonight", "raat", "शाम", "रात", "மாலை", "இரவு", "சாயங்கால", "சாயந்திர", "சாயந்தர", "maalai", "malai", "saa?ya(?:ng|n)al\\w*", "sayangalam"),
 }  # fmt: skip
 ANYTIME = rx("any time", "anytime", "kabhi bhi", "kisi bhi time", "whenever", "कभी भी", "किसी भी समय", "எப்போது வேண்டுமானாலும்", "எப்ப வேணா")  # fmt: skip
 # Words that push the date or slot before them out of consideration.
@@ -331,21 +331,31 @@ def _calendar(pos: int, day: int, month: int, today: date) -> list[tuple[int, da
 
 
 EXCEPT_BEFORE = rx("except", "other than", "apart from", "but not", "anything but")
-EXCEPT_AFTER = rx("ke alawa", "ke siwa", "chhod kar", "chhodkar", "chod kar", "chodkar", "के अलावा", "के सिवा", "छोड़कर", "தவிர")  # fmt: skip
+EXCEPT_AFTER = rx("ke alawa", "ke siwa", "ke badle", "ke bajaye?", "ki jagah", "se pehle", "se pahle", "के बजाय", "के बदले", "की जगह", "से पहले", "chhod kar", "chhodkar", "chod kar", "chodkar", "के अलावा", "के सिवा", "छोड़कर", "தவிர")  # fmt: skip
 # English puts the day on either side: "tomorrow is not possible", "not possible tomorrow".
 EITHER_SIDE = re.compile(r"not (?!possible|good|there|around)|won|will|can|busy|be out|out of")
 WAS_AWAY = re.compile(
     r"(?<![a-z])(?:wasn't|wasnt|was not|weren't|were not|couldn't|could not|was)(?![a-z])|(?:nahi|nahin|nhi) (?:tha|thi)(?![a-z])|नहीं (?:था|थी)"
 )
 ENGLISH_NOT = re.compile(
-    r"(?<![a-z])(?:don't|dont|do not) (?:deliver|come|send|bring)|(?<![a-z])not (?=(?:today|tomorrow|day after|in the|morning|evening|afternoon))"
+    r"(?<![a-z])(?:don't|dont|do not) (?:deliver|come|send|bring)|(?<![a-z])not (?=(?:today|tomorrow|day after|in the|on|morning|evening|afternoon|monday|tuesday|wednesday|thursday|friday|saturday))"
 )
 REACH = 34  # characters a negation can stand away from the day it rules out
+
+
+ELSEWHERE = re.compile(
+    r"(?<![a-z])(?:order(?:ed)?\s+(?:it\s+|this\s+)?on|leaving|travell?ing|flying|last\s+(?:evening|night|week|time)|yesterday|(?:bahar|baahar)\s+(?:hoon|hu|hun|hai|ja\w*))(?![a-z])|बाहर\s+(?:हूं|जा)"
+)
+BUSY = re.compile(
+    r"(?<![a-z])(?:meeting|exam|interview|function|wedding|appointment|kaam\s+hai|(?:morning|evening|afternoon)\s+is\s+(?:bad|not\s+good|busy|tough|difficult))(?![a-z])|मीटिंग|परीक्षा|काम\s+है|வேலை\s+இருக்க|மீட்டிங்"
+)
+SPOKEN_HOUR = {w: str(n) for n, ws in {1: "ek एक", 2: "do दो", 3: "teen तीन", 4: "char chaar चार", 5: "paanch panch पांच", 6: "chhe che छह छः", 7: "saat सात", 8: "aath आठ", 9: "nau नौ", 10: "das दस", 11: "gyarah ग्यारह", 12: "barah बारह"}.items() for w in ws.split()}  # fmt: skip
 
 
 def extract_when(folded: str, today: date) -> tuple[date | None, str | None]:
     """First date and first slot the customer is asking for, ignoring ones they rule out."""
     folded = NOT_A_TIME.sub(" ", folded)
+    folded = re.sub(r"(\S+)(?=\s+(?:baje|bje|बजे))", lambda m: SPOKEN_HOUR.get(m.group(1), m.group(1)), folded)
     day, slot, half_ruled_out = None, None, None
     for clause in CLAUSE.split(HOUR_RANGE.sub(_start_of_range, folded)):
         if not clause:
@@ -392,6 +402,12 @@ def extract_when(folded: str, today: date) -> tuple[date | None, str | None]:
                 out |= lost_days | lost_slots
         dates = [d for p, d in dates if p not in out]
         slots = [name for p, name in slots if p not in out]
+        if ELSEWHERE.search(clause):
+            dates, slots = [], []  # "I ordered on Monday", "leaving tonight": not when they want it
+        elif BUSY.search(clause):
+            if dates and slots:
+                half_ruled_out = half_ruled_out or dates[0]  # "exam tomorrow morning, come in the afternoon"
+            dates, slots = [], []
         if ENGLISH_NOT.search(clause):
             dates, slots = dates[1:], []
         day = day or (dates[0] if dates else None)
@@ -628,22 +644,25 @@ def _clean(value: str) -> str:
 MSG = r"(?:messag\w*|msg\w*|text\w*|sms|whatsapp\w*|contact\w*|notif\w*|spam\w*)"
 _OPENER = r"(?:yes|yeah|ok|okay|no|hey|hi|hello|please|pls|plz|just|i said|i told you to|sir|madam|haan|nahi|bas|bhai|arre|are)"
 STOP_WHOLE = re.compile(
-    rf"^\W*(?:{_OPENER}\W+)*(?:stop|unsubscribe|optout|opt out|opt-out)(?![a-z])"
-    r"(?!\s+(?:the\s+|my\s+)?(?:wast\w*|deliver\w*|delay\w*|order|parcel|return|rto|at|by|on|near|from|in|here|outside|and|cancel\w*|calling (?:my|the|at|on|to)|making|is|the (?!mess|msg)\w+|it from)(?![a-z]))"
+    # A short list of what may follow. "Stop asking and just deliver" is not a STOP, and STOP is for good.
+    rf"^\W*(?:{_OPENER}\W+)*(?:sto+p+|unsubscribe|optout|opt out|opt-out)(?![a-z])(?=\s*(?:$|[^\w\s]|(?:now|immediately|please|pls|plz|sir|madam|bhai|yaar|karo|kar do|kijiye|sending|bhej\w*|all this|me|pannunga|pannu|all communication)(?![a-z])|(?:the |these |all |your |any )*(?:{MSG}|send\w*)|(?:it|this|all|everything|these)\W*$))"
     r"|^\W*(?:स्टॉप|ஸ்டாப்|நிறுத்து\S*|बंद करो|band karo)(?:\s+(?:now|please|करो|karo|ye|yeh|यह|ये|sab|सब))*\W*$"
     # Only plain words before it: "near Shivaji Nagar stop" is a landmark, and STOP is for good.
-    rf"|^\W*(?:(?:{_OPENER}|now|you|u|to|i|we|want|asked|told|said|must|should|have|need|would like|it|this|these|all|everything|messages|msgs|do|and|really)\W+){{0,7}}stop\W*$"
+    rf"|^\W*(?:(?:{_OPENER}|now|you|u|to|i|we|want|asked|told|said|must|should|have|need|would like|it|this|these|all|everything|messages|msgs|do|and|really)\W+){{0,7}}sto+p+\W*$"
 )
 OPT_OUT = rx(
     rf"(?<!you )(?<!u )stop\s+(?:the\s+|these\s+|sending\s+|all\s+|me\s+|this\s+)*(?:{MSG}|send\w*|bhej\w*|bother\w*|disturb\w*|harass\w*|annoy\w*|calling(?!\s+(?:my|the|at|on|to)(?![a-z])))",
     rf"(?:do not|don't|dont)\s+want\s+(?:(?:any|more|your|these|such|further|to|get|receive|be)\s+)*{MSG}(?:\s+me)?",
     r"(?:do not|don't|dont|never|no more)\s+(?:(?:call|disturb|bother|or|and|send|me|any|more|these)\s+)*(?:messag(?:e|es|ing)|msgs?|text|texts|sms|whatsapp|contact(?!\s+(?:you|my|on|the|at)(?![a-z])))(?:\s+me)?",
-    r"quit\s+(?:messaging|texting|calling|contacting)\w*(?:\s+me)?", "leave me alone", r"(?:do not|don't|dont|stop)\s+(?:disturb|bother)\w*(?!\s+(?!me|us|again|any)\w)(?:\s+(?:me|us))?", r"take\s+(?:me|my number)\s+off",
-    "unsubscribe", "opt out", "opt me out", r"(?:remove|delete)\s+(?:me|my number|my name)(?:\s+from)?",
-    rf"{MSG}\s+(?:bhejna\s+|karna\s+)?(?:mat|mt|band)(?:\s+(?:karo|kro|kare|karna|bhejo|bhejna|kar do|kijiye))?", rf"{MSG}\s+(?:panna|pana|anuppa|anupa)\s+(?:vendam|vendaam|venam|venaam)", rf"{MSG}\s+(?:pann?a+[dt]h?[ei]+n?ga\w*|anupp?a+[dt]h?[ei]+n?ga\w*)", r"மெசேஜ்?\S*\s+(?:பண்ணாதீ\S*|பண்ண\s*(?:வேண்டாம்|வேணாம்))",
+    r"quit\s+(?:messaging|texting|calling|contacting)\w*(?:\s+me)?", "leave me alone", r"(?:do not|don't|dont|stop)\s+(?:disturb|bother)\w*(?!\s+(?!me|us|again|any)\w)(?:\s+(?:me|us))?",
+    "unsubscribe", "opt out", "opt me out", r"(?:remove|delete|take)\s+(?:me|my number|my name)(?:\s+off)?(?=\s*(?:$|[.!,;]|please|pls|now|(?:from\s+)?(?:your|this|the)\s+(?:list|system|database|record\w*|contact\w*|messag\w*|sms)))",
+    r"(?<![a-z])no(?:\s+more)?\s+(?:messages|msgs|notifications|texts|sms)(?!\s+(?:came|received|from|yet))", r"(?:do not|don't|dont)\s+(?:ever\s+)?(?:ping|message|msg|text)(?:\s+me)?", r"not\s+interested\s+in\s+(?:your\s+|these\s+|any\s+)?messag\w*",
+    rf"{MSG}\s+(?:bhejna\s+|karna\s+|krna\s+)?(?:bnd|band|bandh)\s+(?:karo|kro|kare|kar do|kr do|kijiye)", rf"{MSG}\s+(?:bhejna|karna|krna)\s+(?:chhod|chod)\w*", r"(?:मैसेज|मेसेज|एसएमएस|संदेश)\s+(?:भेजना\s+|करना\s+)?(?:बंद\s+कर\S*|ना\s+(?:करें|करो|भेजें|भेजो))",
+    r"(?:மெசேஜ|செய்தி)\S*\s+அனுப்புற\S*\s+நிறுத்து\S*", r"தொந்தரவு\s+(?:பண்ணாதீ|செய்யாதீ)\S*",
+    rf"{MSG}\s+(?:bhejna\s+|karna\s+)?(?:mat|mt)(?:\s+(?:karo|kro|kare|karna|bhejo|bhejna|kar do|kijiye))?", rf"{MSG}\s+(?:panna|pana|anuppa|anupa)\s+(?:vendam|vendaam|venam|venaam)", rf"{MSG}\s+(?:pann?a+[dt]h?[ei]+n?ga\w*|anupp?a+[dt]h?[ei]+n?ga\w*)", r"மெசேஜ்?\S*\s+(?:பண்ணாதீ\S*|பண்ண\s*(?:வேண்டாம்|வேணாம்))",
     rf"{MSG}\s+(?:bhejna\s+)?na\s+(?:karo|kare|bhejo|bheje|kijiye)",
     r"bhejna\s+(?:band|bandh)", rf"{MSG}\s+(?:nahi|nahin|nhi)\s+chahiye", "stop karo", r"(?:ye|yeh)\s+sab\s+band",
-    r"(?:मैसेज|संदेश|मेसेज)\s+(?:भेजना\s+|करना\s+)?(?:मत|बंद)(?:\s+(?:करो|करें|कीजिए|भेजो|भेजें|भेजिए))?",
+    r"(?:मैसेज|संदेश|मेसेज)\s+(?:भेजना\s+|करना\s+)?मत(?:\s+(?:करो|करें|कीजिए|भेजो|भेजें|भेजिए))?",
     r"(?:मैसेज|संदेश|मेसेज)\s+(?:न\s+(?:करें|करो|भेजें|भेजो|भेजिए)|नहीं\s+चाहिए)", "भेजना बंद", r"(?:ये|यह)\s+सब\s+बंद",
     r"(?:மெசேஜ்|செய்தி|மெசேஜ|குறுஞ்செய்தி)\S*\s+(?:அனுப்ப\s*(?:வேண்டாம்|வேணாம்)|அனுப்பாதீ\S*|அனுப்பாதே|வேண்டாம்|வேணாம்|அனுப்புவதை நிறுத்து\S*)",
     r"message\s+(?:anuppatheenga|anuppadheenga|anuppaatheenga|vendam|venam)",
@@ -670,13 +689,15 @@ NOT_ORDERED = rx(
 )  # fmt: skip
 REFUSE = rx(
     "cancel\\w*", r"(?:do not|don't|dont|no longer)\s+(?:want|need)(?:\s+(?:it|this|the|anymore|any more))*", r"return\s+(?:it|this|the|order|parcel|to)\w*",
-    "return", r"send\s+(?:it\s+|this\s+)?back", r"(?:dnt|dun|donot)\s+(?:want|need)(?:\s+it)?", r"not\s+(?:going\s+to\s+)?accept\w*(?:\s+it)?", r"(?:nai|नही|नहि)\s+(?:chahiye|चाहिए|चाहिये)", r"za?ru+rat\s+(?:nahi|nhi)", r"(?:enn?aa?kk?u|enaku)\s+venda", "send it back", "take it back", "not interested", "refuse", "not needed", "rto",
+    "return", r"send\s+(?:it\s+|this\s+)?back", r"(?:dnt|dun|donot)\s+(?:want|need)(?:\s+it)?", r"not\s+(?:going\s+to\s+)?accept\w*(?:\s+it)?", r"(?:nai|नही|नहि)\s+(?:chahiye|चाहिए|चाहिये)", r"za?ru+rat\s+(?:nahi|nhi)", r"(?:enn?aa?kk?u|enaku)\s+venda", "send it back", r"take\s+(?:it|this)\s+back", r"(?:changed|change)\s+my\s+mind", r"no\s+longer\s+(?:require|want|need)\w*", "lauta (?:do|dijiye|dena)", r"लौटा\s+(?:दो|दीजिए|देना)", "वापिस", r"(?:nahi|nhi)\s+l(?:oo|u)ng[ai]", "வேண்டாங்க", r"வாங்க\s*மாட்டேன்", "not interested", "refuse", "not needed", "rto",
     r"(?:nahi|nahin|nhi)\s+cha+h?i?ye", r"(?:nahi|nahin|nhi)\s+chahie", r"(?:nahi|nhi)\s+(?:lena|lunga|lungi)", "canc[ae]l\\w*", "cancle\\w*", "vapas", "vapis", "vendaam", "venaam", "வேணாம்", r"नहीं\s+चाहिये", "wapas", "wapis", "waapas", "zaroorat nahi", "mat bhejo", "mat lao",
     r"नहीं\s+(?:चाहिए|लेना|लूंगा|लूंगी)", "वापस", "रद्द", "कैंसल", "कैंसिल", "जरूरत नहीं",
     r"(?:இனி|எனக்கு|இது|பார்சல்|ஆர்டர்)\s+வேண்டாம்", "வேண்டாம்", "திருப்பி அனுப்பு", "ரத்து", "கேன்சல்", "vendam", "venam",
 )  # fmt: skip
 # "Don't cancel", "wapas mat karo": the customer is keeping the parcel. Checked before REFUSE.
 KEEP = rx(
+    r"(?:refuse|reject|undo|reverse|avoid)\s+(?:the\s+|this\s+|my\s+)?(?:return|rto|cancel\w*)", r"(?:refuse|cancel|return|wapas|wapis|vapas|vapis)\s+(?:na|mat|mt)\s+(?:karo|kro|kijiye|bhejo|karna)", r"(?:na|mat|mt)\s+(?:bhejo|karo)\s+(?:wapas|vapas|wapis|return)", r"(?:don't|dont|do not)\s+you\s+dare\s+\w+", r"reconsider\s+(?:the\s+|this\s+)?(?:cancel\w*|return)?",
+    r"send\s+it\s+back\s+to\s+(?:me|my|us)(?:\s+\w+)?",
     r"cancel\w*\s+(?:vendam|vendaam|venam|venaam|வேண்டாம்|வேணாம்)", r"(?:mark|do)\s+(?:it\s+)?(?:as\s+)?(?:rto|return)",
     r"(?:cancel|stop|undo|hold|pause|no|not?\s+need(?:ed)?|do not do|don't do|dont do|don't want|dont want|do not want)\s+(?:the\s+|this\s+|that\s+|my\s+|any\s+|a\s+|to\s+)*(?:return|rto|cancel\w*)(?:\s+(?:it|needed|required|please|now))*",
     r"(?:return|rto|cancel\w*)\s+(?:is\s+)?(?:not\s+(?:needed|required|wanted)|rok\s*(?:do|lo|dijiye|na)?|cancel\s+(?:kar\w*|kr\w*|do|pannunga|please))(?:\s+(?:do|dijiye))?",
@@ -694,6 +715,7 @@ KEEP = rx(
 )  # fmt: skip
 # "Return" and "wapas" that are not about this parcel going back.
 OTHER_RETURN = rx(
+    r"return\s+(?:my\s+)?(?:call|gift)\w*", r"(?:wapas|wapis|vapas)\s+(?:call|phone)(?:\s+kar\w*)?", r"(?:cancel|return)\s+(?:ho\s+gaya|kar\s+diya|kiya|hua)(?:\s+\w+){0,2}", r"in\s+time", r"(?:राइडर|कूरियर)\s+को\s+वापस\s+\S+", r"(?:cancel\w*)\s+in\s+time",
     r"(?:got|was|been|marked|mark|status|shows?|showing)\s+(?:it\s+)?(?:as\s+)?(?:cancel\w*|return\w*|rto|refused)(?:\s+by\s+mistake)?", r"(?:goes|going|gone)\s+(?:to\s+)?(?:return|rto)", r"rider\s+refused\s+\w+", r"not\s+interested\s+in\s+wait\w*",
     r"return\s+(?:free|the\s+(?:rider|call))\w*", r"if\s+.{0,40}\b(?:return|cancel)\w*", r"(?:wapas|वापस)\s+(?:se\s+)?(?:bhejo|भेजो|delivery|deliver)(?:\s+(?:mera|मेरा)\s+\S+|\s+kar\w*)", r"(?:mujhe|मुझे)\s+(?:wapas|वापस)\s+\S+", r"wapas\s+se\s+\w+", r"(?:wapas|वापस)\s+(?:le\s+ga\w+|chala\s+ga\w+|चला\s+ग\S+|ले\s+ग\S+)",
     r"(?:aaj|abhi|today|call)\s+(?:nahi|nahin|nhi)\s+chahiye", r"cancel\w*\s+(?:order\s+)?kaise(?:\s+\w+){0,3}", r"(?:yen|en)\s+(?:cancel|return)\s+\w+", r"ஏன்\s+(?:ரத்து|கேன்சல்|ரிட்டர்ன்)\s*\S*", r"(?:delay|late)\s+(?:vendam|venam|panna\w*)", r"(?:want|need)\s+it\s+at\s+(?:office|work)",
@@ -715,6 +737,7 @@ PREPAID = rx(
 )  # fmt: skip
 # They want to stay on cash. Checked before PREPAID.
 KEEP_CASH = rx(
+    r"pay\w*\s+(?:it\s+)?(?:on|at|upon|during|after)\s+(?:the\s+)?(?:delivery|door|home)", r"(?:delivery|ghar|door)\s+(?:pe|par|pr)\s+(?:hi\s+)?(?:pay\w*|paise|paisa|cash)(?:\s+\w+)?",
     r"(?:no|not|don't|dont|do not|can't|cant|cannot|won't|wont|never)\s+(?:(?:want|like|wish|able|going)\s+)?(?:to\s+)?(?:pay\w*\s+)?(?:it\s+)?(?:by\s+|via\s+|through\s+)?(?:online|upi|prepaid|card)(?:\s+pay\w*)?",
     r"(?:online|upi|prepaid)\s+(?:pay\w*\s+)?(?:se\s+)?(?:nahi|nahin|nhi|mat|na|vendam|venam|mudiyathu)(?:\s+(?:karna|karunga|karungi|dunga|dungi|chahiye|hoga|karo|hai))*",
     r"(?:pay|paying|give|have|prefer|want|take|only)\s+(?:in\s+|by\s+|the\s+|on\s+)?(?:cash|cod)", r"(?:upi|online|gpay|phonepe|paytm)\s+(?:is\s+|app\s+is\s+)?(?:not|isn't|isnt)\s+work\w*", r"cash\s+(?:le|lena|le lena|lelo|le lo)", r"cod\s+only", r"cash\s+(?:hi|only|on delivery|dunga|dungi|de dunga|de dungi)(?:\s+(?:dunga|dungi|karunga|karungi|rakho))?", "cod hi", "only cash",
@@ -842,36 +865,35 @@ SEE_LATER = re.compile(
 # A yes-word somewhere in a message is not consent: "ok, i will keep it", "right now I am in office".
 # A change is released only when every word of the reply is one of these.
 
-_AGREE = """yes yess yesss yea yeah yep yup ys y ok okay okey okie okk okkk k correct right sure confirm confirmed done perfect fine good great
-alright absolutely definitely agreed works proceed ahead haan haa ha han hn hanji haanji hnji ji sahi theek thik tik bilkul pakka chalega krdo kardo ya yaa sounds looks yas oky amanga aamanga
-aama ama aamaa aamaam aamam aamanga seri sari seringa sariya ok-ok
-हां हा जी सही ठीक बिल्कुल बिलकुल हांजी पक्का ओके चलेगा कन्फर्म ஆம் ஆமா ஆமாம் ஆமாங்க சரி சரிங்க ஓகே கன்ஃபர்ம் கன்பார்ம்"""
-_FILLER = """please pls plz sir madam maam mam bro bhai bhaiya thanks thank you u so much very i i'm im i'll am is it it's its that that's thats this the
-all go do does and me my we be will would can a an now! hai h hain hoon hu hun ye yeh wo woh main mai mujhe hi ko to toh kar karo kr kro kijiye dijiye dijie
-do dena den dein dhanyavad shukriya pannunga panunga panlam pannalam pannidunga pannu nga aagum da na nga sar home available there waiting ghar pe par rahunga rahungi rahenge irupen இருப்பேன் வீட்டில் சார்
-है हैं हूं कर करो करें कीजिए दीजिए दीजिये दो दें यह ये वह मैं मुझे ही तो धन्यवाद शुक्रिया कृपया प्लीज नन्द्री
-செய்யுங்கள் செய்யவும் பண்ணுங்க பண்ணுங்கள் பண்ணிடுங்க பண்ணலாம் செய்யலாம் நன்றி இது அது தான் தயவுசெய்து"""
-_DELIVERY = """book booked booking deliver delivery delivered send come bring slot time timing day date works for me on at in by address pincode pin code
-number details everything both changes no-changes order parcel package want need it again update updated save saved online pay payment link switch prepaid
-bhej bhejo bhejdo bhejiye bhejna aa aao aana jao jana jaiye le lunga lungi chahiye subah
-भेज भेजो भेजिए आ आओ आइए आना जाओ जाइए चाहिए पता पिनकोड भुगतान लिंक ऑनलाइन को में
-அனுப்புங்கள் அனுப்புங்க வாங்க வாருங்கள் வரலாம் முகவரி வேண்டும் ஆன்லைன் லிங்க் புக்"""
-_RETURN = """cancel cancelled canceled cancle cancell return returned back send take order parcel package wapas wapis waapas vapas vapis rto bhej bhejo bhejdo bhejiye le jao jaiye
-delivery refuse refused reject seller shop
-वापस कैंसल कैंसिल रद्द रिटर्न भेज भेजो भेजिए ले जाओ जाइए ऑर्डर पार्सल திருப்பி அனுப்புங்கள் அனுப்புங்க அனுப்பவும் அனுப்பி விடுங்கள் விடுங்க ரத்து கேன்சல் ரிட்டர்ன் ஆர்டர் பார்சல் thiruppi thirupi anuppunga anupunga"""
-AGREE, FILLER, DELIVERY, RETURN = (
-    frozenset(fold(w) for w in s.split()) for s in (_AGREE, _FILLER, _DELIVERY, _RETURN)
+_AGREE = """yes yess yesss yea yeah yep yup ys y ok okay okey okie okk okkk k correct right sure confirm confirmed done perfect fine good great cool super noted course
+alright absolutely definitely agreed works proceed ahead haan haa ha han hn hanji haanji hnji ji sahi theek thik tik bilkul pakka chalega krdo kardo ya yaa sounds looks yas oky
+zaroor zarur jaroor badhiya badiya aama ama aamaa aamaam aamam aamanga amanga seri sari seringa sariya kandippa
+हां हा जी सही ठीक बिल्कुल बिलकुल हांजी पक्का ओके चलेगा कन्फर्म जरूर बढिया ஆம் ஆமா ஆமாம் ஆமாங்க சரி சரிங்க ஓகே கன்ஃபர்ம் கன்பார்ம் கண்டிப்பா கண்டிப்பாக"""
+# Politeness and glue. Nothing here may point at a thing, a place or a direction.
+_FILLER = """please pls plz sir madam maam mam bro bhai bhaiya thanks thank you u very is it it's its that that's thats this the i i'm im am understand all go of
+hai h hain hoon hu hun ye yeh hi kar karo kr kro kijiye dijiye dijie do dena den dein dijiyega samajh gaya dhanyavad shukriya pannunga panunga panlam pannalam pannidunga da nga sar
+है हैं हूं कर करो करें कीजिए दीजिए दीजिये दीजिएगा दो दें यह ये ही धन्यवाद शुक्रिया कृपया प्लीज
+செய்யுங்கள் செய்யவும் பண்ணுங்க பண்ணுங்கள் பண்ணிடுங்க பண்ணலாம் செய்யலாம் நன்றி இது அது தான் தயவுசெய்து சார் இருக்கு iruku irukku"""
+# Only for a booking, an address or a payment link. Said to "shall I send it back?" these mean the opposite.
+_DELIVERY = """book booked booking deliver delivery delivered send come bring slot timing time works for me my we be will would a an and does i'll we'll available home there waiting
+address pincode pin code details everything order parcel package want need it again save saved online link prepaid noted ho jayega jaiyega vaanga vanga
+main mai mujhe ko yahi wahi final rahega thing jaunga jaungi milunga mil ghar pe par rahunga rahungi rahenge bhej bhejo bhejdo bhejiye aa aao aana aaiye jana jaiye le lunga lungi chahiye irupen
+मैं मुझे यही भेज भेजो भेजिए आ आओ आइए आना जाओ जाइए चाहिए पता पिनकोड भुगतान लिंक ऑनलाइन को में घर पर रहूंगा रहूंगी हो जाएगा जाइएगा
+அனுப்புங்கள் அனுப்புங்க வாங்க வாருங்கள் வரலாம் முகவரி வேண்டும் ஆன்லைன் லிங்க் புக் வீட்டில் இருப்பேன்"""
+_BACK = """cancel cancellation cancelled canceled cancle cancell return returned back wapas wapis waapas vapas vapis rto lauta वापस वापिस कैंसल कैंसिल रद्द रिटर्न लौटा
+திருப்பி ரத்து கேன்சல் ரிட்டர்ன் thiruppi thirupi"""
+# These need one of the words above beside them: "send it back" is an answer, "ok send" is the opposite.
+_WITH_BACK = """send take my order parcel package to seller shop and aur bhej bhejo bhejdo bhejiye le jao jaiye mera
+मेरा और भेज भेजो भेजिए ले जाओ जाइए ऑर्डर पार्सल அனுப்புங்கள் அனுப்புங்க அனுப்பவும் அனுப்பி விடுங்கள் விடுங்க ஆர்டர் பார்சல் anuppunga anupunga"""
+AGREE, FILLER, DELIVERY, SENDS_BACK, WITH_BACK = (
+    frozenset(fold(w) for w in words.split()) for words in (_AGREE, _FILLER, _DELIVERY, _BACK, _WITH_BACK)
 )
-SENDS_BACK = frozenset(
-    fold(w)
-    for w in "cancel cancelled canceled cancle cancell return returned back wapas wapis waapas vapas vapis rto refuse refused reject वापस कैंसल कैंसिल रद्द रिटर्न திருப்பி ரத்து கேன்சல் ரிட்டர்ன் thiruppi thirupi".split()
-)
-MOVES = frozenset(fold(w) for w in "send take bhej bhejo bhejdo bhejiye le jao jaiye भेज भेजो भेजिए ले जाओ जाइए அனுப்புங்கள் அனுப்புங்க anuppunga anupunga".split())  # fmt: skip
-# Made of yes-words, yet asking for a correction, or sarcasm.
+# Made of yes-words, yet asking for a correction, a question, or sarcasm.
 NOT_CONSENT = re.compile(
-    r"^\W*(?:ha\W*){3,}$|"
-    r"(?<![a-z])(?:yeah,?\s+right|(?:pls|please|plz)\s+correct|correct\s+(?:it|this|the|my|that|kar\w*|kr\w*|please|pls)|(?:sahi|theek|thik)\s+(?:kar\w*|kr\w*))(?![a-z])|(?:सही|ठीक)\s+कर|\?"
-    r"|(?:can|could|will|would|do|does|is|are|am)\s+(?:you|u|i|it|this|that)(?:\s+\w+)*\s*$"
+    r"^\W*(?:ha\W*){3,}$|\?"
+    r"|(?<![a-z])(?:yeah,?\s+right|(?:pls|please|plz)\s+correct|correct\s+(?:it|this|the|my|that|kar\w*|kr\w*|please|pls)|(?:sahi|theek|thik)\s+(?:kar\w*|kr\w*)|(?:day|any|some)\s*time)(?![a-z])|(?:सही|ठीक)\s+कर"
+    r"|(?:can|could|will|would|does|is|are|am)\s+(?:you|u|i|it|this|that)(?:\s+\w+)*\s*$"
+    r"|again\s+and\s+again|(?:pay\w*|paise|paisa|cash|cod)\b.*\b(?:on|at|pe|par)\s+(?:the\s+)?(?:delivery|door|ghar|home)|\b(?:delivery|ghar|door)\s+(?:pe|par|pr)\s+(?:hi\s+)?(?:pay\w*|cash|paise|paisa)"
 )
 STILL_REFUSES = re.compile(
     r"(?:^|(?<=[\s,.!;]))(?:i\s+)?(?:really\s+)?(?:do not|don't|dont|no longer)\s+(?:want|need)(?:\s+(?:it|this|the|my|parcel|order|package|anymore|any\s?more))*(?=$|[\s,.!;])"
@@ -888,17 +910,18 @@ def plain_yes(folded: str, scan: str | None = None) -> bool:
     if NOT_CONSENT.search(folded):
         return False
     text = ON_TIME.sub(" ", folded if scan is None else scan)
-    for pattern in (
-        NO_PROBLEM,
-        CALL_FIRST,
-        *(p for _, p in DAY_WORDS),
-        *WEEKDAYS,
-        *MONTHS,
-        *SLOT_WORDS.values(),
-    ):
+    text = re.sub(
+        r"\d{1,2}(?:st|nd|rd|th)(?![a-z])|\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|baje|bje|बजे|மணி\S*)", " ", text
+    )
+    for month in MONTHS:
+        text = re.sub(rf"(?:\d{{1,2}}\s*)?(?:{month.pattern})(?:\s*\d{{1,2}})?", " ", text)
+    if re.search(r"\d", text):
+        return False  # "ok 17", "haan number 21": a figure we did not place is not a yes
+    for pattern in (NO_PROBLEM, CALL_FIRST, *(p for _, p in DAY_WORDS), *WEEKDAYS, *SLOT_WORDS.values()):
         text = pattern.sub(" ", text)
-    text = re.sub(r"\d{1,2}(?:st|nd|rd|th)?(?:\s*(?:am|pm|baje|बजे|to|-))*", " ", text)
-    words = _words(text)
+    words = _words(
+        re.sub(r"(?<![a-z])(?:so much|a lot|(?:on|at|by|in)(?=\s*$)|(?:on|in the|at)(?=\s\s))", " ", text)
+    )
     if not all(w in AGREE or w in FILLER or w in DELIVERY for w in words):
         return False
     return (
@@ -909,34 +932,22 @@ def plain_yes(folded: str, scan: str | None = None) -> bool:
 
 
 def plain_return(folded: str) -> bool:
-    """Agreement to send it back, or the refusal said again. Never "cancel the return", "ok send" or "ok i'll take it"."""
-    if (
-        NOT_CONSENT.search(folded)
-        or KEEP.search(folded)
-        or NOT_ORDERED.search(folded)
-        and NO.fullmatch(folded)
-    ):
+    """Agreement to send it back, or the refusal said again. It cannot be undone, so the list is short:
+    "ok confirm my order", "ok i am home" and "refuse the return" all start like a yes and are not one."""
+    if NOT_CONSENT.search(folded) or KEEP.search(folded):
         return False
     text = OPENING_YES_NO.sub(" ", folded)
-    refuses = STILL_REFUSES.search(text)
-    text = STILL_REFUSES.sub(" ", text)
-    text = NOT_ORDERED.sub(" ", text) if NOT_ORDERED.search(text) else text
+    text = re.sub(r"(?<![a-z])so much(?![a-z])", " ", text)
+    refuses = STILL_REFUSES.search(text) or NOT_ORDERED.search(text)
+    text = NOT_ORDERED.sub(" ", STILL_REFUSES.sub(" ", text))
     words = _words(text)
-    if not all(w in AGREE or w in FILLER or w in RETURN for w in words):
-        return False
     back = [w for w in words if w in SENDS_BACK]
-    if any(w in MOVES for w in words) and not back:
-        return False  # "ok send", "haan bhejo": towards the customer
+    if not all(w in AGREE or w in FILLER or w in SENDS_BACK or (back and w in WITH_BACK) for w in words):
+        return False
     cancels = [w for w in back if w.startswith(("cancel", "cancle", "कैंस", "रद्द", "ரத்து", "கேன்"))]
     if cancels and len(cancels) < len(back) and not re.search(r"\band\b|\baur\b|और|,", folded):
         return False  # "return cancel karo" keeps the parcel
-    return bool(
-        refuses
-        or back
-        or NOT_ORDERED.search(folded)
-        or any(w in AGREE for w in words)
-        or THUMBS.search(folded)
-    )
+    return bool(refuses or back or any(w in AGREE for w in words) or THUMBS.search(folded))
 
 
 ON_TIME = re.compile(
@@ -1019,6 +1030,8 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
     if QUESTION.search(folded):
         found.append("question")
     u.agrees, u.agrees_return = plain_yes(folded, scan), plain_return(folded)
+    if u.agrees and not u.has("yes", "no", "wants", "keep_cash") and not u.has_address:
+        found.append("yes")  # "zaroor", "of course": agreement without one of the usual words
     u.confidence = _confidence(u)
     return u
 
