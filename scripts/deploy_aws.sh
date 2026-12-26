@@ -51,7 +51,7 @@ aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null || aws s3 mb "s3://$BUCKET"
 aws cloudformation package --region "$REGION" --template-file infra/template.yaml --s3-bucket "$BUCKET" --output-template-file build/packaged.yaml > /dev/null
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" --template-file build/packaged.yaml \
   --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset \
-  --parameter-overrides TmsApiKey="$TMS_API_KEY" EncryptionKey="$APP_ENCRYPTION_KEY" GeminiApiKey="${GEMINI_API_KEY:-}" \
+  --parameter-overrides TmsBaseUrl="$TMS" TmsApiKey="$TMS_API_KEY" EncryptionKey="$APP_ENCRYPTION_KEY" GeminiApiKey="${GEMINI_API_KEY:-}" \
   OpsPasscode="$OPS_PASSCODE" WebhookSecret="${WEBHOOK_SECRET:-}" > /dev/null
 URL=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='Url'].OutputValue" --output text)
 echo "Deployed: $URL"
