@@ -168,3 +168,15 @@ def test_a_time_turned_down_is_not_a_request_for_it(text):
 )
 def test_a_time_asked_for_is_not_turned_down(text):
     assert not understand(text, MON).not_then
+
+
+@pytest.mark.parametrize(
+    "text", ["what is the weather today", "aaj mausam kaisa hai", "आज मौसम कैसा है", "இன்னைக்கு வானிலை எப்படி"]
+)
+def test_small_talk_with_a_day_in_it_is_not_a_booking(text):
+    u = understand(text, MON, "en")
+    assert u.has("off_topic") and not u.date
+
+
+def test_a_delivery_day_next_to_small_talk_still_counts():
+    assert understand("please come today, weather is fine", MON, "en").date

@@ -40,7 +40,7 @@ function Headline({ d, scope }: { d: Data; scope: Scope }) {
           </Link>
         ))}
       </div>
-      {d.since && <p className="text-muted mt-3 text-xs">Every shipment read since {dateTime(d.since)}.</p>}
+      {d.since && <p className="text-muted mt-3 text-xs">Every shipment read since {dateTime(d.since)}.{d.replayed > 0 && ` Includes ${num(d.replayed)} shipments with invented customer replies (demo data).`}</p>}
     </section>
   )
 }

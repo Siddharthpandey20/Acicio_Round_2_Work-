@@ -844,7 +844,11 @@ IDENTITY = rx(
     "நீங்க யாரு", "நீங்கள் யாரு", "யாரு நீங்க", "யாரு பேசு", "aap kon", "kon ho",
     "कौन हो", "आप कौन", "कौन बोल", "நீங்கள் யார்", "யார் நீங்க", "நீ யார்",
 )  # fmt: skip
+ASKS_ABOUT = rx(
+    r"what(?:'?s| is| about)", "how is", "hows", "kaisa", "kaisi", "kya hai", "कैसा", "कैसी", "क्या है", "எப்படி", "என்ன",
+)  # fmt: skip
 OFF_TOPIC = rx(
+    "bitcoin", "mausam", "share market", "stock market", "homework", "horoscope",
     r"(?:is it|will it)\s+(?:be\s+)?rain\w*", "barish", "बारिश", "மழை வரும", "மழை பெய்",
     "cricket", "match", "score", "ipl", "recommend\\w*", "weather", "joke", "movie", "film", "politics", "election", "recipe", "news", "good phone", "accha phone", "acha phone", "poem", "song",
     "मैच", "क्रिकेट", "मौसम", "फिल्म", "चुटकुला", "மேட்ச்", "கிரிக்கெட்", "வானிலை", "படம்",
@@ -1024,7 +1028,12 @@ def understand(text: str, today: date, expecting: str | None = None) -> Understa
         found.append("address")
     if u.date or u.slot:
         found.append("reattempt")
-    if u.has("off_topic") and QUESTION.search(folded) and not u.has_address and not ASKS_TO_COME.search(scan):
+    if (
+        u.has("off_topic")
+        and (QUESTION.search(folded) or ASKS_ABOUT.search(scan))
+        and not u.has_address
+        and not ASKS_TO_COME.search(scan)
+    ):
         u.date = u.slot = None  # "what is the weather today?" names a day, not a delivery
         u.intents[:] = [i for i in found if i != "reattempt"]
     yes, no = YES.search(scan), NO.search(CHANGE_ADDRESS.sub(" ", scan))
@@ -1103,6 +1112,7 @@ def _resolve_overlaps(u: Understanding, scan: str) -> None:
         u.has("off_topic")
         and (u.date or u.slot or u.has_address)
         and not re.search(r"\?|match|मैच|மேட்ச்", scan)
+        and not (ASKS_ABOUT.search(scan) and not ASKS_TO_COME.search(scan))
     ):
         drop("off_topic")
 

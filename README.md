@@ -33,19 +33,19 @@ _Screenshots of the app running locally on a stand-in for the TMS, without a mod
 
 **Recovery Intelligence** counts what the pilot data shows: records, denominator, what is not known, and who should act. All 757 "not reachable" failures carry the same sentence, so nobody can tell a phone that was off from a door nobody opened. When a customer says "nobody came", both versions are kept side by side, missing evidence is listed, and a person decides. The agent never blames the courier.
 
-**Agent Lab** plays the real agent in a sealed simulator: 79 hard cases we wrote and Dellivery's 300 conversations, replayed step by step and compared between versions. It has its own storage and a simulated TMS, so it cannot change a shipment or message a customer.
+**Agent Lab** plays the real agent in a sealed simulator: 79 hard cases we wrote and Dellivery's 300 conversations, replayed step by step and compared between versions. An incident drill shows a model misreading a customer, and why nothing was booked. It has its own storage and a simulated TMS, so it cannot change a shipment or message a customer.
 
 **FDE Studio and Playbooks** take a brand from connected to automatic. Integration checks make real read calls, and "not proven" is shown when something was not tested. The agent runs in shadow (recommends only), assisted (a person approves each change) or automated mode. More freedom needs passing checks, and there is a stop button. Brand rules are versioned, previewed on six conversations, and can be rolled back.
 
 | Disputed attempt | Recovery Intelligence |
 |---|---|
 | ![Dispute](docs/img/dispute.png) | ![Recovery Intelligence](docs/img/intelligence.png) |
-| **Agent Lab: two versions compared** | **FDE Studio: pre-deployment checks** |
-| ![Agent Lab](docs/img/lab.png) | ![FDE Studio](docs/img/studio.png) |
+| **Agent Lab: a misread message, and why nothing was booked** | **FDE Studio: pre-deployment checks** |
+| ![Incident drill](docs/img/drill.png) | ![FDE Studio](docs/img/studio.png) |
 
 ## Status of the language model
 
-Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On this release (26 Dec 2026) it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 17 of 20 correctly, where the rules alone placed 12. Median 0.7 s. It released no TMS write by itself.
+Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On this release (26 Dec 2026) it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 18 of 20 correctly, where the rules alone placed 12. Median 0.7 s. It released no TMS write by itself.
 
 If Gemini is slow or fails, the rules answer alone and the desk shows it. Before a message leaves for Google, names, numbers, addresses and every word outside a list of everyday words are removed.
 
@@ -70,17 +70,18 @@ The pilot data holds names, phones and addresses, so it is not in this repositor
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 811 passed |
-| `python scripts/live_check.py` | 13 conversations through the evaluator API against the real TMS sandbox, checked in the TMS | 13 of 13 on the live URL, 26 Dec 2026 |
+| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 868 passed |
+| `python scripts/live_check.py` | 13 conversations through the evaluator API against the real TMS sandbox, checked in the TMS | 13 of 13 on the live URL with keys from each official sandbox address, 26 Dec 2026 |
 | `python scripts/run_eval.py --ndr … --conversations …` | All 300 pilot-pack conversations with 10% failed calls and 10% lost responses, on the local stand-in | 300 of 300, no double booking |
-| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 17 right, 26 Dec 2026 |
+| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 18 right, 26 Dec 2026 |
+| `cd backend && python -m tests.test_heldout` | 211 conversations written by a separate AI tester that had not seen the code, rules only | First run 102 of 111, then 91 of 100. One wrong address write in the first set, none in the second. Fixed since, so now a regression test |
+| Agent Lab, "Run all cases" | 79 hard cases: negation, unclear consent, disputes, abuse, prompt injection, TMS faults | 79 of 79, rules only. The first version passes 46 |
 
-| Agent Lab, "Run all cases" | 79 hard cases: negation, unclear consent, disputes, abuse, prompt injection, TMS faults | 79 of 79, rules only. The previous release passes 47 |
-
-The pack's conversations are templated and the hard cases are failures we found and fixed, so both are regression gates, not a forecast for real customers. On 60 new replies written to look like a yes without being one, the rules wrote nothing. That is a small set, and it was not written by customers.
+The pack's conversations are templated and the hard cases are failures we found and fixed, so both are regression gates, not a forecast for real customers.
 
 ## More
 
+- [Evaluation matrix: every requirement, its evidence and its gaps](docs/EVALUATION_MATRIX.md)
 - [Architecture](ARCHITECTURE.md)
 - [Discovery: data findings, decisions, open questions, rollout](docs/discovery.md)
 - [Walkthrough: problem to deployment, lessons, and a client role-play](docs/WALKTHROUGH.md)

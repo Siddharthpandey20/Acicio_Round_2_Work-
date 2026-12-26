@@ -19,6 +19,8 @@ One AWS stack in `ap-south-1`: a Lambda with a function URL (pages and API), a L
 
 Created values are kept in SSM Parameter Store under `/rescue-desk/`. **Never lose `APP_ENCRYPTION_KEY`**: saved chats cannot be read without it. From a laptop: `scripts/deploy_aws.sh`.
 
+The TMS sandbox answers on two addresses with separate keys: `https://d2fx6o52qv8n2b.cloudfront.net` (used by default) and the older one, set as `TmsFallbackUrl`. A key that the first refuses is tried once on the other, and the address that knows it is remembered. If the stored pilot key belongs to the older address, the deploy makes a new one.
+
 ## Checklist
 
 - [ ] `GET /api/health` answers `ok: true`, `eval_api: true`, `tms_configured: true`

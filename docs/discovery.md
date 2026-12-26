@@ -1,75 +1,78 @@
-# Discovery
+# Discovery: Dellivery NDR rescue
 
-## What the data said
+Sources: the client brief, the kickoff call, 2,000 NDR records and 300 sample conversations. A **fact** can be counted in those files. A **claim** was told to us. A **hypothesis** still needs a test.
 
-- 2,000 NDRs, all cash on delivery: 38% not reachable, 23% address, 14% asked for later, 13% refused, 12% no cash.
-- Half (51%) are second attempts already, the ones closest to a return. Priority reflects that.
-- 31% have no language on file. We open in the usual language for the city and switch as soon as the customer writes.
-- Nearly half of refusals (49%) are "customer says not ordered". The agent asks once about family, as Ritu described, then accepts the answer.
-- All 757 "not reachable" records carry one fixed sentence that mixes phone and door. All 151 "house number missing" addresses start with a number. All 176 "pincode mismatch" pincodes fit the city. These are questions for the TMS team.
-- No brand or city stands out beyond chance.
-- About one in five sample address corrections has a 5-digit pincode. It is challenged before anything is saved.
+## Who is involved
 
-## What we decided from the call
-
-| Heard | Built |
+| Person | Needs |
 |---|---|
-| "Retry, but careful with write calls" (Karan) | Key stored before sending, never regenerated |
-| "The webhook drops events" (Karan) | Webhook is only a hint. Polling is the source |
-| "One reminder. Then it comes to my team" (Ritu) | Exactly that, enforced in storage |
-| "Do not offer discounts" (Ritu) | The agent has no sentence that could |
-| "Just end politely" (Fatima) | One apology, a way to reach the desk, no TMS change |
-| "If someone says STOP" (Karan) | Final, per customer, applies to operators too |
+| Customer waiting for a parcel | One short chat in their own language, and no second visit they did not agree to |
+| Desk associate (40 people in Gurugram) | A ranked list of what needs a person, instead of a spreadsheet |
+| Operations head (Ritu) | Proof of what was changed, and of what was really delivered |
+| Brand | Fewer returns, and no promise made in its name |
+| TMS team (Karan) | No load above 30 calls a minute, no duplicate bookings |
 
-## Questions for Dellivery
+## Today
 
-1. May the agent move a booked re-attempt? The sandbox accepts a second booking and replaces the first, but does the courier hub see the change in time? Until we know, a change goes to the desk.
-2. Does an address update alone put the parcel on the next run, or is a slot always needed? We offer one.
-3. Which status means delivered? Rescue rate cannot be proven without it.
-4. Are there quiet hours? "Within 30 minutes" can mean 11 pm. We have not assumed any.
-5. After STOP, may the desk still phone the customer?
+The courier fails an attempt and the TMS records an NDR. The desk calls from a spreadsheet. It reaches about 35% (claim), usually after the parcel is already marked for return. A return costs the brand ₹150 to ₹200 (claim). About 18% of COD shipments fail the first attempt (claim).
 
-## Cost per rescue, for finance
+## What the data says
 
-Cost per resolved shipment = (all messages sent × price per message + model usage) ÷ shipments resolved. It includes messages to people who never answer. The console calculates it live. The message price is an assumption (₹0.15, `MESSAGE_COST_INR`) until Dellivery confirms its rate.
-
-It is driven by the reply rate. With about 2 messages to someone silent, 4 to someone who replies, and 60% of replies ending in a resolution:
-
-| Customers who reply | Cost per resolved shipment |
+| Fact (of 2,000 NDRs, all cash on delivery) | What we did about it |
 |---|---|
-| 10% | ₹5.50 |
-| 20% | ₹3.00 |
-| 35% | ₹1.93 |
+| 757 (38%) not reachable, 462 (23%) address, 270 (14%) asked for later, 266 (13%) refused, 245 (12%) no cash | One opening question for each reason |
+| 1,015 (51%) are second or later attempts | They rank higher in the queue |
+| 613 (31%) have no language | Open in the usual language of the city, then follow the customer |
+| 130 of 266 refusals (49%) say "not ordered" | Ask once whether family ordered it, then offer the return |
+| All 757 "not reachable" records carry the same sentence, "Phone switched off, no answer at door" | It proves neither. When a customer says nobody came, both versions are kept and a person decides |
+| All 151 "house number missing" addresses start with a number. All 176 "pincode mismatch" pincodes fit their city | The reason code alone is not trusted. We ask, then check the pincode with the TMS |
+| No brand or city stands out beyond chance | No brand ranking on the dashboard |
 
-Desk time is not included. A resolution is not yet a delivery: at the 70% re-attempt success target, divide by 0.7. Compare with ₹150 to ₹200 for each return.
+About one in five address corrections in the samples has a 5-digit pincode, so it is challenged before anything is saved. The 300 conversations are templated. They are a regression test, not a forecast of how customers reply.
 
-## First week (proposal)
+**Hypotheses to test:** customers answer chat more often than calls. A message within 30 minutes beats the return decision. Paying online removes most "no cash" failures.
 
-| Days | What happens | Go on if (proposed) |
-|---|---|---|
-| 1, 2 | Baseline. Read the feed, agree what counts as delivered | The desk's own reply and resolution rates are written down |
-| 3, 4 | Shadow, one brand | The desk agrees with 95% of at least 50 recommendations, no wrong return |
-| 5 | Assisted | No double booking |
-| 6, 7 | Automated for that brand, returns still approved by a person | No safety incident |
+## Success metrics
 
-The console prints this with live figures under FDE Studio, Readiness report.
+| Metric | Definition | Source | Target |
+|---|---|---|---|
+| RTO rate | Returned ÷ all pilot-brand COD shipments | TMS, all shipments | 31% to below 24% (brief) |
+| Re-attempt success | Delivered ÷ re-attempts whose result is known | TMS status | Above 70% (brief) |
+| Contact rate | Customers who replied ÷ customers messaged | Our messages | Above the desk's 35% (proposed) |
+| Resolution rate | TMS accepted a slot, address or prepaid change ÷ customers messaged | TMS answers | Set after week one |
+| Rescue rate | Reported **delivered** by the TMS ÷ customers messaged | TMS status | Set after week one |
+| Time to resolve | Median, first message to the TMS accepting the change | Our timeline | Under 2 hours (brief) |
+| Cost per resolved shipment | (Messages × price + model usage) ÷ resolved | Message and model logs | Below ₹5 (proposed) |
 
-## Four-week rollout
+A booked re-attempt is not a rescue. The sandbox never reports a delivery, so the console says "Not measurable yet" for the rescue rate. RTO rate also needs shipments that did not fail, which the feed does not contain.
 
-| Week | Scope | Go on if |
-|---|---|---|
-| 1 | One brand, desk watches every chat | No double bookings, no wrong writes |
-| 2 | Three brands, desk handles hand-offs only | Median time to resolution under 2 hours |
-| 3 | All pilot brands, half of NDRs held out as today | Reply rate above the desk's 35% |
-| 4 | Compare against the held-out half | RTO below 24%, re-attempt success above 70% |
+Cost depends mostly on replies. At an assumed ₹0.15 a message, and 60% of replies resolved, it is about ₹5.50 if 10% reply and ₹1.93 if 35% do. Desk time is not included.
 
-Without the held-out half, a drop in RTO could just be the season.
+## Scope
 
-## When something goes wrong
+**In:** first message for every NDR, chat in four languages, new slot, corrected address, prepaid, return, one reminder, STOP, desk with takeover, TMS write-back.
+**Out:** refunds and discounts, exchanges, courier routing, moving a booking already made, WhatsApp delivery (needs an approved sender), voice calls (needs a telephony account).
 
-| Sign | Do |
+## Risks
+
+| Risk | Control |
 |---|---|
-| Sidebar says "TMS not answering" | Nothing. Work resumes by itself, unconfirmed writes are kept |
-| "TMS changes unconfirmed" keeps growing | Check with the TMS team. Do not re-enter bookings by hand: that is how doubles happen |
-| Agent misreads a phrase | Take over, fix the shipment, then add the phrase to `backend/tests/test_nlu.py` and `nlu.py` |
-| Stop the agent | FDE Studio, "Stop the agent now". Replies go to the desk |
+| TMS slow or failing | Retries inside the shared limit, then a worker finishes the job. The customer is not told "done" |
+| Answer lost after the write | The same idempotency key again, then read back |
+| Two bookings | One per failed delivery, enforced in our storage. The sandbox itself accepts a second one |
+| Unclear yes | Only a whole reply that plainly agrees counts. Everything else is asked again |
+| Language misread | Rules and model must not contradict each other, and the customer sees the exact change first |
+| Private data leaving | Only everyday words reach the model. Stored messages are encrypted |
+| Wrong address | Pincode checked with the TMS, full address shown before the yes |
+| Wrong return | Its own question, and a plain "send it" is not enough |
+| No proof of delivery | Reported as unknown, never as success |
+
+## Questions still open
+
+1. Which TMS status means delivered, and when does it arrive?
+2. May a booked re-attempt be moved, and does the courier hub see it in time? Until then a change goes to the desk.
+3. Does an address update alone put the parcel on the next run?
+4. Between which hours may we message? "Within 30 minutes" can mean 11 pm.
+5. After STOP, may the desk still phone?
+
+Rollout steps, stop conditions and the first-week plan are in the [walkthrough](WALKTHROUGH.md).
