@@ -1,0 +1,62 @@
+# Client notes
+
+## What the data said
+
+- 2,000 NDRs, all cash on delivery: 38% not reachable, 23% address, 14% asked for later, 13% refused, 12% no cash.
+- Half (51%) are second attempts already, the ones closest to a return. Priority reflects that.
+- 31% have no language on file. We open in the usual language for the city and switch as soon as the customer writes.
+- Nearly half of refusals (49%) are "customer says not ordered". The agent asks once about family, as Ritu described, then accepts the answer.
+- About one in five sample address corrections has a 5-digit pincode. It is challenged before anything is saved.
+
+## What we decided from the call
+
+| Heard | Built |
+|---|---|
+| "Retry, but careful with write calls" (Karan) | Key stored before sending, never regenerated |
+| "The webhook drops events" (Karan) | Webhook is only a hint. Polling is the source |
+| "One reminder. Then it comes to my team" (Ritu) | Exactly that, enforced in storage |
+| "Do not offer discounts" (Ritu) | The agent has no sentence that could |
+| "Just end politely" (Fatima) | One apology, a way to reach the desk, no TMS change |
+| "If someone says STOP" (Karan) | Final, per customer, applies to operators too |
+
+## Questions for Dellivery
+
+1. Can a booked re-attempt be moved or cancelled through the TMS? Today a change goes to the desk.
+2. Does an address update alone put the parcel on the next run, or is a slot always needed? We offer one.
+3. Which status means delivered? Rescue rate cannot be proven without it.
+4. Are there quiet hours? "Within 30 minutes" can mean 11 pm. We have not assumed any.
+5. After STOP, may the desk still phone the customer?
+
+## Cost per rescue, for finance
+
+Cost per fix = (all messages sent × price per message + model usage) ÷ shipments fixed. It includes messages to people who never answer. The console calculates it live. The message price is an assumption (₹0.15, `MESSAGE_COST_INR`) until Dellivery confirms its rate.
+
+It is driven by the reply rate. With about 2 messages to someone silent, 4 to someone who replies, and 60% of replies ending in a fix:
+
+| Customers who reply | Cost per fix |
+|---|---|
+| 10% | ₹5.50 |
+| 20% | ₹3.00 |
+| 35% | ₹1.93 |
+
+Desk time is not included. A fix is not yet a delivery: at the 70% re-attempt success target, divide by 0.7. Compare with ₹150 to ₹200 for each return.
+
+## Four-week rollout
+
+| Week | Scope | Go on if |
+|---|---|---|
+| 1 | One brand, desk watches every chat | No double bookings, no wrong writes |
+| 2 | Three brands, desk handles hand-offs only | Median time to fix under 2 hours |
+| 3 | All pilot brands, half of NDRs held out as today | Reply rate above the desk's 35% |
+| 4 | Compare against the held-out half | RTO below 24%, re-attempt success above 70% |
+
+Without the held-out half, a drop in RTO could just be the season.
+
+## When something goes wrong
+
+| Sign | Do |
+|---|---|
+| Sidebar says "TMS not answering" | Nothing. Work resumes by itself, unconfirmed writes are kept |
+| "TMS pending" keeps growing | Check with the TMS team. Do not re-enter bookings by hand: that is how doubles happen |
+| Agent misreads a phrase | Take over, fix the shipment, then add the phrase to `backend/tests/test_nlu.py` and `nlu.py` |
+| Stop all outreach | Set `AUTO_OUTREACH=false` and restart. Replies are still handled |

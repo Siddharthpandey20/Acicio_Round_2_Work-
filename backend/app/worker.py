@@ -161,7 +161,7 @@ def run_forever(stop: threading.Event) -> None:
     while not stop.is_set():
         try:
             result = tick()
-            if any(result.values()):
+            if "skipped" not in result and any(result.values()):
                 log.info("worker %s", result)
         except Exception:
             log.exception("worker tick failed")
