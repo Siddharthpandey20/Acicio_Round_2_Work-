@@ -40,7 +40,9 @@ def walk(application):
 
 
 def test_public_routes_need_no_session(stranger):
-    started = stranger.post("/api/eval/conversations", json={"awb": "DLVTEST000001", "tms_api_key": "k"})
+    started = stranger.post(
+        "/api/eval/conversations", json={"awb": "DLVTEST000001", "tms_api_key": "ops-key"}
+    )
     assert started.status_code == 200
     cid = started.json()["conversation_id"]
     assert stranger.post(f"/api/eval/conversations/{cid}/messages", json={"text": "hi"}).status_code == 200

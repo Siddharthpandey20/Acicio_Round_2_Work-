@@ -14,6 +14,7 @@ from datetime import timedelta
 
 from . import crypto, isolation, schedule
 from .clock import iso, now_ist, parse_iso, utcnow
+from .config import settings
 from .store import get_store
 
 log = logging.getLogger("rescue.cases")
@@ -35,6 +36,7 @@ DEFAULT_BRAND = {
     "desk_reasons": [],  # failure reasons the agent leaves to people after the first reply
     "disputes": "continue",  # continue rebooking while the desk investigates, or hand over at once
     "unclear_limit": 3,
+    "voice": "off",  # off | after_silence: one call to a customer who answered neither message
 }
 CITY_LANGUAGE = {
     "chennai": "ta", "coimbatore": "ta",
@@ -100,13 +102,39 @@ def customer_id(ndr: dict, phone: str, tenant: str) -> str:
     return crypto.fingerprint(f"{tenant}:{ndr['awb'] if shared or not phone else phone}")
 
 
+def _same_phone(phone: str) -> str:
+    """ "+91 98765 43210", "09876543210" and "9876543210" are one customer."""
+    digits = re.sub(r"\D", "", phone)
+    return digits[-10:] if len(digits) >= 10 else phone
+
+
+def record_id(awb: str, tenant: str, source: str) -> str:
+    """Where a shipment is kept. The pilot account owns the plain number.
+
+    Anyone may start an evaluation with their own TMS key, and a sandbox key opens the same shipment numbers.
+    Another account therefore gets a record of its own, so it can neither read nor change a pilot conversation.
+    """
+    if source != "eval" or isolation.current():  # a simulated world has one account
+        return awb
+    if settings.tms_api_key:
+        owner = crypto.fingerprint(settings.tms_api_key)
+    else:
+        owner = (get(awb) or {}).get("tenant", tenant)
+    return awb if tenant == owner else f"{awb}~{tenant[:8]}"
+
+
+def tms_awb(case: dict) -> str:
+    """The number the TMS and the customer know."""
+    return case["awb"].split("~")[0]
+
+
 def from_ndr(ndr: dict, tms_key: str, source: str) -> dict:
     customer, address = ndr.get("customer") or {}, ndr.get("address") or {}
     phone, name = str(customer.get("phone") or ""), str(customer.get("name") or "")
     items = ndr.get("items") or []
     now = iso()
     language = opening_language(ndr)
-    allowed = brand(ndr.get("brand") or "")["languages"]
+    allowed = brand(ndr.get("brand") or "Unknown brand")["languages"]
     if language not in allowed:
         language = "en" if "en" in allowed else allowed[0]
     return {
@@ -127,7 +155,9 @@ def from_ndr(ndr: dict, tms_key: str, source: str) -> dict:
         "pincode": str(address.get("pincode") or ""),
         "name_masked": mask_name(name),
         "phone_masked": mask_phone(phone),
-        "customer_id": customer_id(ndr, phone, crypto.fingerprint(tms_key)),
+        "customer_id": customer_id(ndr, _same_phone(phone), crypto.fingerprint(tms_key)),
+        # The number exactly as the TMS wrote it, which is how a STOP was filed before 27 December 2026.
+        "customer_as_written": customer_id(ndr, phone, crypto.fingerprint(tms_key)),
         "private": seal({"name": name, "phone": phone, "address": address}),
         "tms_key": crypto.encrypt(tms_key),
         "language": language,
@@ -195,7 +225,13 @@ def create(case: dict) -> bool:
 
 
 def link(case: dict) -> None:
-    get_store().put("CONV", case["conversation_id"], {"awb": case["awb"]})
+    get_store().put("CONV", case["conversation_id"], {"awb": case["awb"], "ndr_id": case["ndr_id"]})
+
+
+def replaced(conversation_id: str, case: dict) -> bool:
+    """Did this link belong to an earlier failed delivery of the same shipment?"""
+    link = get_store().get("CONV", conversation_id) or {}
+    return link.get("ndr_id", case["ndr_id"]) != case["ndr_id"]
 
 
 _cache: dict = {"at": 0.0, "cases": {}}
@@ -230,11 +266,15 @@ def reset_cache() -> None:
 
 
 def opted_out(case: dict) -> bool:
-    return case["state"] == OPTED_OUT or get_store().get("OPTOUT", case["customer_id"]) is not None
+    if case["state"] == OPTED_OUT or get_store().get("OPTOUT", case["customer_id"]):
+        return True
+    before = case.get("customer_as_written") or case["customer_id"]
+    return before != case["customer_id"] and get_store().get("OPTOUT", before) is not None
 
 
 def record_opt_out(case: dict) -> None:
-    get_store().put_if_absent("OPTOUT", case["customer_id"], {"awb": case["awb"], "at": iso()})
+    for customer in {case["customer_id"], case.get("customer_as_written") or case["customer_id"]}:
+        get_store().put_if_absent("OPTOUT", customer, {"awb": case["awb"], "at": iso()})
 
 
 # Messages and timeline ------------------------------------------------------------------------------
@@ -259,6 +299,7 @@ def add_message(case: dict, sender: str, text: str, **extra) -> dict | None:
         "at": iso(),
         "language": case["language"],
         "text": crypto.encrypt(text),
+        **({"channel": "call"} if case.get("channel") == "call" else {}),
         **extra,
     }
     get_store().put(f"MSG#{case['conversation_id']}", key, msg)

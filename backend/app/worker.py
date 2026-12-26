@@ -8,12 +8,12 @@ import logging
 import threading
 import time
 
-from . import actions, cases, engine, rollout
+from . import actions, cases, engine, rollout, voice
 from .clock import iso, parse_iso, utcnow
 from .config import log_failure, settings
 from .crypto import fingerprint
 from .store import LockTimeout, get_store, lock
-from .tms import TMSClient, TMSError, rows
+from .tms import TMSClient, TMSError, TMSRejected, rows
 
 log = logging.getLogger("rescue.worker")
 FULL_PASS_EVERY_S = 300
@@ -32,6 +32,7 @@ def _tick(deadline: float) -> dict:
         "retried": 0,
         "reminded": 0,
         "handed_off": 0,
+        "called": 0,
         "contacted": 0,
         "ingested": 0,
         "webhooks": 0,
@@ -46,7 +47,7 @@ def _tick(deadline: float) -> dict:
             log_failure(log, f"worker step {getattr(fn, '__name__', '?')} failed")
             return None
 
-    now = iso()
+    now, calling = iso(), voice.connected()
     known, paused = cases.all_cases(max_age_s=0), rollout.current()["paused"]
     for case in known:
         if time.monotonic() > deadline:
@@ -68,6 +69,8 @@ def _tick(deadline: float) -> dict:
             done["reminded"] += guard(engine.remind, awb) == "reminded"
         elif case["handoff_at"] and case["handoff_at"] <= now:
             done["handed_off"] += guard(engine.hand_off_silent, awb) == "handed_off"
+        elif calling and (case["needs_human"] or {}).get("silent") and not voice.refusal(case):
+            done["called"] += voice.after_silence(awb)
 
     if settings.tms_api_key:
         done["webhooks"] = guard(_drain_webhooks, deadline) or 0
@@ -96,6 +99,9 @@ def _drain_webhooks(deadline: float) -> int:
             if case := engine.fetch_and_ingest(hook["awb"], settings.tms_api_key, "ops"):
                 if settings.auto_outreach and not rollout.current()["paused"]:
                     engine.start(case)
+        except TMSRejected as exc:
+            if exc.status in (401, 403):
+                break
         except TMSError as exc:
             log.warning("webhook lookup postponed: %s", exc.message)
             break
@@ -136,7 +142,7 @@ def _sync(deadline: float) -> int:
                     new += engine.ingest(ndr, settings.tms_api_key, "ops")[1]
                 else:
                     _note_closed(ndr)
-            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            except Exception as exc:
                 # One bad record must not stop the others from being read.
                 log.warning("skipped an NDR that could not be read: %s", type(exc).__name__)
                 state["skipped"] = state.get("skipped", 0) + 1

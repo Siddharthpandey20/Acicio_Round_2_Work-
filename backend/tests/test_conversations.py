@@ -137,7 +137,7 @@ def test_stop_is_final_and_covers_other_shipments(talk, mock):
     _, out = talk(1, "STOP", "hello?", "yes")
     assert len(out[1]) == 1 and out[2] == out[3] == [] and ship(mock, 1)["opted_out"]
     twin = {**mock.ndrs["DLVTEST000001"], "awb": "DLVTEST000099", "ndr_id": "NDRTEST00099"}
-    other, _ = engine.ingest(twin, "k", "ops")
+    other, _ = engine.ingest(twin, "ops-key", "ops")
     assert engine.start(other) == [] and other["state"] == cases.OPTED_OUT
 
 
@@ -185,4 +185,4 @@ def test_nothing_personal_is_stored_in_the_clear(talk):
         pass
     for secret in (b"Asha Rao", b"9000000002", b"MG Road", b"Secret Street", b"City Mall"):
         assert secret not in raw
-    assert decrypt(case(2)["tms_key"]) == "k"
+    assert decrypt(case(2)["tms_key"]) == "ops-key"

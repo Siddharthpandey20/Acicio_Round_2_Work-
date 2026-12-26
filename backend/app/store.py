@@ -222,7 +222,7 @@ class LockTimeout(Exception):
 
 
 @contextmanager
-def lock(name: str, wait_s: float = 60, lease_s: float = 300) -> Iterator[None]:
+def lock(name: str, wait_s: float = 90, lease_s: float = 300) -> Iterator[None]:
     """A lease held in the store, so it works across threads, processes and Lambda instances."""
     held = getattr(_held, "names", None)
     if held is None:
@@ -235,6 +235,8 @@ def lock(name: str, wait_s: float = 60, lease_s: float = 300) -> Iterator[None]:
     give_up = time.monotonic() + wait_s
 
     def acquire(doc: Doc | None):
+        if doc and doc["token"] == token:
+            return None, True  # our own write, sent twice by the SDK after its answer was lost
         if doc and doc["token"] and doc["until"] > time.time():
             return None, False
         return {"token": token, "until": time.time() + lease_s}, True

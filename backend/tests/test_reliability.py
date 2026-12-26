@@ -41,7 +41,7 @@ def test_an_evaluator_key_works_whichever_sandbox_address_made_it(monkeypatch, k
 
     fake, seen = two_addresses(monkeypatch, known_at)
     client = TestClient(app)
-    started = client.post("/api/eval/conversations", json={"awb": AWB, "tms_api_key": "k"})
+    started = client.post("/api/eval/conversations", json={"awb": AWB, "tms_api_key": "ops-key"})
     assert started.status_code == 200, started.text
     tms._home.clear()  # the next message may reach another instance
     for text in ("Wednesday evening", "yes"):
@@ -57,7 +57,9 @@ def test_a_key_neither_address_knows_is_refused(monkeypatch):
 
     _, seen = two_addresses(monkeypatch, "nowhere")
     assert (
-        TestClient(app).post("/api/eval/conversations", json={"awb": AWB, "tms_api_key": "k"}).status_code
+        TestClient(app)
+        .post("/api/eval/conversations", json={"awb": AWB, "tms_api_key": "ops-key"})
+        .status_code
         == 401
     )
     assert [host for host, _ in seen] == ["first.test", "second.test"]

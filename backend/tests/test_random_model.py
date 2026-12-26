@@ -40,7 +40,7 @@ def random_answer(r: random.Random):
 def test_no_model_answer_can_release_a_write(http, gemini, seed):  # noqa: F811
     r = random.Random(seed)
     awb = f"DLVTEST{r.randint(1, 7):06d}"
-    http.post("/api/eval/conversations", json={"awb": awb, "tms_api_key": "k"})
+    http.post("/api/eval/conversations", json={"awb": awb, "tms_api_key": "ops-key"})
     bookings = 0
     for _ in range(14):
         if r.random() < 0.08:

@@ -10,6 +10,9 @@ import random
 import threading
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -147,14 +150,17 @@ def set_http_client(client: httpx.Client | None) -> None:
     _http = client
 
 
+MAX_PAUSE_S = 120.0  # a wrong Retry-After must not stop every process for a day
+
+
 def _retry_after(res: httpx.Response) -> float:
     raw = res.headers.get("retry-after", "")
     try:
-        return max(0.0, float(raw))
+        return min(MAX_PAUSE_S, max(0.0, float(raw)))
     except ValueError:
         pass
     try:
-        return max(0.0, parsedate_to_datetime(raw).timestamp() - time.time())
+        return min(MAX_PAUSE_S, max(0.0, parsedate_to_datetime(raw).timestamp() - time.time()))
     except (TypeError, ValueError):
         return 5.0
 
@@ -195,13 +201,30 @@ def new_sandbox_tenant(name: str) -> str:
     raise TMSUnavailable("The TMS sandbox did not create a tenant", 4, False)
 
 
+_deadline: ContextVar[float | None] = ContextVar("tms_deadline", default=None)
+
+
+@contextmanager
+def deadline(seconds: float) -> Iterator[None]:
+    """A shorter limit for everything inside, for a caller who cannot wait. What is not settled by then is finished by
+    the worker with the same key, as after any lost answer."""
+    token = _deadline.set(seconds)
+    try:
+        yield
+    finally:
+        _deadline.reset(token)
+
+
 class TMSClient:
     def __init__(self, api_key: str, background: bool = False, deadline_s: float | None = None):
         self._key = api_key
         self.key_id = fingerprint(api_key)
         self.background = background
         # One client serves one turn, and everything it does shares this deadline.
-        self.expires = time.monotonic() + (deadline_s or settings.tms_deadline_s * (3 if background else 1))
+        self.expires = time.monotonic() + (
+            deadline_s or _deadline.get() or settings.tms_deadline_s * (3 if background else 1)
+        )
+        self.patient = _deadline.get() is None
         self.limiter = RateLimiter(self.key_id)
 
     def _request(
@@ -215,7 +238,9 @@ class TMSClient:
             headers["Idempotency-Key"] = idempotency_key
         # A write leaves time to read the shipment back; a read gets at least one fair try.
         now = time.monotonic()
-        deadline = self.expires - READ_BACK_S if write else max(self.expires, now + 2)
+        deadline = (
+            self.expires - (READ_BACK_S if self.patient else 3) if write else max(self.expires, now + 2)
+        )
         attempts, uncertain, last = 0, False, "no attempt was possible"
         base = _base_url(self.key_id)
         other = "" if isolation.current() or base == settings.tms_fallback_url else settings.tms_fallback_url

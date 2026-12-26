@@ -63,12 +63,12 @@ def login(body: Login, request: Request, response: Response):
     name = re.sub(r"[^\w .'-]", "", body.name).strip()
     if not name:
         raise HTTPException(422, "Enter your name")
-    if not (throttle.take("login", who, 8, 900) and throttle.take("login", "everyone", 100, 900)):
+    # The shared limit is far above what an honest desk needs, so a stranger cannot use it to lock the desk out.
+    if not (throttle.take("login", who, 8, 900) and throttle.count("login", 5000, 900)):
         raise HTTPException(429, "Too many wrong passcodes. Try again in 15 minutes.", {"Retry-After": "900"})
     if not hmac.compare_digest(body.passcode.encode(), settings.ops_passcode.encode()):
         raise HTTPException(401, "That passcode is not right")
     throttle.give_back("login", who)
-    throttle.give_back("login", "everyone")
     token = secrets.token_urlsafe(32)
     get_store().put(
         "SESSION",

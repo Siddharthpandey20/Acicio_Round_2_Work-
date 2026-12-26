@@ -8,6 +8,7 @@ called done until the TMS accepted it.
 import logging
 import re
 import secrets
+import time
 from datetime import date, timedelta
 
 from . import actions, cases, disputes, nlu, reader, rollout, schedule
@@ -28,6 +29,7 @@ from .cases import (
 from .clock import iso, now_ist, parse_iso, utcnow
 from .config import log_failure
 from .copy import LANG_NAMES, SLOTS, day_label, join_or, say
+from .crypto import fingerprint
 from .store import get_store, lock
 from .tms import TMSClient, TMSRejected, TMSUnavailable, rows, unwrap
 
@@ -155,20 +157,45 @@ def start(case: dict) -> list[dict]:
         return sent
 
 
+def call_opening(case: dict, language: str) -> str:
+    """What a call says first: who is calling, about what, the open question and how to stop the calls."""
+    with lock(case["awb"]):
+        case.update(cases.get(case["awb"]))
+        case["channel"], case["language"] = "call", language
+        about = say("call_hello", language, brand=case["brand"], item=case["item"])
+        text = " ".join((about, _question(case).strip(), say("call_stop", language)))
+        _send(case, text)
+        case["armed"] = case["state"] == CONFIRMING
+        cases.save(case)
+        return text
+
+
 # Inbound -------------------------------------------------------------------------------------
 
 
-def handle(awb: str, text: str) -> list[dict]:
+def handle(awb: str, text: str, channel: str = "chat") -> list[dict]:
     """Process one customer message to completion and return the replies."""
+    arrived, print_ = time.time(), fingerprint(f"{awb}:{nlu.fold(text)}")
     with lock(awb):
         case = cases.get(awb)
+        last = case.get("heard") or {}
+        if last.get("print") == print_ and arrived <= last["done"]:
+            # Posted again while the first copy was still being answered: a client retry, not a second message.
+            # Without this, "I don't want it" sent twice would be its own yes to "shall we send it back?".
+            return [m for m in cases.messages(case) if m["id"] in last["replies"]]
+        case["channel"] = channel
         said = cases.add_message(case, "customer", text)
         case["next_reminder_at"] = None
         case["handoff_at"] = None
         if (case["needs_human"] or {}).get("silent"):
             case["needs_human"] = None  # it was only waiting for this reply
         case["unread"] += 1
-        cases.event(case, "customer", "customer_replied", "Customer replied")
+        cases.event(
+            case,
+            "customer",
+            "customer_replied",
+            "Customer spoke on the call" if channel == "call" else "Customer replied",
+        )
 
         if cases.opted_out(case):
             cases.save(case)
@@ -255,7 +282,10 @@ def handle(awb: str, text: str) -> list[dict]:
                 detail=_change_words(case),
             )
         cases.save(case)
-        return [m for text_out in replies for m in _send_reply(case, text_out)]
+        sent = [m for text_out in replies for m in _send_reply(case, text_out)]
+        case["heard"] = {"print": print_, "done": time.time(), "replies": [m["id"] for m in sent]}
+        cases.save(case)
+        return sent
 
 
 def _shows_change(case: dict, replies: list) -> bool:
@@ -369,7 +399,9 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
             expecting = "pincode"
         elif case["state"] == CONFIRMING:
             expecting = None
-    reading = nlu.understand(text, today, expecting)
+    asked_for = case.get("asked_for") or {}
+    last = date.fromisoformat(asked_for["date"]) if asked_for.get("date") else None, asked_for.get("slot")
+    reading = nlu.understand(text, today, expecting, last)
     if (
         expecting == "address"
         and not (reading.intents or reading.has_address)
@@ -400,6 +432,11 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
                 case["llm_failed"] = case.get("llm_failed", 0) + 1
             if opinion.reading:
                 _record_refused_yes(case, opinion.reading, reading)
+
+    if reading.date or reading.slot:  # for "one day before that", "same time"
+        case["asked_for"] = {k: v for k, v in (("date", reading.date), ("slot", reading.slot)) if v} | (
+            {"slot": asked_for["slot"]} if asked_for.get("slot") and not reading.slot else {}
+        ) | ({"date": asked_for["date"]} if asked_for.get("date") and not reading.date else {})  # fmt: skip
 
     allowed = cases.brand(case["brand"])["languages"]
     if reading.language in allowed and reading.language != case["language"]:
@@ -1085,7 +1122,8 @@ def _payload(case: dict, kind: str) -> dict:
         }
     if kind == "reattempt":
         want = pending["reattempt"]
-        note = want.get("note") or "Customer confirmed this slot on chat"
+        said = "call" if case.get("channel") == "call" else "chat"
+        note = want.get("note") or f"Customer confirmed this slot on {said}"
         return {"date": want["date"], "slot": want["slot"], "note": note}
     if kind == "prepaid":
         return {"mode": "prepaid"}
@@ -1098,7 +1136,7 @@ def _confirmed(case: dict) -> list[str]:
         if not schedule.check(date.fromisoformat(want["date"]), want["slot"], now_ist()).ok:
             return _advance(case)
         if case["flags"].get("call_first"):
-            want["note"] = "Customer confirmed this slot on chat. Please call before coming."
+            want["note"] = "Customer confirmed this slot. Please call before coming."
     if not case.get("approval"):
         cases.event(
             case,
@@ -1265,6 +1303,13 @@ def _execute(case: dict, actor: str = "agent", background: bool = False) -> list
     for kind in ("rto", "address", "prepaid", "reattempt"):
         if not (case["pending"] or {}).get(kind):
             continue
+        if kind == "reattempt" and background and not actions.underway(case["awb"], kind):
+            want = case["pending"]["reattempt"]
+            if not schedule.check(date.fromisoformat(want["date"]), want["slot"], now_ist()).ok:
+                actions.drop_unsent(case["awb"])  # never left us, and the slot closed while we waited
+                replies = said + _advance(case)
+                case["armed"] = _shows_change(case, replies)
+                return replies
         payload = _payload(case, kind)
         outcome = actions.perform(case, kind, payload, actor=actor, client=client, basis=_basis(case, kind))
         if outcome.status == "accepted":
@@ -1579,14 +1624,17 @@ def _repack(kind: str, payload: dict):
 
 def ingest(ndr: dict, tms_key: str, source: str) -> tuple[dict, bool]:
     """Turn an NDR into a case. Returns (case, is_new). Re-delivery of the same NDR is a no-op."""
-    existing = cases.get(ndr["awb"])
-    if existing and existing["ndr_id"] == (ndr.get("ndr_id") or ndr["awb"]):
-        return existing, False
+    if not isinstance(ndr["awb"], str) or not ndr["awb"]:
+        raise ValueError("NDR without an AWB")
     fresh = cases.from_ndr(ndr, tms_key, source)
+    awb = fresh["awb"] = cases.record_id(ndr["awb"], fresh["tenant"], source)
+    existing = cases.get(awb)
+    if existing and existing["ndr_id"] == fresh["ndr_id"]:
+        return existing, False
     if existing:
         # The courier failed again: a new NDR on the same shipment gets a new conversation.
-        with lock(ndr["awb"]):
-            existing = cases.get(ndr["awb"])
+        with lock(awb):
+            existing = cases.get(awb)
             if existing["ndr_id"] == fresh["ndr_id"]:
                 return existing, False
             if cases.opted_out(existing):
@@ -1601,7 +1649,7 @@ def ingest(ndr: dict, tms_key: str, source: str) -> tuple[dict, bool]:
             cases.link(fresh)
             cases.save(fresh)
     elif not cases.create(fresh):
-        return cases.get(ndr["awb"]), False
+        return cases.get(awb), False
     cases.event(
         fresh, "tms", "ndr_received", "NDR received from TMS", at=None, reason=fresh["reason"], detail=fresh["remark"],
         attempt=fresh["attempt_no"], failed_at=fresh["attempted_at"],

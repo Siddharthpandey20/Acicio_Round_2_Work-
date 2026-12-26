@@ -26,7 +26,7 @@ class Settings:
     tms_background_limit: int = field(default_factory=lambda: int(os.getenv("TMS_BACKGROUND_LIMIT", "16")))
     tms_background_reserve: int = field(default_factory=lambda: int(os.getenv("TMS_BACKGROUND_RESERVE", "6")))
     tms_timeout_s: float = field(default_factory=lambda: float(os.getenv("TMS_TIMEOUT_S", "12")))
-    tms_deadline_s: float = field(default_factory=lambda: float(os.getenv("TMS_DEADLINE_S", "40")))
+    tms_deadline_s: float = field(default_factory=lambda: float(os.getenv("TMS_DEADLINE_S", "52")))
 
     store: str = field(default_factory=lambda: os.getenv("STORE", "sqlite"))
     sqlite_path: str = field(default_factory=lambda: os.getenv("SQLITE_PATH", ".data/rescue.db"))
@@ -50,6 +50,8 @@ class Settings:
     )
     openai_model: str = field(default_factory=lambda: os.getenv("OPENAI_MODEL", ""))
     llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "6")))
+    # Every public chat may reach the model, so all of them together get a ceiling. Rules answer beyond it.
+    llm_hourly_limit: int = field(default_factory=lambda: int(os.getenv("LLM_HOURLY_LIMIT", "1500")))
     # Used only for the cost-per-rescue estimate. Set these from your provider's price list.
     llm_input_inr_per_mtok: float = field(
         default_factory=lambda: float(os.getenv("LLM_INPUT_INR_PER_MTOK", "25"))
@@ -58,6 +60,18 @@ class Settings:
         default_factory=lambda: float(os.getenv("LLM_OUTPUT_INR_PER_MTOK", "150"))
     )
     message_cost_inr: float = field(default_factory=lambda: float(os.getenv("MESSAGE_COST_INR", "0.15")))
+
+    # Voice calls. Without an account nothing is dialled. Only numbers on the list can be called: the pilot file holds
+    # phone numbers nobody has confirmed as test numbers.
+    twilio_account_sid: str = field(default_factory=lambda: os.getenv("TWILIO_ACCOUNT_SID", ""))
+    twilio_auth_token: str = field(default_factory=lambda: os.getenv("TWILIO_AUTH_TOKEN", ""))
+    voice_from: str = field(default_factory=lambda: os.getenv("VOICE_FROM", ""))
+    voice_allowed: tuple[str, ...] = field(
+        default_factory=lambda: tuple(
+            n.strip() for n in os.getenv("VOICE_ALLOWED_NUMBERS", "").split(",") if n.strip()
+        )
+    )
+    voice_daily_limit: int = field(default_factory=lambda: int(os.getenv("VOICE_DAILY_LIMIT", "20")))
 
     run_worker: bool = field(default_factory=lambda: _flag("RUN_WORKER", True))
     worker_interval_s: float = field(default_factory=lambda: float(os.getenv("WORKER_INTERVAL_S", "20")))

@@ -88,7 +88,7 @@ def talk(http):
     """talk(awb_number, *turns) -> (conversation_id, [replies per turn])"""
 
     def run(n: int, *turns: str):
-        res = http.post("/api/eval/conversations", json={"awb": f"DLVTEST{n:06d}", "tms_api_key": "k"})
+        res = http.post("/api/eval/conversations", json={"awb": f"DLVTEST{n:06d}", "tms_api_key": "ops-key"})
         assert res.status_code == 200, res.text
         cid, out = res.json()["conversation_id"], [[m["text"] for m in res.json()["messages"]]]
         for turn in turns:

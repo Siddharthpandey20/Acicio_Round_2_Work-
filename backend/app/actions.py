@@ -93,6 +93,10 @@ def _may_have_left(record: dict) -> bool:
     return record.get("in_flight", bool(record["attempts"]))
 
 
+def underway(awb: str, kind: str) -> bool:
+    return any(r["kind"] == kind and _may_have_left(r) for r in open_actions(awb))
+
+
 def drop_unsent(awb: str) -> None:
     """The agent may not send these now. Nothing left, so nothing is waiting for an answer."""
     for record in open_actions(awb):
@@ -158,7 +162,7 @@ def perform(
     left_before = _may_have_left(record)
     _save(record, in_flight=True)  # if we die now, the retry must assume it arrived
     try:
-        result = client.write(case["awb"], kind, payload, record["idempotency_key"])
+        result = client.write(cases.tms_awb(case), kind, payload, record["idempotency_key"])
     except TMSRejected as exc:
         # After a lost response, a refusal of the retry does not mean the first try was not applied.
         doubtful = exc.uncertain or record["attempts"] > 0
@@ -166,7 +170,7 @@ def perform(
             applied = _applied(client, case, kind, payload, seen)
             if applied:
                 return _accept(case, record, exc.attempts, reconciled=True, body=seen)
-            if applied is None and doubtful:
+            if doubtful and (applied is None or exc.status == 409):  # 409: the first try may still be running
                 return _still_unknown(case, record, exc)
         _save(
             record,
@@ -244,7 +248,7 @@ def _save(record: dict, **changes) -> None:
 def _applied(client: TMSClient, case: dict, kind: str, payload: dict, seen: dict) -> bool | None:
     """Reconciliation: does the shipment itself already show this change? None when it cannot be read."""
     try:
-        seen.update(unwrap(client.shipment(case["awb"]).body))
+        seen.update(unwrap(client.shipment(cases.tms_awb(case)).body))
     except (TMSRejected, TMSUnavailable):
         cases.event(case, "tms", "tms_read_back", "Could not read the shipment back", action=kind)
         return None
@@ -265,7 +269,11 @@ def shows(shipment: dict, kind: str, payload: dict) -> bool:
         return booked.get("date") == payload["date"] and booked.get("slot") == payload["slot"]
     if kind == "address":
         address = shipment.get("address") or {}
-        return str(address.get("pincode")) == payload["pincode"] and address.get("line1") == payload["line1"]
+        return (
+            str(address.get("pincode")) == payload["pincode"]
+            and address.get("line1") == payload["line1"]
+            and (address.get("landmark") or "") == (payload.get("landmark") or "")
+        )
     if kind == "prepaid":
         return str(shipment.get("payment_mode") or "").upper().startswith("PREPAID")  # PREPAID_PENDING
     if kind == "rto":

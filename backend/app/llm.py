@@ -17,7 +17,7 @@ from typing import Annotated, Literal, Protocol
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import isolation
+from . import isolation, throttle
 from .clock import iso, utcnow
 from .config import settings
 from .store import get_store
@@ -330,6 +330,10 @@ def ask(protected: str, today: date, last_question: str, reason: str) -> Opinion
         return Opinion("off")
     if health()["paused_until"] > utcnow().timestamp():
         return Opinion("paused")
+    if not world and not throttle.count("llm", settings.llm_hourly_limit, 3600):
+        return Opinion(
+            "paused"
+        )  # the public endpoints are open, so the bill needs a ceiling. Rules still answer.
     user = json.dumps(
         {
             "today": f"{today.isoformat()}, {today.strftime('%A')}",

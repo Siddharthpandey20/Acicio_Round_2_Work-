@@ -1,11 +1,12 @@
 """The two public evaluator endpoints. Paths and response shapes are a fixed contract."""
 
 import logging
+import re
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from . import cases, crypto, engine
+from . import cases, engine
 from .store import LockTimeout, lock
 from .tms import TMSRejected, TMSUnavailable
 
@@ -16,6 +17,14 @@ router = APIRouter(prefix="/api/eval", tags=["evaluation"])
 class StartRequest(BaseModel):
     awb: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     tms_api_key: str = Field(min_length=1, max_length=512)
+
+    @field_validator("tms_api_key")
+    @classmethod
+    def printable(cls, key: str) -> str:
+        """An HTTP header cannot carry anything else, so such a key was never issued."""
+        if not re.fullmatch(r"[\x21-\x7e]+", key.strip()):
+            raise HTTPException(401, "The TMS rejected this tms_api_key")
+        return key.strip()
 
 
 class MessageRequest(BaseModel):
@@ -51,21 +60,16 @@ def start_conversation(body: StartRequest):
         raise HTTPException(404, "The TMS has no NDR for this AWB")
 
     try:
-        case, messages = _open(case["awb"], body.tms_api_key)
+        case, messages = _open(case["awb"])
     except LockTimeout as exc:
         raise HTTPException(409, "This shipment is busy with another message. Please retry.") from exc
     return {"conversation_id": case["conversation_id"], "messages": [{"text": m["text"]} for m in messages]}
 
 
-def _open(awb: str, key: str) -> tuple[dict, list[dict]]:
+def _open(awb: str) -> tuple[dict, list[dict]]:
     with lock(awb):
         case = cases.get(awb)
-        if case["tenant"] != crypto.fingerprint(key):
-            # The TMS just honoured this key for this shipment, so it is the one to use from now on.
-            tenant, phone = crypto.fingerprint(key), str(cases.private(case)["phone"])
-            case.update(tenant=tenant, tms_key=crypto.encrypt(key))
-            case["customer_id"] = cases.customer_id(case, phone, tenant)
-            cases.save(case)
+        cases.link(case)  # a crash right after creating the case can leave it without one
         if not case.get("evaluated"):
             case["evaluated"] = (
                 True  # the client's acceptance test must behave the same in every rollout mode
@@ -82,7 +86,7 @@ def _open(awb: str, key: str) -> tuple[dict, list[dict]]:
 @router.post("/conversations/{conversation_id}/messages", response_model=MessageResponse)
 def send_message(conversation_id: str, body: MessageRequest):
     case = cases.by_conversation(conversation_id)
-    if case is None:
+    if case is None or cases.replaced(conversation_id, case):
         raise HTTPException(404, "Unknown conversation")
     try:
         replies = engine.handle(case["awb"], body.text)

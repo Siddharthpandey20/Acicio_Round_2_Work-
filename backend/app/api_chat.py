@@ -25,7 +25,7 @@ class DemoRequest(BaseModel):
     language: Literal["en", "hi", "hinglish", "ta"] = "en"
 
 
-def _find(conversation_id: str) -> dict:
+def find(conversation_id: str) -> dict:
     case = cases.by_conversation(conversation_id)
     if case is None or case["conversation_id"] != conversation_id:
         raise HTTPException(404, "This chat link is not valid")
@@ -72,7 +72,7 @@ def _view(case: dict) -> dict:
         "item": case["item"],
         "amount": case["amount"],
         "payment_mode": case["payment_mode"],
-        "awb": case["awb"],
+        "awb": cases.tms_awb(case),
         "language": case["language"],
         "state": case["state"],
         "with_human": bool(case["takeover"]),
@@ -129,7 +129,7 @@ def demo(body: DemoRequest, request: Request):
 @router.get("/{conversation_id}/trace")
 def trace(conversation_id: str):
     """How the agent handled a demo chat. Only demo chats: they hold no customer's data."""
-    case = _find(conversation_id)
+    case = find(conversation_id)
     if case["source"] != "demo":
         raise HTTPException(404, "Not available")
     receipts = insight.receipts(case, cases.messages(case))
@@ -146,12 +146,12 @@ def trace(conversation_id: str):
 
 @router.get("/{conversation_id}")
 def read(conversation_id: str):
-    return _view(_find(conversation_id))
+    return _view(find(conversation_id))
 
 
 @router.post("/{conversation_id}/messages")
 def send(conversation_id: str, body: Inbound):
-    case = _find(conversation_id)
+    case = find(conversation_id)
     stop = nlu.understand(body.text, now_ist().date()).has("opt_out")  # STOP always gets through
     if not throttle.take("chat", conversation_id, 60, 3600) and not stop:
         raise HTTPException(429, "Too many messages in this chat. Please try again later.")
