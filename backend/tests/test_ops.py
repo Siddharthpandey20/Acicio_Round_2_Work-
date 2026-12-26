@@ -111,8 +111,9 @@ def test_slot_buttons_send_text_the_agent_understands(ready):
 def test_disabled_actions_go_to_the_desk_and_warm_brands_use_the_name(mock, http):
     rules = {"tone": "warm", "actions": {"reattempt": False, "address": True, "prepaid": True, "rto": True},
              "languages": ["en"], "reminder_minutes": 60}  # fmt: skip
-    http.put("/api/ops/brands/Plum", json=rules)
     case, _ = engine.ingest(mock.ndrs["DLVTEST000001"], "k", "ops")
+    assert http.put("/api/ops/brands/Nobody", json=rules).status_code == 404
+    http.put("/api/ops/brands/Plum", json=rules)
     assert engine.start(case)[0]["text"].startswith("Hello Asha, this is")
     engine.handle(case["awb"], "tomorrow evening")
     assert cases.get(case["awb"])["needs_human"] and not mock.shipments[case["awb"]]["reattempts"]

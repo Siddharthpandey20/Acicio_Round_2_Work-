@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, BarChart3, LayoutDashboard, ListFilter, LogOut, MessagesSquare, Search, Settings2 } from 'lucide-react'
+import { ArrowUpRight, BarChart3, BookOpenCheck, FlaskConical, LayoutDashboard, Lightbulb, ListFilter, LogOut, MessagesSquare, Search, Settings2 } from 'lucide-react'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { ApiError, api, useOverview, useSession, useSystem } from './api'
@@ -9,8 +9,11 @@ import { Button, Failed, Skeleton, Wordmark, cx } from './ui'
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
   { to: '/queue', label: 'Queue', icon: ListFilter },
+  { to: '/intelligence', label: 'Recovery Intelligence', icon: Lightbulb },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/settings', label: 'Settings', icon: Settings2 },
+  { to: '/lab', label: 'Agent Lab', icon: FlaskConical },
+  { to: '/playbooks', label: 'Playbooks', icon: BookOpenCheck },
+  { to: '/studio', label: 'FDE Studio', icon: Settings2 },
 ]
 
 const STORY: { who: string; text: string; lang?: string; end?: boolean }[] = [

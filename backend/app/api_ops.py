@@ -269,10 +269,18 @@ def brands():
 @router.put("/brands/{name}")
 def save_brand(name: str, body: BrandSettings, by: Desk):
     """The short form of a playbook change. It is published as a version like any other."""
+    if name not in {c["brand"] for c in cases.all_cases()}:
+        raise HTTPException(404, "No shipment of this brand has been read yet")
     now = cases.brand(name)
-    wanted = {**playbooks.config_of(now), **body.model_dump()}
-    if playbooks.diff(playbooks.config_of(now), wanted):
-        playbooks.publish(name, wanted, by, "Rules changed", now["version"])
+    old = playbooks.config_of(now)
+    clean, problems, _ = playbooks.check(body.model_dump(), old)
+    if problems:
+        raise HTTPException(422, problems[0]["problem"])
+    if playbooks.diff(old, clean):
+        try:
+            playbooks.publish(name, clean, by, "Rules changed", now["version"])
+        except playbooks.Stale as exc:
+            raise HTTPException(409, str(exc)) from exc
     return cases.brand(name)
 
 

@@ -89,7 +89,7 @@ export function Receipts({ items }: { items: Receipt[] }) {
             <dl className="px-3 py-1.5 text-[0.8125rem]">
               <Row label="AWB"><span className="font-mono">{r.awb}</span></Row>
               {asked && <Row label="Requested">{asked}</Row>}
-              {r.basis && <Row label="Agreed by">{r.basis.by === 'customer' ? 'Customer, in chat' : r.basis.by}<span className="text-muted"> · {dateTime(r.basis.at)}</span></Row>}
+              {r.basis && <Row label="Agreed by">{r.basis.by === 'customer' ? 'Customer, in chat' : r.basis.by}<span className="text-muted"> · {dateTime(r.basis.at)}{r.basis.approved_by && `. Approved by ${r.basis.approved_by}`}</span></Row>}
               {!!r.basis?.checked.length && <Row label="Checked first">{r.basis.checked.map((c) => <span key={c} className="flex gap-1.5"><Check size={14} className="text-teal mt-0.5 shrink-0" aria-hidden="true" />{c}</span>)}</Row>}
               <Row label="TMS answered">
                 {r.status === 'pending' ? <span className="text-amber">Nothing clear yet. Retrying with the same key.</span> : r.status === 'superseded' ? 'Not sent again' : r.error ? <span className="text-red">{r.error}</span> : answer || 'Accepted, no details returned'}

@@ -162,6 +162,7 @@ def _note_closed(ndr: dict) -> None:
     with lock(case["awb"]):
         case = cases.get(case["awb"])
         case["tms_status"] = status
+        engine.withdraw(case, "TMS", "The TMS closed this NDR")
         if not case["outcomes"] and case["state"] in cases.ACTIVE | {cases.NEW}:
             case["state"], case["next_reminder_at"], case["handoff_at"] = cases.CLOSED, None, None
         cases.event(case, "tms", "tms_closed", "NDR closed in TMS", detail=status)

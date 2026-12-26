@@ -47,8 +47,10 @@ class Stale(Exception):
     pass
 
 
-def check(config: Any) -> tuple[dict, list[dict], list[str]]:
-    """(clean configuration, problems that block publishing, warnings that do not)"""
+def check(config: Any, now: dict | None = None) -> tuple[dict, list[dict], list[str]]:
+    """(clean configuration, problems that block publishing, warnings that do not). What is left out keeps its
+    value from `now`, the running version."""
+    now = now or config_of(cases.DEFAULT_BRAND)
     problems, warnings = [], []
 
     def bad(field: str, problem: str) -> None:
@@ -56,7 +58,7 @@ def check(config: Any) -> tuple[dict, list[dict], list[str]]:
 
     if not isinstance(config, dict):
         return {}, [{"field": "", "problem": "The configuration must be a JSON object"}], []
-    clean = {k: config.get(k, cases.DEFAULT_BRAND[k]) for k in FIELDS}
+    clean = {k: config.get(k, now[k]) for k in FIELDS}
     for key, value in config.items():
         if key in FIXED:
             if value != FIXED[key][0] or type(value) is not type(FIXED[key][0]):
@@ -74,7 +76,7 @@ def check(config: Any) -> tuple[dict, list[dict], list[str]]:
     ):
         bad("actions", f"Actions must be true or false for: {', '.join(ACTIONS)}")
     else:
-        clean["actions"] = {a: actions.get(a, True) for a in ACTIONS}
+        clean["actions"] = {a: actions.get(a, now["actions"][a]) for a in ACTIONS}
         if not any(clean["actions"].values()):
             warnings.append("No action is allowed, so every conversation ends at the desk.")
         elif not clean["actions"]["reattempt"]:

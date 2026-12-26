@@ -64,6 +64,11 @@ def _open(awb: str, key: str) -> tuple[dict, list[dict]]:
             # The TMS just honoured this key for this shipment, so it is the one to use from now on.
             case.update(tenant=crypto.fingerprint(key), tms_key=crypto.encrypt(key))
             cases.save(case)
+        if not case.get("evaluated"):
+            case["evaluated"] = (
+                True  # the client's acceptance test must behave the same in every rollout mode
+            )
+            cases.save(case)
         if case["last_customer_at"]:
             messages = engine.restart(case)
         else:

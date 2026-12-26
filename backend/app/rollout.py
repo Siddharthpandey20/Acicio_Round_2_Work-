@@ -61,7 +61,7 @@ class Stale(Exception):
 
 def mode_for(case: dict) -> str:
     """shadow | assisted | automated | paused"""
-    if case["source"] in EXEMPT:
+    if case["source"] in EXEMPT or case.get("evaluated"):
         return "automated"
     now = current()
     if now["paused"]:

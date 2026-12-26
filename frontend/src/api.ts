@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { Dispute, Mode, Proposal } from './studio'
 
 export type Lang = 'en' | 'hi' | 'hinglish' | 'ta'
 export type Slot = 'morning' | 'afternoon' | 'evening'
@@ -65,7 +66,7 @@ export interface Receipt {
   status: 'pending' | 'accepted' | 'rejected' | 'superseded'
   requested: { date?: string; slot?: Slot; pincode?: string; city?: string; mode?: string }
   actor: 'agent' | 'human'
-  basis: { by: string; at: string; checked: string[] } | null
+  basis: { by: string; at: string; checked: string[]; approved_by?: string } | null
   attempts: number
   created_at: string
   resolved_at: string | null
@@ -112,6 +113,9 @@ export interface Shipment extends Row {
   llm: { calls: number; cost_inr: number }
   opted_out: boolean
   bookable: { date: string; slots: Slot[] }[]
+  dispute: Dispute | null
+  proposal: Proposal | null
+  mode: Mode | 'paused'
 }
 
 export interface Breakdown {
@@ -199,14 +203,6 @@ export interface System {
   llm: { provider: string | null; model: string | null; verified: boolean; paused: boolean; ok: number; failed: number; last_ok_at: string | null; last_error: string | null; last_error_at: string | null }
   store: string
   eval_report: EvalReport | null
-}
-
-export interface Brand {
-  name: string
-  tone: 'warm' | 'formal'
-  actions: Record<'reattempt' | 'address' | 'prepaid' | 'rto', boolean>
-  languages: Lang[]
-  reminder_minutes: number
 }
 
 export type Hint =

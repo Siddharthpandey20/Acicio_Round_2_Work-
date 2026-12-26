@@ -89,6 +89,17 @@ def _claim(case: dict, kind: str, payload: dict, actor: str) -> tuple[dict, bool
             return record, False
 
 
+def _may_have_left(record: dict) -> bool:
+    return record.get("in_flight", bool(record["attempts"]))
+
+
+def drop_unsent(awb: str) -> None:
+    """The agent may not send these now. Nothing left, so nothing is waiting for an answer."""
+    for record in open_actions(awb):
+        if record["kind"] != "opt_out" and not _may_have_left(record):
+            _save(record, status="superseded", resolved_at=iso())
+
+
 def supersede(awb: str, ndr_id: str) -> None:
     """A newer failed attempt makes unconfirmed writes for the older one moot. They are never sent again."""
     for record in open_actions(awb):
@@ -115,7 +126,7 @@ def perform(
 ) -> Outcome:
     """`basis` says who asked for this and what was checked first. It is stored with the write."""
     # A write that already left may be finished. A new one needs the rollout's permission.
-    underway = any(r["kind"] == kind and r["attempts"] for r in open_actions(case["awb"]))
+    underway = any(r["kind"] == kind and _may_have_left(r) for r in open_actions(case["awb"]))
     if actor == "agent" and not underway and not rollout.may_write(case, kind):
         return Outcome("held", {}, "Held by the rollout mode")
     record, conflict = _claim(case, kind, payload, actor)
@@ -126,8 +137,8 @@ def perform(
         return Outcome("conflict", record)
     if record["status"] == "accepted":
         return Outcome("accepted", record)
-    if record["attempts"] == 0:
-        record["basis"] = basis
+    if not record.get("basis"):
+        record["basis"] = basis or {}
         cases.event(
             case,
             actor,
@@ -139,6 +150,8 @@ def perform(
 
     client = client or TMSClient(cases.api_key(case), background=background)
     seen: dict = {}
+    left_before = _may_have_left(record)
+    _save(record, in_flight=True)  # if we die now, the retry must assume it arrived
     try:
         result = client.write(case["awb"], kind, payload, record["idempotency_key"])
     except TMSRejected as exc:
@@ -170,6 +183,7 @@ def perform(
     except TMSUnavailable as exc:
         if exc.uncertain and _applied(client, case, kind, payload, seen):
             return _accept(case, record, exc.attempts, reconciled=True, body=seen)
+        record["in_flight"] = left_before or exc.uncertain
         return _still_unknown(case, record, exc)
     return _accept(
         case, record, result.attempts, http=result.status, body=unwrap(result.body), replayed=result.replayed

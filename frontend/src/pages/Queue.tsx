@@ -20,7 +20,7 @@ const VIEWS = [
 ]
 
 /** Lists opened from the overview's route. They get a tab only while they are open. */
-const EXTRA = [{ key: 'contacted', label: 'Contacted' }, { key: 'booked', label: 'Re-attempt booked' }, { key: 'delivered', label: 'Delivered' }]
+const EXTRA = [{ key: 'contacted', label: 'Contacted' }, { key: 'booked', label: 'Re-attempt booked' }, { key: 'delivered', label: 'Delivered' }, { key: 'disputed', label: 'Open disputes' }, { key: 'approval', label: 'Recommendations' }]
 
 const LEVEL = { high: 'bg-red', medium: 'bg-amber-mark', low: 'bg-line-2', none: 'bg-transparent' }
 

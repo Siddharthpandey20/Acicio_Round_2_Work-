@@ -221,8 +221,8 @@ class Draft(BaseModel):
 def check_playbook(name: str, body: Draft):
     """Validate a draft and play it in the simulator next to the published version."""
     _known(name)
-    clean, problems, warnings = playbooks.check(body.config)
     now = playbooks.config_of(cases.brand(name))
+    clean, problems, warnings = playbooks.check(body.config, now)
     if problems:
         return {"problems": problems, "warnings": warnings, "changes": [], "preview": []}
     return {
@@ -256,10 +256,11 @@ def _allow(looser: bool, name: str) -> None:
 @router.post("/playbooks/{name}/publish")
 def publish(name: str, body: Publish, by: Desk):
     _known(name)
-    mode = body.config.get("mode")
+    now = playbooks.config_of(cases.brand(name))
+    clean, problems, _ = playbooks.check(body.config, now)  # a setting that is left out keeps its value
     order = playbooks.MODES.index
-    _allow(mode in playbooks.MODES and order(mode) > order(cases.brand(name)["mode"]), by)
-    _publish(playbooks.publish, name, body.config, by, body.note, body.base)
+    _allow(not problems and order(clean["mode"]) > order(now["mode"]), by)
+    _publish(playbooks.publish, name, body.config if problems else clean, by, body.note, body.base)
     return _playbook(name)
 
 

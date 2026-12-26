@@ -8,7 +8,7 @@ import './index.css'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import { ApiError } from './api'
 import { Layout } from './Layout'
 import { ChatPage } from './pages/Chat'
@@ -18,7 +18,11 @@ import { Empty, ToastHost } from './ui'
 import { Workspace } from './pages/Workspace'
 
 const Analytics = lazy(() => import('./pages/Analytics'))
-const Settings = lazy(() => import('./pages/Settings'))
+const Intelligence = lazy(() => import('./pages/Intelligence'))
+const Lab = lazy(() => import('./pages/Lab'))
+const Playbooks = lazy(() => import('./pages/Playbooks'))
+const Studio = lazy(() => import('./pages/Studio'))
+const Report = lazy(() => import('./pages/Report'))
 const Demo = lazy(() => import('./pages/Demo'))
 
 const client: QueryClient = new QueryClient({
@@ -48,7 +52,12 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="queue" element={<Queue />} />
                 <Route path="shipments/:awb" element={<Workspace />} />
                 <Route path="analytics" element={<Analytics />} />
-                <Route path="settings" element={<Settings />} />
+                <Route path="intelligence" element={<Intelligence />} />
+                <Route path="lab" element={<Lab />} />
+                <Route path="playbooks" element={<Playbooks />} />
+                <Route path="studio" element={<Studio />} />
+                <Route path="studio/report" element={<Report />} />
+                <Route path="settings" element={<Navigate to="/studio" replace />} />
                 <Route
                   path="*"
                   element={

@@ -187,6 +187,9 @@ def handle(awb: str, text: str) -> list[dict]:
                 case["state"] = WAITING
         if claimed and not reading.intents:
             reading.intents, reading.confidence = ["complaint"], 0.8
+        if not _acknowledges(case, reading):
+            # They changed their mind or asked something, so nobody may approve the old version any more.
+            withdraw(case, "customer", "The customer wrote again")
         if case["takeover"] and not reading.has("opt_out"):
             cases.event(case, "agent", "paused", "Automation paused: operator has this conversation")
             cases.save(case)
@@ -198,6 +201,7 @@ def handle(awb: str, text: str) -> list[dict]:
                 "action": "Read the chat and reply",
                 "at": iso(),
             }
+            case["armed"] = False  # nobody asked our question again, so a later yes answers something else
             cases.event(case, "agent", "paused", "Automation paused: the kill switch is on")
             cases.save(case)
             return []
@@ -430,15 +434,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             return [_summary(case)]
         return [_question(case) or _booked_text(case)]
 
-    if (case.get("proposal") or {}).get("status") == "open":
-        if set(u.intents) <= {"yes", "thanks", "greeting", "call_first"} and not u.has_address:
-            return [say("proposed", lang)]
-        # They have changed their mind or asked something, so nobody may approve the old version.
-        _settle(case, "superseded", "customer", "The customer wrote again")
-        case["needs_human"] = None
-
     if u.has("call_first"):
         case["flags"]["call_first"] = True
+    if (case.get("proposal") or {}).get("status") == "open":
+        return [say("proposed", lang)]
     if u.has("complaint"):
         case["flags"]["complaints"] = case["flags"].get("complaints", 0) + 1
     if case["state"] == ACTION_PENDING:
@@ -502,9 +501,9 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
                     return _escalate(case, "Unclear if the customer wants a return", "Call customer")
                 case["flags"]["rto_doubt"] = True
                 return [say("confirm_rto", lang)]
-            if clear and (u.has("refuse", "not_ordered") or (u.has("yes") and not u.has("no"))):
+            if clear and u.agrees_return:
                 return _confirmed(case)
-        elif clear and u.has("yes") and not u.has("no", "refuse", "not_ordered"):
+        elif clear and u.agrees and u.has("yes") and not u.has("no", "refuse", "not_ordered"):
             return _confirmed(case)
         if (u.has("no") or u.has("change_address")) and not u.has(
             "refuse", "not_ordered", "prepaid", "human", "promise", "wants"
@@ -524,7 +523,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             "identity",
             "off_topic",
         ):
-            return [say("confirm_rto", lang) if pending.get("rto") else _summary(case)]
+            return _ask_again(case)
+        if u.has("yes") or (pending.get("rto") and u.has("refuse", "not_ordered")):
+            if not u.has("prepaid", "human", "promise", "abuse", "status", "amount", "identity", "off_topic"):
+                return _ask_again(case)
 
     if u.has("human") and not new_info and not u.has("refuse", "not_ordered", "prepaid"):
         return _escalate(case, "Customer asked for a person", "Call or reply to customer")
@@ -639,6 +641,15 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     return [say("unclear", lang, question=question).strip()]
 
 
+def _ask_again(case: dict) -> list:
+    """There was a yes in it, and something else. Ask once more, then let a person read it."""
+    case["flags"]["not_plain"] = case["flags"].get("not_plain", 0) + 1
+    if case["flags"]["not_plain"] > 2:
+        what = "a return" if (case["pending"] or {}).get("rto") else "this change"
+        return _escalate(case, f"Unclear if the customer wants {what}", "Read the chat, then call customer")
+    return [say("confirm_rto", case["language"]) if (case["pending"] or {}).get("rto") else _summary(case)]
+
+
 def _merge(case: dict, **parts) -> dict:
     pending = {k: v for k, v in (case["pending"] or {}).items() if k != "rto"}
     pending.update(parts)
@@ -740,6 +751,7 @@ _COUNT = {1: "one message", 2: "two messages", 3: "three messages", 4: "four mes
 def _opt_out(case: dict) -> list:
     # Our own record first: we stop messaging even if the TMS is down.
     cases.record_opt_out(case)
+    withdraw(case, "customer", "The customer said STOP")
     if case["state"] != ACTION_PENDING:
         case["pending"] = None  # a change they already confirmed is still finished, silently
     case["state"], case["needs_human"], case["takeover"] = OPTED_OUT, None, None
@@ -1027,6 +1039,21 @@ def _propose(case: dict, mode: str) -> list[str]:
     return _escalate(case, reason, action, "proposed")
 
 
+def _acknowledges(case: dict, u: nlu.Understanding) -> bool:
+    """Does this message leave the open recommendation as it is?"""
+    returning = "rto" in (case.get("proposal") or {}).get("kinds", [])
+    if u.has_address or set(u.intents) - {"yes", "thanks", "greeting", "call_first"}:
+        return False
+    return (u.agrees_return if returning else u.agrees) or u.has("thanks", "greeting")
+
+
+def withdraw(case: dict, by: str, note: str) -> None:
+    """Close an open recommendation, so an old version can never be approved."""
+    if (case.get("proposal") or {}).get("status") == "open":
+        _settle(case, "superseded", by, note)
+        case["needs_human"] = None
+
+
 def _settle(case: dict, status: str, by: str, note: str = "") -> None:
     case["proposal"].update(status=status, decided_by=by, decided_at=iso(), note=note)
     cases.event(
@@ -1047,11 +1074,13 @@ def decide_proposal(awb: str, operator: str, proposal_id: str, verdict: str, not
         shadow = proposal["mode"] != "assisted"
         if shadow == (verdict in ("approve", "reject")):
             raise NotAllowed("Shadow recommendations can only be judged. They are never sent to the TMS.")
+        if cases.opted_out(case) or case["state"] in (ACTION_PENDING, CLOSED, REFUSED):
+            raise NotAllowed("This shipment has moved on, so the recommendation no longer applies")
         if verdict == "approve":
+            if _change_words(case) != proposal["change"]:
+                raise NotAllowed("The change on record is no longer the one that was recommended")
             if rollout.mode_for(case) in ("shadow", "paused"):
                 raise NotAllowed("The rollout mode does not allow TMS writes now")
-            if cases.opted_out(case):
-                raise NotAllowed("This customer said STOP")
             _settle(case, "approved", operator, note)
             case["needs_human"], case["unread"] = None, 0
             case["approval"] = {"by": operator, "at": iso(), "proposal": proposal_id}
@@ -1124,6 +1153,7 @@ def _execute(case: dict, actor: str = "agent", background: bool = False) -> list
             said.append(_done_text(case, kind))
             continue
         if outcome.status == "held":
+            actions.drop_unsent(case["awb"])
             case["state"] = CONFIRMING if before == ACTION_PENDING else before
             return said + _propose(case, rollout.mode_for(case))
         if outcome.status == "uncertain":
@@ -1206,9 +1236,13 @@ def _done_text(case: dict, kind: str) -> str:
 def resume_pending(awb: str) -> None:
     with lock(awb):
         case = cases.get(awb)
-        orphan = case["state"] == CONFIRMING and actions.open_actions(awb)
+        waiting = actions.open_actions(awb)
+        orphan = (
+            case["state"] == CONFIRMING and waiting and (case.get("proposal") or {}).get("status") != "open"
+        )
         if (case["state"] == ACTION_PENDING or orphan) and case["pending"]:
-            replies = _execute(case, background=True)
+            by_desk = any(r["actor"] == "human" for r in waiting)
+            replies = _execute(case, actor="human" if by_desk else "agent", background=True)
             if case["state"] != ACTION_PENDING:
                 case["approval"] = None
             if case["state"] == ACTION_PENDING:
@@ -1399,11 +1433,11 @@ def operator_action(awb: str, operator: str, kind: str, payload: dict) -> action
         if outcome.status == "accepted":
             _record(case, kind, payload, outcome.body)
             case["needs_human"] = None
-            if (case.get("proposal") or {}).get("status") == "open":
-                _settle(case, "superseded", operator, "The operator made a change themselves")
+            withdraw(case, operator, "The operator made a change themselves")
             if kind == "rto":
                 case["state"] = REFUSED
         elif outcome.status == "uncertain":
+            withdraw(case, operator, "The operator made a change themselves")
             case["pending"] = {kind: _repack(kind, payload)}
             case["state"] = ACTION_PENDING
         cases.save(case)
@@ -1434,6 +1468,8 @@ def ingest(ndr: dict, tms_key: str, source: str) -> tuple[dict, bool]:
                 return existing, False
             if cases.opted_out(existing):
                 fresh["state"] = OPTED_OUT
+                unsent = any(r["kind"] == "opt_out" for r in actions.open_actions(fresh["awb"]))
+                fresh["flags"]["stop_unsent"] = unsent or bool(existing["flags"].get("stop_unsent"))
             elif existing["takeover"]:
                 # The operator keeps the conversation. The agent stays silent until they hand it back.
                 fresh["takeover"] = {**existing["takeover"], "from_state": NEW}

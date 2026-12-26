@@ -10,44 +10,50 @@ from . import cases, nlu
 from .clock import IST, iso, parse_iso
 
 _ = re.compile
+_NO = r"(?:nahi|nahin|nhi|nai|ni)"
+_WHO = r"(?:koi|kisi|rider|courier|banda|wo|woh|delivery\s*(?:boy|wala|guy)|bhaiya)"
 CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
     # key: (what the customer says, reasons it contradicts (None = any), how they say it)
     "nobody_came": (
         "Nobody came",
         None,
         _(
-            r"\b(?:nobody|no one|no-one|noone|no (?:rider|courier|delivery (?:boy|person|guy|man|agent)))\b(?:\s+\w+){0,3}\s+(?:came|come|visited|showed|arrived|attempted|turned up|reached|knocked|rang)"
-            r"|never (?:came|attempted|visited|arrived|showed up|reached)|(?:did not|didn'?t|did'nt) (?:even )?(?:come|attempt|visit|arrive|show up|ring|knock)\b"
-            r"|(?:koi|rider|courier|delivery\s*(?:boy|wala)|bhaiya)\s+(?:bhi\s+|to\s+|toh\s+)?(?:a+ya|aaye)\s+(?:hi\s+)?(?:nahi|nahin|nhi)|(?:koi|rider|courier|delivery\s*(?:boy|wala))\s+(?:bhi\s+)?(?:nahi|nahin|nhi)\s+a+(?:ya|ye|yi)"
+            r"\b(?:nobody|no body|no one|no-one|noone|no (?:rider|courier|delivery (?:boy|person|guy|man|agent)))\b(?:\s+\w+){0,3}\s+(?:came|come|visited|showed|arrived|attempted|turned up|reached|knocked|rang)"
+            r"|\b(?:he|she|they|you|you guys|rider|courier|driver|(?:delivery\s*)?(?:boy|person|guy|man|agent)|and)\s+(?:has |have )?(?:never|did not|didn'?t|hasn'?t|haven'?t|has not|have not)\s+(?:even\s+)?(?:came|come|attempted|attempt|visited|visit|arrived|arrive|showed up|show up|reached|ring|knock)\b"
+            r"|^\W*(?:never|did not|didn'?t)\s+(?:even\s+)?(?:came|come|attempted|attempt|visited|visit|arrived|showed up|show up)\b|(?:there was |there were )?no (?:delivery )?attempts?\b|(?:fake|false) (?:delivery )?(?:attempt|remark|update|status)"
+            rf"|{_WHO}\s+(?:bhi\s+|to\s+|toh\s+)?a+y[aie]\s+(?:hi\s+)?{_NO}|{_WHO}\s+(?:ne\s+)?(?:bhi\s+)?(?:delivery\s+)?{_NO}\s+(?:a+y[aie]|ki)\b|\bna\s+koi\s+a+ya"
             r"|कोई\s+(?:भी\s+)?(?:आया\s+(?:ही\s+)?नहीं|नहीं\s+आया)|(?:राइडर|कूरियर|डिलीवरी\s+(?:बॉय|वाला))\s+(?:नहीं\s+आया|आया\s+(?:ही\s+)?नहीं)"
-            r"|யாரும்\s+(?:\S+\s+)?(?:வரவில்லை|வரல|வரலை|வரவே\s+இல்லை)"
+            r"|யாரும(?:ே|்)\s*(?:\S+\s+)?(?:வரவில்லை|வரல|வரலை|வரவே\s+இல்ல)|ya+rum\s+(?:vara\w*)"
         ),
     ),
     "was_home": (
         "They were at home",
         {"CUSTOMER_NOT_REACHABLE"},
         _(
-            r"\b(?:i|we)\s*(?:was|were|am|'?m|have been|had been)\s+(?:\w+\s+){0,2}(?:at\s+)?home\s+(?:all|the whole|whole|entire|full)\b|\b(?:i|we) (?:was|were) (?:very much |right )?(?:at )?home\b(?! when| late|less)"
-            r"|(?:poore?|pura|pure|sara|saara)\s+din\s+(?:main\s+)?ghar|ghar\s+(?:pe|par)\s+hi\s+(?:tha|thi|the)\b"
-            r"|(?:पूरे|पूरा|सारा)\s+दिन\s+(?:मैं\s+)?घर|घर\s+पर\s+ही\s+(?:था|थी|थे)"
-            r"|(?:நாள்\s+முழுவதும்|முழு\s+நாளும்|நாள்\s+முழுக்க)\s+(?:நான்\s+)?வீட்டில்|வீட்டில்\s*தான்\s+இருந்தேன்"
+            r"\b(?:i|we|someone|somebody|my (?:mother|father|wife|husband|mom|dad|son|daughter|family|brother|sister))\s+(?:was|were|have been|had been)\s+(?:\w+\s+){0,2}(?:at\s+)?home\b(?! when| late|less| but)|^\W*was (?:at )?home\b|\b(?:i|we) waited\b.{0,20}\bhome\b"
+            r"|\b(?:i|we)\s*(?:am|'m|are)\s+(?:at\s+)?home\s+(?:all|the whole|whole|entire|full)\b(?!.*(?:tomorrow|today|deliver))"
+            r"|ghar\s+(?:pe|par|pr)\s+(?:hi\s+)?(?:tha|thi|the)\b|घर\s+पर\s+(?:ही\s+)?(?:था|थी|थे)"
+            r"|வீட்(?:டில்|ல)\s*(?:தான்\s+)?(?:\S+\s+)?இருந்தேன்|(?:நாள்\s+முழுவதும்|முழு\s+நாளும்|நாள்\s+முழுக்க)\s+(?:நான்\s+)?வீட்டில்(?!\s+இருப்ப)|veetla\s+(?:dhan|than)\s+irundhen"
         ),
     ),
     "no_call": (
         "Nobody called",
         {"CUSTOMER_NOT_REACHABLE"},
         _(
-            r"\b(?:nobody|no one|noone|no-one)\s+(?:even\s+)?(?:called|rang|phoned)|(?:never|not|didn'?t)\s+(?:even\s+)?(?:got|get|gotten|received?|have)\s+(?:any\s+|a\s+)?(?:phone\s+)?calls?\b|(?:no|zero) (?:missed )?calls? (?:came|received|from)"
-            r"|(?:koi|ek\s+bhi)\s+(?:call|phone)\s+(?:bhi\s+)?(?:nahi|nahin|nhi)\s+a+(?:ya|yi)|(?:कोई|एक\s+भी)\s+(?:कॉल|फोन|फ़ोन)\s+(?:भी\s+)?नहीं\s+आ"
-            r"|(?:போன்|அழைப்பு)\s+(?:எதுவும்\s+)?(?:வரவில்லை|வரவே\s+இல்லை)"
+            r"\b(?:nobody|no one|noone|no-one)\s+(?:even\s+)?(?:called|rang|phoned)|(?:never|not|didn'?t|haven'?t)\s+(?:even\s+)?(?:got|get|gotten|received?|have)\s+(?:any\s+|a\s+)?(?:phone\s+)?calls?\b|(?:no|zero) (?:missed )?calls? (?:came|received|from|also|at all)|\bgot no (?:phone )?calls?"
+            r"|\b(?:he|she|they|you|rider|courier|driver|(?:delivery\s*)?(?:boy|person|guy|man|agent)|and)\s+(?:never|did not|didn'?t|has not|hasn'?t)\s+(?:even\s+)?(?:called|call|rang|ring|phoned?)\b|phone was on\b"
+            rf"|(?:koi|ek)\s+(?:bhi\s+)?(?:call|phone)\s+(?:bhi\s+)?{_NO}\s+a+(?:ya|yi)|kisi\s+ne\s+(?:bhi\s+)?(?:call|phone)\s+{_NO}|\bna\s+(?:call|phone)\s+a+(?:ya|yi)|(?:कोई|एक\s+भी)\s+(?:कॉल|फोन|फ़ोन)\s+(?:भी\s+)?नहीं\s+आ|किसी\s+ने\s+(?:भी\s+)?(?:कॉल|फोन|फ़ोन)\s+नहीं"
+            r"|(?:போன்|அழைப்பு|கால்)\s+(?:எதுவும்\s+)?(?:வரவில்லை|வரல|வரவே\s+இல்ல|பண்ணல|பண்ணவில்லை)|(?:call|phone)\s+(?:varala|varave\s+illa|pannala)"
         ),
     ),
     "did_not_refuse": (
         "They did not refuse it",
         {"CUSTOMER_REFUSED"},
         _(
-            r"\b(?:i|we)\s+(?:never|did not|didn'?t|have not|haven'?t)\s+(?:refused?|rejected?|decline[d]?|say no|said no|cancel(?:led|ed)?)\b|(?:maine|humne)\s+(?:kab\s+)?(?:mana|refuse|reject|cancel)\s+(?:nahi|nahin|nhi|kab)\s*(?:kiya|ki)?|(?:maine|humne)\s+(?:nahi|kab)\s+(?:mana|refuse|reject)"
-            r"|मैंने\s+(?:कभी\s+)?(?:मना|रद्द|कैंसल)\s+(?:नहीं|कब)\s*किया|நான்\s+(?:மறுக்கவில்லை|வேண்டாம்\s+என்று\s+சொல்லவில்லை)"
+            r"\b(?:i|we)?\s*(?:have\s+)?(?:never|did not|didn'?t|have not|haven'?t)\s+(?:refused?|reject(?:ed)?|decline[d]?|say no|said no|cancel(?:led|ed)?|(?:say|said) (?:i )?(?:don'?t|do not|didn'?t) want)\b(?!\s+without)|who (?:said|told) (?:you )?(?:that )?i (?:refused|rejected|cancel\w*|don'?t want)"
+            rf"|(?:maine|mene|maene|humne)\s+(?:to\s+|toh\s+|kabhi\s+|kab\s+)*(?:mana|refuse|reject|cancel)\s+(?:hi\s+|to\s+|bhi\s+)?(?:{_NO}|kab)\s*(?:kiya|ki|kia)?|(?:maine|mene|humne)\s+(?:{_NO}|kab)\s+(?:mana|refuse|reject)|(?:maine|mene|humne)\s+kab\s+mana"
+            r"|मैंने\s+(?:कभी\s+|तो\s+)?(?:मना|रद्द|कैंसल)\s+(?:ही\s+)?(?:नहीं|कब)\s*किया|मैंने\s+कब\s+मना"
+            r"|நான்\s+(?:மறுக்கவில்லை|வேண்டாம்\s*(?:என்று|னு|ன்னு)\s+சொல்ல(?:வில்லை|ல|லை))|refuse\s+pannala|vendam\s?n?nu\s+sollala"
         ),
     ),
     "did_not_postpone": (
@@ -62,21 +68,25 @@ CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
         "They had the cash ready",
         {"COD_NOT_READY"},
         _(
-            r"\b(?:i|we)\s+(?:had|kept)\s+(?:the\s+|exact\s+|full\s+|my\s+)?(?:cash|money|amount)\b(?!\s+(?:problem|issue))|(?:cash|money) was (?:ready|with me)|(?:cash|paise|paisa)\s+(?:to\s+|toh\s+)?(?:ready|taiyar|tayyar|tha hi|the hi)|(?:नकद|कैश|पैसे)\s+(?:तो\s+)?(?:तैयार|थे\s+ही|था\s+ही)|பணம்\s+(?:தயாராக\s+)?(?:இருந்தது|வைத்திருந்தேன்)"
+            r"\b(?:i|we)\s+(?:had|was having)\s+(?:the\s+|exact\s+|full\s+|my\s+)*(?:cash|money|amount|change)\b(?!\s+(?:problem|issue|but))|(?:cash|money) was (?:ready|with me)|never asked (?:me )?for (?:the )?(?:cash|money)"
+            r"|(?:cash|paise|paisa)\s+(?:to\s+|toh\s+)?(?:ready\s+|taiyar\s+|tayyar\s+)?(?:hi\s+)?(?:tha|the|thi)\b(?!\s+(?:nahi|nhi))|(?:नकद|कैश|पैसे)\s+(?:तो\s+)?(?:तैयार\s+)?(?:ही\s+)?(?:थे|था)|பணம்\s+(?:\S+\s+)?(?:இருந்தது|வைத்திருந்தேன்)|ka+su\s+ready\s+(?:ah\s+)?iru\w+"
         ),
     ),
     "address_right": (
         "The address was correct",
         {"ADDRESS_ISSUE"},
         _(
-            r"\b(?:my\s+|the\s+|this\s+)?address\s+(?:is|was)\s+(?:absolutely |completely |perfectly |already |totally )?(?:correct|right|fine|complete|full|ok|okay)\b|nothing\s+(?:is\s+)?wrong\s+with\s+(?:my\s+|the\s+)?address|address\s+(?:to\s+|toh\s+|bilkul\s+|ekdum\s+)*(?:sahi|theek|thik|poora|pura)\s+(?:hai|tha|hi)|पता\s+(?:तो\s+|बिल्कुल\s+|एकदम\s+)*(?:सही|ठीक|पूरा)\s+(?:है|था|ही)|முகவரி\s+(?:\S+\s+)?(?:சரியாக|சரியானது|சரிதான்)"
+            r"\b(?:my\s+|the\s+|this\s+)?address\s+(?:is|was)\s+(?:given\s+)?(?:absolutely |completely |perfectly |already |totally )?(?:correct(?:ly)?|right|fine|complete|perfect|full|ok|okay)\b|nothing\s+(?:is\s+)?wrong\s+(?:with|in)\s+(?:my\s+|the\s+)?address|gave (?:the |my )?(?:full|correct|complete|right) address|same address\b.*\balways"
+            r"|(?:address|pata)\s+(?:to\s+|toh\s+|bilkul\s+|ekdum\s+)*(?:sahi|theek|thik|poora|pura)\s+(?:hai|h|tha|hi|diya)\b|(?:पता|एड्रेस)\s+(?:तो\s+|बिल्कुल\s+|एकदम\s+)*(?:सही|ठीक|पूरा)\s+(?:है|था|ही)|முகவரி\s+(?:\S+\s+)?(?:சரியா|சரி\s*தான்)|address\s+correct\s+(?:dhan|than)"
         ),
     ),
 }
-# "Sorry, I missed your call" agrees with the courier, and "was nobody home?" is not a claim.
+# "Sorry, I missed your call" agrees with the courier. A question, a plan or an "if" is not a claim.
 _AGREES = _(
     r"\bi (?:was not|wasn'?t) (?:at )?home|phone (?:was|is) (?:switched )?off|(?:missed|could not take|couldn'?t take|did not pick|didn'?t pick)\s+(?:\w+\s+){0,2}call|ghar (?:pe|par) nahi (?:tha|thi)|collect|pick\s*up|घर पर नहीं (?:था|थी)|வீட்டில் இல்லை"
+    r"|^\W*if\b|^\W*(?:did|was|were|is|has)\b.*\?|\?\s*$|\bkya\W*$|(?:right|correct|sahi|theek)\b.*\b(?:but|lekin|par)\b.*(?:missing|wrong|galat|nahi)"
 )
+_ASKS_BACK = _(r"who (?:said|told)|kab|कब")  # "when did I refuse?" is a claim put as a question
 DECISIONS = {
     "customer_supported": "The evidence supports the customer",
     "courier_supported": "The evidence supports the courier's reason",
@@ -87,7 +97,7 @@ NIGHT = (21, 6)
 
 def claims(text: str, reason: str) -> list[str]:
     folded = nlu.fold(text)
-    if _AGREES.search(folded):
+    if _AGREES.search(folded) and not _ASKS_BACK.search(folded):
         return []
     return [
         key
