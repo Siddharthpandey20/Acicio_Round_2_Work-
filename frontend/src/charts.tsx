@@ -50,7 +50,7 @@ export function Split({ parts, label }: { parts: { key: string; label: string; v
       </div>
       <figcaption className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-8 sm:grid-cols-2">
         {parts.map((p) => {
-          const row = <><span aria-hidden="true" className={cx('size-2.5 shrink-0 rounded-[3px]', FILL[p.tone])} /><span className="text-ink min-w-0 flex-1 truncate group-hover:underline">{p.label}</span><span className="text-ink font-medium">{num(p.value)}</span><span className="text-muted w-12 text-right text-sm">{total ? `${((100 * p.value) / total).toFixed(1)}%` : ''}</span></>
+          const row = <><span aria-hidden="true" className={cx('size-2.5 shrink-0 rounded-[3px]', FILL[p.tone])} /><span className="text-ink min-w-0 flex-1 truncate group-hover:underline">{p.label}</span><span className="text-ink font-medium">{num(p.value)}</span><span className="text-muted w-13 text-right text-sm">{total ? `${((100 * p.value) / total).toFixed(1)}%` : ''}</span></>
           const cls = 'flex items-center gap-2 border-b border-line py-1.5'
           return p.to ? <Link key={p.key} to={p.to} className={cx('group hover:bg-canvas', cls)}>{row}</Link> : <span key={p.key} className={cls}>{row}</span>
         })}

@@ -7,7 +7,7 @@ import { Bar, Hours, Ranked, Split, type Fill } from '../charts'
 import { LANG, REASON, dateTime, inr, num } from '../labels'
 import { ScopePicker } from '../parts'
 import { VERDICT, range, type Dispute, type Insight, type Intelligence as Data } from '../studio'
-import { Empty, Failed, Hint, More, PageHead, Panel, Segmented, Skeleton, Status, Synthetic, Title, cx } from '../ui'
+import { Empty, Failed, Hint, More, PageHead, Panel, Segmented, Skeleton, Status, Synthetic, cx } from '../ui'
 
 const TONE: Record<string, Fill> = { delivered: 'ok', awaiting: 'info', changed: 'ink', returned: 'bad', stopped: 'neutral', desk: 'warn', open: 'soft', new: 'soft' }
 
@@ -16,17 +16,16 @@ function Exposure({ d, s }: { d: Data; s: string }) {
   const l = d.ledger
   const view: Record<string, string> = { delivered: 'view=delivered', awaiting: 'view=booked', returned: 'view=returned', desk: 'view=desk', open: 'view=waiting', new: 'view=open&state=NEW' }
   return (
-    <section className="grid lg:grid-cols-[22rem_minmax(0,1fr)]">
-      <div className="on-ink bg-ink p-5 text-white sm:p-6">
-        <h2 className="flex items-center gap-1.5 text-sm text-white/75">Exposure if nothing more is rescued <span className="rounded border border-white/35 px-1 text-xs">Estimate</span></h2>
-        <p className="sign mt-2 text-[2rem] leading-9">{range(l.unresolved.return_cost)}</p>
-        <p className="mt-1 text-sm text-white/75">{num(l.unresolved.count)} open parcels at {inr(l.rate_inr[0])} to {inr(l.rate_inr[1])} each (client figure)</p>
-        <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-white/15 pt-4">
-          {([['Accepted', l.accepted.count], ['Delivered', l.delivered], ['Returning', l.returned]] as const).map(([k, v]) => <div key={k}><dt className="text-xs text-white/65">{k}</dt><dd className="sign text-xl">{num(v)}</dd></div>)}
+    <section className="mx-4 mt-4 grid items-start gap-4 sm:mx-6 sm:mt-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
+      <div className="bg-card border-line border-t-sign h-full rounded-lg border border-t-4 p-5">
+        <h2 className="text-muted flex flex-wrap items-center gap-1.5 text-sm">Exposure if nothing more is rescued <span className="border-line-2 rounded border px-1 text-xs">Estimate</span></h2>
+        <p className="sign text-ink mt-2 text-[2rem] leading-9">{range(l.unresolved.return_cost)}</p>
+        <p className="text-muted mt-1 text-sm">{num(l.unresolved.count)} open parcels at {inr(l.rate_inr[0])} to {inr(l.rate_inr[1])} each (client figure)</p>
+        <dl className="border-line mt-5 grid grid-cols-3 gap-3 border-t pt-4">
+          {([['Accepted', l.accepted.count], ['Delivered', l.delivered], ['Returning', l.returned]] as const).map(([k, v]) => <div key={k}><dt className="text-muted text-xs">{k}</dt><dd className="sign text-ink text-xl">{num(v)}</dd></div>)}
         </dl>
       </div>
-      <div className="bg-card border-line min-w-0 border-b p-5 sm:p-6">
-        <Title note={`${num(l.total)} parcels, each counted once`}>Where every parcel stands</Title>
+      <Panel className="h-full" title="Where every parcel stands" note={`${num(l.total)} parcels, each counted once`}>
         <Split label="Parcels by outcome" parts={l.lines.filter((x) => x.count > 0 || x.key === 'delivered').map((x) => ({ key: x.key, label: x.label, value: x.count, tone: TONE[x.key], to: view[x.key] && `/queue?${view[x.key]}${s}` }))} />
         <More className="mt-3" label="Order value and return cost">
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Order value and return cost by outcome">
@@ -36,7 +35,7 @@ function Exposure({ d, s }: { d: Data; s: string }) {
             </table>
           </div>
         </More>
-      </div>
+      </Panel>
     </section>
   )
 }
