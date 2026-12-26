@@ -391,6 +391,12 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Koi baat nahi, aaram se soch lijiye. Ready hone par yahin reply karein.",
         "ta": "பரவாயில்லை, நேரம் எடுத்துக்கொள்ளுங்கள். தயாரானதும் இங்கேயே பதில் அனுப்புங்கள்.",
     },
+    "no_offer": {
+        "en": "I cannot offer discounts or refunds here.",
+        "hi": "यहाँ छूट या रिफ़ंड नहीं दिया जा सकता।",
+        "hinglish": "Yahan discount ya refund nahi diya ja sakta.",
+        "ta": "இங்கே தள்ளுபடியோ பணத்தைத் திருப்பித் தருவதோ இயலாது.",
+    },
     "exchange": {
         "en": "An exchange is handled by the seller, so I cannot arrange it here. I can deliver this parcel or return it. {question}",
         "hi": "एक्सचेंज विक्रेता करता है, इसलिए मैं यहाँ से नहीं कर सकता। मैं यह पार्सल डिलीवर करवा सकता हूँ या वापस भेज सकता हूँ। {question}",

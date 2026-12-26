@@ -175,14 +175,16 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
       <ol className="relative">
         {shown.map((e, i) => {
           const a = ACTOR[e.actor]
-          const bad = ['tms_rejected', 'tms_no_answer', 'action_conflict'].includes(e.type)
+          const bad = ['tms_rejected', 'tms_no_answer', 'action_conflict', 'action_rejected'].includes(e.type)
           const d = e.data as { detail?: string; attempts?: number }
+          const found = e.type === 'understood' ? extracted(e.data as Decision['read']) : []
           return (
             <li key={e.id} className="relative flex gap-3 pb-3.5 last:pb-0">
               {i < shown.length - 1 && <span aria-hidden="true" className="bg-line absolute top-6 bottom-0 left-[0.6875rem] w-px" />}
               <span className={cx('z-10 grid size-6 shrink-0 place-items-center rounded-full', bad ? 'bg-red-soft text-red' : a.color)}><a.icon size={13} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-ink leading-6"><span className="sr-only">{a.label}: </span>{e.title}</p>
+                {!!found.length && <p className="text-muted text-[0.8125rem]">Found: {found.join(', ')}</p>}
                 {d.detail && <p className="text-muted text-[0.8125rem] break-words">{d.detail}</p>}
                 <p className="text-faint text-xs">{a.label} · {dateTime(e.at)}{(d.attempts ?? 1) > 1 && ` · ${d.attempts} tries`}</p>
               </div>

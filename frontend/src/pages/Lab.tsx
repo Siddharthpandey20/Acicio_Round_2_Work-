@@ -204,7 +204,7 @@ function DrillView() {
           <Score label="What it received at that point" value="Nothing" />
           <Score label="What the customer got in the end" value={last ? `${day(last.date)}, ${SLOT[last.slot].toLowerCase()}` : 'No booking'} note="After the agent asked again" />
         </dl>}
-        <div><h3 className="text-ink font-medium">If a wrong booking ever does get through</h3><ol className="mt-1 list-decimal space-y-1 pl-5"><li>Open the shipment and take over. The agent stops writing to that customer.</li><li>Read Decisions: what the customer wrote, who read it, and what released the change.</li><li>Book the right slot from the desk. The old and new booking both stay on the timeline, with your name.</li><li>Set the pilot to assisted in Rollout, so a person approves each change until the cause is fixed.</li><li>Add the message to the test cases.</li></ol></div>
+        <div><h3 className="text-ink font-medium">If a wrong booking ever does get through</h3><ol className="mt-1 list-decimal space-y-1 pl-5"><li>Open the shipment and take over. The agent stops writing to that customer.</li><li>Read Decisions: what the customer wrote, who read it, and what released the change.</li><li>Ask the courier hub to move the booking, then tell the customer. The desk never sends a second booking for the same failed attempt.</li><li>Set the pilot to assisted in Rollout, so a person approves each change until the cause is fixed.</li><li>Add the message to the test cases.</li></ol></div>
       </div>
       <div className="border-line bg-paper/60 rounded-md border p-4"><TraceView key={d.id} t={d} open={at} /></div>
     </div>

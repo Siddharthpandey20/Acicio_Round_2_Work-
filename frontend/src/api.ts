@@ -97,6 +97,7 @@ export interface Decision {
   }
   checks: { ok: boolean; text: string; detail?: string }[]
   writes: { kind: string; result: 'accepted' | 'rejected' | 'no_answer' }[]
+  rejected?: { title: string; model_read: string[]; model_confidence: number; rules_read: string[] }
 }
 
 export interface Trace { state: string; next_action: string; decisions: Decision[]; receipts: Receipt[] }
@@ -148,6 +149,8 @@ export interface Overview {
   reattempts_booked: number
   delivered: number
   delivery_known: number
+  rescued_rate: number | null
+  since: string | null
   rto_confirmed: number
   median_resolve_min: number | null
   median_first_contact_min: number | null

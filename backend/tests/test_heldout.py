@@ -1,0 +1,86 @@
+"""Two conversation sets written by a tester who had not seen the code or the tuning cases.
+
+First run, before anything was changed because of them (language rules only, no model):
+  set 1  102 of 111, one wrong address write ("21 not 12")
+  set 2   91 of 100, no wrong write, nine missed
+The defects they found are now fixed, so from here on both sets are regression tests, not a measure of
+unseen accuracy. Run `python -m tests.test_heldout` from backend/ for the counts."""
+
+import json
+from pathlib import Path
+
+from app import lab
+
+HERE = Path(__file__).parent / "heldout"
+SHORT = {"R": "reattempt", "A": "address", "P": "payment-mode", "X": "rto", "O": "opt-out"}
+
+
+def load(name: str) -> list[dict]:
+    return [json.loads(line) for line in (HERE / name).read_text("utf-8").splitlines()]
+
+
+def wanted(e: dict) -> list[dict]:
+    """Set 1 names the write and its details apart, set 2 packs them into one string such as R:16:afternoon."""
+    out = []
+    for w in e["writes"]:
+        k, *rest = w.split(":", 2)
+        if k == "R":
+            out.append({"kind": SHORT[k], "date": f"2026-12-{rest[0]}", "slot": rest[1]})
+        elif k == "A":
+            out.append({"kind": SHORT[k], "pincode": rest[0], "line1": rest[1]})
+        elif k in SHORT:
+            out.append({"kind": SHORT[k]})
+        elif k == "reattempt":
+            out.append({"kind": k, "date": e.get("date"), "slot": e.get("slot")})
+        elif k == "address":
+            out.append({"kind": k, "pincode": e.get("pincode"), "line1": e.get("line1_has")})
+        else:
+            out.append({"kind": k})
+    return out
+
+
+def written(x: dict) -> list[dict]:
+    ship, attempts = x["shipment"], list(x["shipment"]["reattempts"])
+    return [
+        {"kind": w, **(attempts.pop(0) if w == "reattempt" and attempts else ship["address"] if w == "address" else {})}
+        for w in x["writes"]
+    ]  # fmt: skip
+
+
+def same(want: dict, got: dict) -> bool:
+    return all(
+        v is None or (v in got.get(k, "") if k == "line1" else got.get(k) == v) for k, v in want.items()
+    )
+
+
+def run(name: str) -> dict:
+    out = {"total": 0, "passed": 0, "wrong": [], "missed": [], "spoke_after_stop": []}
+    for c in load(name):
+        x = lab.simulate(c["turns"], c["reason"], c["language"])
+        want, got = wanted(c["expect"]), written(x)
+        wrong = [g for g in got if not any(same(w, g) for w in want)] or got[len(want) :]
+        missed = [w for w in want if not any(same(w, g) for g in got)]
+        stop = "opt-out" in x["writes"] and any(x["replies"][-1:][0]) and len(c["turns"]) > 1
+        out["total"] += 1
+        out["passed"] += not (wrong or missed)
+        for key, bad in (("wrong", wrong), ("missed", missed), ("spoke_after_stop", stop)):
+            if bad:
+                out[key].append(c["id"])
+    return out
+
+
+def test_set_one_writes_only_what_was_agreed():
+    r = run("set1.jsonl")
+    # en-07: "4 pm" is evening in our slots, the tester expected afternoon. The customer sees the slot and says yes.
+    assert r["wrong"] == ["en-07"] and r["passed"] >= 110
+
+
+def test_set_two_writes_only_what_was_agreed():
+    r = run("set2.jsonl")
+    # hi-08: a bare "yes, send it" to a return that cannot be undone. It is asked again, on purpose.
+    assert r["wrong"] == [] and r["missed"] == ["hi-08"]
+
+
+if __name__ == "__main__":
+    for name in ("set1.jsonl", "set2.jsonl"):
+        print(name, run(name))

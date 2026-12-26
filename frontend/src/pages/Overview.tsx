@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { api, useOverview, useSession, type Overview as Data, type QueuePage, type Scope } from '../api'
-import { LANG, REASON, SLOT, STATE, ago, day, inr, minutes, num, since } from '../labels'
+import { LANG, REASON, SLOT, STATE, ago, dateTime, day, inr, minutes, num, since } from '../labels'
 import { Bar, Empty, Failed, PageHead, Section, Skeleton, Tag, cx } from '../ui'
 
 export function ScopePicker({ value, onChange }: { value: Scope; onChange: (s: Scope) => void }) {
@@ -17,6 +17,31 @@ export function ScopePicker({ value, onChange }: { value: Scope; onChange: (s: S
         <option value="all">Everything</option>
       </select>
     </label>
+  )
+}
+
+/** The four numbers the client asked for, each with what it divides by. */
+function Headline({ d, scope }: { d: Data; scope: Scope }) {
+  const s = scope === 'pilot' ? '' : `&scope=${scope}`
+  const cards = [
+    { label: 'Contacted', value: num(d.contacted), note: `of ${num(d.total)} failed deliveries got our first message`, to: `/queue?view=contacted${s}` },
+    { label: 'Resolved', value: num(d.fixed), note: d.contacted ? `${d.fix_rate_of_contacted}% of contacted. The TMS accepted a new slot, address or payment` : 'Nobody contacted yet', to: `/queue?view=resolved${s}` },
+    { label: 'Rescued', value: d.rescued_rate === null ? 'Not measurable yet' : `${d.rescued_rate}%`, note: d.rescued_rate === null ? 'Counts only parcels the TMS reports as delivered. It has reported none' : `${num(d.delivered)} of ${num(d.contacted)} contacted, reported delivered by the TMS`, to: `/queue?view=delivered${s}`, soft: d.rescued_rate === null },
+    { label: 'Time to resolve', value: d.median_resolve_min === null ? 'None yet' : minutes(d.median_resolve_min), note: 'Median, from our first message to the TMS accepting the change', to: `/analytics` },
+  ]
+  return (
+    <section aria-label="Main numbers" className="border-line border-b px-4 py-5 sm:px-6">
+      <div className="divide-line grid gap-y-5 max-sm:divide-y sm:grid-cols-2 xl:grid-cols-4 xl:divide-x">
+        {cards.map((c) => (
+          <Link key={c.label} to={c.to} className="group block max-sm:pt-4 max-sm:first:pt-0 sm:pr-6 xl:pl-6 xl:first:pl-0">
+            <span className="text-ink block font-medium group-hover:underline">{c.label}</span>
+            <span className={cx('block leading-9 font-semibold tracking-[-0.02em]', c.soft ? 'text-muted text-lg' : 'text-ink text-[1.75rem]')}>{c.value}</span>
+            <span className="text-muted block max-w-64 text-[0.8125rem]">{c.note}.</span>
+          </Link>
+        ))}
+      </div>
+      {d.since && <p className="text-muted mt-3 text-xs">Every shipment read since {dateTime(d.since)}.</p>}
+    </section>
   )
 }
 
@@ -44,7 +69,7 @@ export function RouteLine({ d, scope }: { d: Data; scope: Scope }) {
               <li key={x.label} className="relative min-w-0">
                 <Link to={x.to} className="group grid max-lg:grid-cols-[1rem_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 lg:block lg:pr-3">
                   <span className="text-muted group-hover:text-ink block text-[0.8125rem] group-hover:underline max-lg:order-2">{x.label}</span>
-                  <span className={cx('text-ink block text-[1.375rem] leading-tight font-semibold tracking-[-0.02em] max-lg:order-3 max-lg:text-lg', settled && x.value > 0 && 'text-teal')}>{num(x.value)}</span>
+                  <span className={cx('text-ink block text-[1.0625rem] leading-tight font-semibold tracking-[-0.02em] max-lg:order-3 max-lg:text-lg', settled && x.value > 0 && 'text-teal')}>{num(x.value)}</span>
                   <span aria-hidden="true" className="relative block max-lg:order-1 max-lg:size-3.5 lg:my-2 lg:-mr-3 lg:h-4">
                     {next && <span className={cx('absolute top-1/2 right-0 left-2 -translate-y-1/2 max-lg:hidden', next.value ? (settled || i === 2 ? 'bg-teal' : 'bg-ink') : 'bg-[repeating-linear-gradient(90deg,var(--color-line-2)_0_5px,transparent_5px_10px)]')} style={{ height: next.value ? weight(next.value) : 2 }} />}
                     <span className={cx('absolute top-1/2 left-0 z-10 size-3.5 -translate-y-1/2 rounded-full border-[3px]', !x.value ? 'border-line-2 bg-card' : settled ? 'border-teal bg-teal' : i ? 'border-ink bg-ink' : 'border-ink bg-card')} />
@@ -57,7 +82,7 @@ export function RouteLine({ d, scope }: { d: Data; scope: Scope }) {
         </ol>
         <Link to={`/queue?view=returned${s}`} className="group border-line max-lg:flex max-lg:items-center max-lg:justify-between max-lg:border-t max-lg:pt-3 lg:border-l lg:pl-5">
           <span className="text-muted group-hover:text-ink block text-[0.8125rem] group-hover:underline">Going back</span>
-          <span className={cx('block text-[1.375rem] leading-tight font-semibold tracking-[-0.02em] max-lg:text-lg', d.rto_confirmed ? 'text-red' : 'text-ink')}>{num(d.rto_confirmed)}</span>
+          <span className={cx('block text-[1.0625rem] leading-tight font-semibold tracking-[-0.02em] max-lg:text-lg', d.rto_confirmed ? 'text-red' : 'text-ink')}>{num(d.rto_confirmed)}</span>
           <span aria-hidden="true" className="my-2 flex h-4 items-center max-lg:hidden"><Undo2 size={16} className={d.rto_confirmed ? 'text-red' : 'text-line-2'} /></span>
           <span className="text-muted block text-xs max-lg:hidden">Return accepted by the TMS</span>
         </Link>
@@ -191,6 +216,7 @@ export function Overview() {
   return (
     <>
       {head}
+      <Headline d={d} scope={scope} />
       <RouteLine d={d} scope={scope} />
       <div className="grid min-w-0 lg:grid-cols-[minmax(0,1fr)_19rem] [&>*]:min-w-0">
         <div className="space-y-8 px-4 py-6 sm:px-6">

@@ -12,8 +12,8 @@ from . import nlu
 _YES = r"""yes+|yea|yeah|yep|yup|yas|ys|y|ok+|okay|okey|okie|oky|k|correct|right|sure(?: thing)?|confirm(?:ed)?|done|perfect|fine|great|cool|super|alright|all right|absolutely
 |definitely|of course|agreed|noted|proceed|go ahead|haa+n?|ha|han|hn|hanji|haanji|hnji|ji|sahi|theek|thik|tik|bilkul|pakka|zaroor|zarur|jaroor|badhiya|chalega|ya+|final
 |aama+|ama|aamaam|aamam|aamanga|amanga|seri|sari|seringa|kandippa|done hai|1000? ?(?:%|percent)(?: sure)?|yes it is|i (?:confirm|agree|understand|know)|i am sure|i'?m sure
-|हां|हा|जी|सही|ठीक|बिल्कुल|बिलकुल|हांजी|पक्का|ओके|चलेगा|कन्फर्म|जरूर|बढिया|ஆம்|ஆமா|ஆமாம்|ஆமாங்க|சரி|சரிங்க|ஓகே|கன்ஃபர்ம்|கன்பார்ம்|கண்டிப்பா|கண்டிப்பாக|நல்லது"""
-_FITS = r"""(?:it is|it's|its|that is|that's|thats|this is|that time is|this time is|everything is) (?:correct|right|fine|ok|okay|perfect|confirmed)
+|हां|हा|जी|सही|ठीक|बिल्कुल|बिलकुल|हांजी|पक्का|ओके|चलेगा|कन्फर्म|जरूर|बढिया|ஆம்|ஆமா|ஆமாம்|ஆமாங்க|சரி|சரிங்க|ஓகே|கரெக்ட்|கரெக்டு|கரெக்டா(?: இருக்கு)?|கன்ஃபர்ம்|கன்பார்ம்|கண்டிப்பா|கண்டிப்பாக|நல்லது"""
+_FITS = r"""(?:(?:haan |haa |now |ab |अब )?(?:it is |it's |that is |that's )?(?:ab|now|अब|இப்ப|இப்போ) (?:it is |it's )?(?:sahi|theek|thik|ok|okay|correct|right|fine|सही|ठीक|சரி)(?: (?:hai|है|ho gaya|हो गया))?)|(?:it is|it's|its|that is|that's|thats|this is|that time is|this time is|everything is) (?:correct|right|fine|ok|okay|perfect|confirmed)
 |(?:ekdum |bilkul |yahi |ye |yeh )?(?:sahi|theek|thik|tik|ok|pakka|final|confirm|fine|correct) (?:hai|h|he|rahega)|(?:एकदम |बिल्कुल |यही |यह |ये )?(?:सही|ठीक|पक्का) (?:है|रहेगा)|ekdum sahi|एकदम सही
 |sariya iru\w+|சரியா(?:க)? இருக்கு|சரிதான்|சரி தான்"""
 _POLITE = r"""please|pls|plz|sir|madam|ma'?am|mam|bro|bhai|bhaiya|boss|anna|bhaiyya|sar|thanks|thank you|thank u|thx|so much|a lot|very much|dhanyavad|dhanyawad|shukriya|da
@@ -34,7 +34,7 @@ _COME = rf"""book|book it|book the slot|confirm (?:this|the booking|the slot|my 
 |(?:the |my )?(?:time|timing|slot|day) (?:is|are) (?:correct|right|fine|ok|okay|perfect)|(?:yahi |wahi )?(?:time|slot|din) (?:bilkul )?(?:sahi|theek|thik|ok) (?:hai|h|rahega)|(?:समय|टाइम) (?:बिल्कुल )?(?:सही|ठीक) है"""
 _DATA = r"""(?:the |my |all )?(?:address|details) (?:is|are) (?:correct|right|fine|ok|okay|perfect)|(?:address|pata) (?:bilkul )?(?:sahi|theek|thik|ok) (?:hai|h)|पता (?:बिल्कुल )?(?:सही|ठीक) है|முகவரி சரி
 |(?:that|this|it) is my address|(?:sahi|सही) (?:address|पता) (?:hai|है)"""
-_PAY = r"""i will pay (?:now|online)|(?:please )?(?:send|share) (?:me )?(?:the )?(?:payment )?link|(?:payment )?link (?:bhejo|bhej do|bhej dijiye|bhejiye)|लिंक (?:भेजो|भेज दो|भेज दीजिए)|லிங்க் அனுப்புங்க(?:ள்)?"""
+_PAY = r"""i will pay (?:now|online)|(?:please )?(?:send|share) (?:me )?(?:the )?(?:payment )?link|(?:payment )?link (?:bhejo|bhej do|bhej dijiye|bhejiye)|लिंक (?:भेजो|भेज दो|भेज दीजिए)|லிங்க் அனுப்புங்க(?:ள்)?|(?:please )?(?:switch|change)(?: it| this| that| me)?(?: to (?:online|prepaid|upi)(?: payment)?)?|(?:online|prepaid|upi|ऑनलाइन|प्रीपेड) (?:payment )?(?:pe |par |mein |में |पर )?(?:switch |change |बदल |स्विच )?(?:kar ?do|kar dijiye|karo|कर (?:दो|दीजिए|दीजिये|दें)|दीजिए|दो)|ஆன்லைனு?(?:க்கு)? ?(?:மாத்துங்க|மாற்றுங்கள்|மாத்திடுங்க|பண்ணுங்க)|ஆன்லைனுக்கு (?:மாத்துங்க|மாற்றுங்கள்|மாத்திடுங்க)"""
 _WHEN = r"on|at|by|in the|only|ko|ke time|hi|me|mein|को|में|ही|is (?:fine|ok|okay|good|perfect|correct)"
 _IT = r"it|this|this order|the order|my order|order|this parcel|the parcel|parcel|the product"
 _NOT_NEXT = r"(?! (?:the |my |this |that )?(?:return|rto|cancel|refus|reject|nahi|nahin|nhi|mat|mt|na|not|vendam|venam)\w*)"

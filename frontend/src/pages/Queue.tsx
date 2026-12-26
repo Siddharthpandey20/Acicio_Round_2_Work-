@@ -119,6 +119,13 @@ export function Queue() {
     if (shown.q !== q) setText(q)
   }
   useEffect(() => queuePlace.set(params.toString()), [params])
+  // Coming back from a shipment, the list is where it was left.
+  const place = params.toString()
+  useEffect(() => {
+    const keep = () => sessionStorage.setItem('queue-scroll', JSON.stringify([place, window.scrollY]))
+    window.addEventListener('scrollend', keep)
+    return () => window.removeEventListener('scrollend', keep)
+  }, [place])
 
   const set = (changes: Record<string, string>) =>
     setParams(
@@ -146,6 +153,14 @@ export function Queue() {
     refetchInterval: 10_000,
     placeholderData: keepPreviousData,
   })
+
+  const ready = !!data
+  useEffect(() => {
+    const [where, y] = JSON.parse(sessionStorage.getItem('queue-scroll') ?? '["",0]') as [string, number]
+    if (ready && y && where === place) window.scrollTo(0, y)
+    // Only when the list first appears, not on every refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready])
 
   const filters = ['reason', 'language', 'brand', 'state', 'replied', 'q'].filter((k) => params.get(k))
   const clear = () => {
@@ -205,7 +220,7 @@ export function Queue() {
         <div className={cx('overflow-x-auto transition-opacity', isPlaceholderData && 'opacity-60')}>
           <table className="hidden w-full min-w-[60rem] table-fixed text-left lg:table">
             <colgroup>
-              <col className="w-11" /><col className="w-27" /><col className="w-33" /><col className="w-[16%]" /><col className="w-28" /><col className="w-26" /><col className="w-20 max-2xl:hidden" /><col className="w-32" /><col className="w-22" /><col />
+              <col className="w-11" /><col className="w-27" /><col className="w-33" /><col className="w-[16%]" /><col className="w-28" /><col className="w-20" /><col className="w-26 max-2xl:hidden" /><col className="w-32" /><col className="w-22" /><col />
             </colgroup>
             <thead className="text-muted text-xs">
               <tr className="border-line border-b">
@@ -214,8 +229,8 @@ export function Queue() {
                 <Head label="AWB" sort={sort} set={set} />
                 <Head label="Customer" sort={sort} set={set} />
                 <Head label="Why it failed" sort={sort} set={set} />
-                <Head label="Payment" by="amount" sort={sort} set={set} />
-                <Head label="Language" sort={sort} set={set} className="max-2xl:hidden" />
+                <Head label="Language" sort={sort} set={set} />
+                <Head label="Payment" by="amount" sort={sort} set={set} className="max-2xl:hidden" />
                 <Head label="Status" sort={sort} set={set} />
                 <Head label="Waiting" by="failed_oldest" sort={sort} set={set} />
                 <Head label="Next action" sort={sort} set={set} className="pr-6" />
@@ -230,10 +245,10 @@ export function Queue() {
                     <td><Link to={`/shipments/${r.awb}`} className="text-ink font-mono text-[0.78125rem] font-medium hover:underline">{r.awb}</Link></td>
                     <td title={`${r.name_masked}, ${r.city} ${r.pincode}`}><span className="text-ink">{r.name_masked}</span> <span className="text-muted text-[0.8125rem]">{r.city}</span>{r.unread > 0 && !r.done && <MessageCircle size={13} className="text-amber ml-1.5 inline" aria-label={`${r.unread} unanswered`} />}</td>
                     <td title={r.remark}>{REASON[r.reason] ?? r.reason}</td>
-                    <td><span className="text-ink">{inr(r.amount)}</span> <span className="text-muted text-xs">{r.payment_mode === 'COD' ? 'COD' : 'online'}</span></td>
-                    <td className="max-2xl:hidden">{LANG[r.language]}</td>
+                    <td>{LANG[r.language]}</td>
+                    <td className="max-2xl:hidden"><span className="text-ink">{inr(r.amount)}</span> <span className="text-muted text-xs">{r.payment_mode === 'COD' ? 'COD' : 'online'}</span></td>
                     <td><StateTag state={r.state} takeover={r.takeover} desk={!!r.needs_human} /></td>
-                    <td title={r.attempted_at ? `Attempt ${r.attempt_no} failed ${dateTime(r.attempted_at)}` : undefined}>{r.done ? <span className="text-muted">Closed</span> : ago(r.attempted_at)}</td>
+                    <td title={r.attempted_at ? `Attempt ${r.attempt_no} failed ${dateTime(r.attempted_at)}` : undefined}>{r.done ? <span className="text-muted">Closed</span> : r.unread > 0 && r.last_customer_at ? <span className="text-amber" title={`The customer wrote ${dateTime(r.last_customer_at)}`}>{ago(r.last_customer_at)}</span> : ago(r.attempted_at)}</td>
                     <td className={cx('!pr-6', r.needs_human ? 'text-ink font-medium' : 'text-body')} title={r.needs_human?.reason ?? r.next_action}>{r.next_action}</td>
                   </tr>
                   {why === r.awb && <tr className="bg-paper"><td colSpan={10} className="py-3 pr-6 pl-[3.25rem]"><Why p={r.priority} /></td></tr>}
@@ -257,7 +272,7 @@ export function Queue() {
       )}
       {data && data.total > 0 && (
         <footer className="border-line text-muted flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5 text-[0.8125rem] sm:px-6">
-          <span>Priority adds points for recorded facts and predicts nothing. High starts at 60, medium at 30.</span>
+          <span>Priority adds points for recorded facts and predicts nothing. Waiting counts from the failed attempt, or from the customer's unanswered message, in amber.</span>
           <span className="flex items-center gap-1">
             <span className="mr-2">{num((page - 1) * data.per_page + 1)} to {num(Math.min(page * data.per_page, data.total))} of {num(data.total)}</span>
             <Button aria-label="Previous page" className="h-8 px-2" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })}><ChevronLeft size={16} /></Button>

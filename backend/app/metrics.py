@@ -115,6 +115,11 @@ def overview(scope: str = "pilot") -> dict:
         "opted_out": sum(c["state"] == cases.OPTED_OUT for c in rows),
         "reattempts_booked": len(booked),
         "delivered": sum(map(is_delivered, rows)),
+        # Rescued means the TMS says delivered. Until it reports on a booked attempt there is nothing to divide.
+        "rescued_rate": _rate(sum(map(is_delivered, contacted)), len(contacted))
+        if any(c["tms_status"] for c in booked)
+        else None,
+        "since": min((c["created_at"] for c in rows), default=None),
         "delivery_known": sum(bool(c["tms_status"]) for c in booked),
         "rto_confirmed": len(rto),
         "median_resolve_min": _median(

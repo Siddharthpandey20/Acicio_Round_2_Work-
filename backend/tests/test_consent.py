@@ -295,3 +295,17 @@ def test_a_corrected_flat_number_is_asked_for_and_not_pasted_into_the_address():
     seen = play(address, "nahi flat 12 nahi 21 hai", reason="ADDRESS_ISSUE", language="hinglish")
     assert not seen["writes"] and "nahi flat" not in seen["replies"][-1][-1]
     print(seen["replies"][-1])
+
+
+def test_an_operator_message_closes_the_open_recommendation(pilot, mock):  # noqa: F811
+    """They told the customer something else, so the old version may no longer be approved."""
+    set_mode("assisted")
+    pid = agree()
+    pilot.post(f"/api/ops/shipments/{A(1)}/takeover")
+    assert (
+        pilot.post(
+            f"/api/ops/shipments/{A(1)}/messages", json={"text": "We come on Wednesday instead"}
+        ).status_code
+        == 200
+    )
+    assert approve(pilot, pid) == 409 and not writes(mock, 1)

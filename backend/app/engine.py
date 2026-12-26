@@ -579,7 +579,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             "identity",
             "off_topic",
         ):
-            return _ask_again(case)
+            return _ask_again(case, waiting=u.has("hesitate") and not u.has("yes", "question"))
         if u.has("yes") or (pending.get("rto") and u.has("refuse", "not_ordered")):
             if not u.has("prepaid", "human", "promise", "abuse", "status", "amount", "identity", "off_topic"):
                 return _ask_again(case)
@@ -621,6 +621,14 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
                 return _booked_again(case, slot_info)
             _merge(case, reattempt={**((case["pending"] or {}).get("reattempt") or {}), **slot_info})
         case["unclear_count"] = 0
+        if u.has("promise"):  # "if I pay online, do I get a discount?"
+            cases.event(case, "agent", "guardrail", "No discount or refund offered", ok=True)
+            first, *rest = _advance(case)
+            return (
+                [say("no_offer", lang) + "\n\n" + first.strip(), *rest]
+                if isinstance(first, str)
+                else [first, *rest]
+            )
         return _advance(case)
 
     if (
@@ -700,13 +708,24 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     return [say("unclear", lang, question=_bare(question)).strip()]
 
 
-def _ask_again(case: dict) -> list:
+_STOP = {"en": ".", "hi": "।", "hinglish": ".", "ta": "."}
+
+
+def _ask_again(case: dict, waiting: bool = False) -> list:
     """There was a yes in it, and something else. Ask once more, then let a person read it."""
     case["flags"]["not_plain"] = case["flags"].get("not_plain", 0) + 1
     if case["flags"]["not_plain"] > 2:
         what = "a return" if (case["pending"] or {}).get("rto") else "this change"
         return _escalate(case, f"Unclear if the customer wants {what}", "Read the chat, then call customer")
-    return [say("confirm_rto", case["language"]) if (case["pending"] or {}).get("rto") else _summary(case)]
+    question = say("confirm_rto", case["language"]) if (case["pending"] or {}).get("rto") else _summary(case)
+    if waiting:
+        return [
+            say("take_time", case["language"]).split(".")[0].split("।")[0]
+            + _STOP[case["language"]]
+            + "\n\n"
+            + _bare(question)
+        ]
+    return [question]
 
 
 def _merge(case: dict, **parts) -> dict:
@@ -744,7 +763,11 @@ def _swap_number(case: dict, draft: dict, new: str, old: str) -> None:
         (draft.get("line1"), draft.get("pincode")),
         (on_file.get("line1"), on_file.get("pincode")),
     ):
-        fixed = re.sub(rf"(?i)(?<!\w){re.escape(old)}(?!\w)", new, line or "", count=1)
+        # "5 nahi 15 hai" can be heard either way. The number already on the address is the one being replaced.
+        wrong, right = (
+            (old, new) if re.search(rf"(?i)(?<!\w){re.escape(old)}(?!\w)", line or "") else (new, old)
+        )
+        fixed = re.sub(rf"(?i)(?<!\w){re.escape(wrong)}(?!\w)", right, line or "", count=1)
         if line and fixed != line:
             draft["line1"] = fixed
             if pincode and not draft.get("bad"):

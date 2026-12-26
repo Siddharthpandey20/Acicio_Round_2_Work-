@@ -2,13 +2,15 @@
 customer had not asked for, or lost something they had."""
 
 import re
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
 
-from app import actions, cases, clock, engine, nlu, tms, worker
+from app import actions, cases, clock, engine, metrics, nlu, tms, worker
+from app.config import settings
 from app.nlu import understand
 
 A = "DLVTEST{:06d}".format
@@ -401,3 +403,92 @@ def test_repeated_no_dont_goes_to_a_person(talk, mock):
     engine.handle(A(1), "இல்லை, வேண்டாம்")
     engine.handle(A(1), "இல்லை, வேண்டாம்")
     assert cases.get(A(1))["needs_human"] and ship(mock, 1)["status"] == "NDR"
+
+
+# Found by a held-out set and an audit against the evaluation rubric ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "said,line1",
+    [
+        ("sorry the house number is 21 not 12", "21 MG Road"),
+        ("It's flat 21, not 12", "21 MG Road"),
+        ("house number 21 hai 12 nahi", "21 MG Road"),
+        ("மன்னிக்கவும், 21, 12 இல்லை", "21 MG Road"),
+    ],
+)
+def test_a_corrected_house_number_keeps_the_street(talk, mock, said, line1):
+    talk(2, "12 MG Road, near City Mall, 560038", said, "yes")
+    assert ship(mock, 2)["address"]["line1"] == line1
+
+
+def test_yes_send_it_books_the_shown_time(talk, mock):
+    for n, said in ((1, "haan bhej do"), (7, "haan bhejo")):
+        talk(n, "kal shaam ko", said)
+        assert len(ship(mock, n)["reattempts"]) == 1
+
+
+def test_a_bare_send_it_is_not_enough_to_return(talk, mock):
+    talk(5, "nahi chahiye", "haan bhej do")
+    assert ship(mock, 5)["status"] == "NDR"
+
+
+@pytest.mark.parametrize(
+    "said", ["मैंने तो कुछ मंगवाया ही नहीं", "यह ऑर्डर मेरा नहीं है", "இது என் ஆர்டர் இல்லை", "I never ordered this"]
+)
+def test_not_ordered_is_clarified_before_a_return_is_offered(talk, mock, said):
+    talk(5, said, "yes")
+    assert ship(mock, 5)["status"] == "NDR"
+
+
+def test_the_timeline_tells_the_whole_story(talk, mock, http):
+    talk(1, "Tomorrow evening", "yes")
+    seen = http.get(f"/api/ops/shipments/{A(1)}").json()["timeline"]
+    kinds = [e["type"] for e in seen]
+    order = [
+        "ndr_received", "contacted", "customer_replied", "understood", "slot_checked", "consent_requested",
+        "customer_confirmed", "action_requested", "tms_accepted",
+    ]  # fmt: skip
+    at = [kinds.index(k) for k in order]
+    assert at == sorted(at), kinds
+    assert all(e["at"] and e["actor"] for e in seen)
+
+
+def test_a_lost_answer_shows_its_read_back(talk, mock, http):
+    cid, _ = talk(1, "Tomorrow evening")
+    mock.fail_after = 1.0
+    http.post(f"/api/eval/conversations/{cid}/messages", json={"text": "yes"})
+    back = [e for e in cases.timeline(A(1)) if e["type"] == "tms_read_back"]
+    assert back and back[-1]["data"]["found"] and len(ship(mock, 1)["reattempts"]) == 1
+
+
+def test_nobody_is_told_to_call_a_customer_who_said_stop_elsewhere(talk, mock):
+    for n in (5, 6):
+        mock.ndrs[A(n)].update(customer={"name": "A", "phone": "9111111111"})
+    talk(6, "tomorrow")  # goes quiet halfway
+    talk(5, "STOP")
+    clock.frozen += timedelta(hours=9)
+    engine.hand_off_silent(A(6))
+    assert case(6)["needs_human"] is None
+
+
+def test_what_the_tms_says_is_stored_without_the_address(talk, mock):
+    said = actions._safe("line1 '12 MG Road' for 9876543210 is not valid", {"line1": "12 MG Road"})
+    assert "MG Road" not in said and "9876543210" not in said and "not valid" in said
+
+
+def test_one_bad_record_does_not_stop_the_feed(mock, monkeypatch):
+    monkeypatch.setattr(settings, "tms_api_key", "k")
+    next(iter(mock.ndrs.values()))["attempt_no"] = {"two": 2}
+    first = list(mock.ndrs)[0]
+    mock.ndrs[first]["customer"] = 7
+    worker._sync(time.monotonic() + 20)
+    assert cases.get(list(mock.ndrs)[1]) and not cases.get(first)
+    assert worker.sync_state()["skipped"] == 1
+
+
+@pytest.mark.parametrize(
+    "status,yes", [("delivered", True), ("undelivered", False), ("rto_delivered", False), (None, False)]
+)
+def test_only_a_delivered_parcel_counts_as_rescued(status, yes):
+    assert metrics.is_delivered({"tms_status": status}) is yes

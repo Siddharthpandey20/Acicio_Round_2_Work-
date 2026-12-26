@@ -257,3 +257,26 @@ def test_agreement_takes_the_model_slot_but_not_its_calendar():
     model = llm.Reading(**{**GOOD, "date": "2026-12-17"})
     out = reader.agree(rules, model, "tomorrow after office", date(2026, 12, 14), None)
     assert (out.date, out.slot, out.source) == ("2026-12-15", "evening", "both")
+
+
+def test_a_canary_customer_never_reaches_the_model_or_the_logs(talk, gemini, mock, caplog, capfd):
+    """Made-up private details, sent in four scripts and through a TMS failure, then searched for everywhere."""
+    canary = ["Zubeida", "Quillfeather", "ज़ुबैदा", "ஜுபைதா", "9812345670", "zubeida@mail.example", "Falconhurst"]
+    caplog.set_level(0)
+    said = [
+        "I am Zubeida Quillfeather, 9812345670, zubeida@mail.example. Some other day maybe",
+        "मेरा नाम ज़ुबैदा है, नंबर 9812345670, किसी और दिन",
+        "என் பெயர் ஜுபைதா, 9812345670, வேற நாள்",
+        "77 Falconhurst Towers, near City Mall, 560038",
+    ]
+    talk(1, *said[:3])
+    talk(2, said[3])
+    mock.fail_after = 1.0
+    talk(2, "yes")
+    out = capfd.readouterr()
+    sent = " ".join(r.content.decode() for r in gemini.requests)
+    logs = " ".join([caplog.text, out.out, out.err])
+    assert gemini.requests
+    for word in canary:
+        assert word not in sent and json.dumps(word)[1:-1] not in sent, word
+        assert word not in logs, word
