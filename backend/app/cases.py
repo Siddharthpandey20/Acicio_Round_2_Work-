@@ -1,0 +1,326 @@
+"""Case records: one per shipment, carrying the NDR, the conversation state and its summary.
+
+Personal data (name, phone, address, message text, TMS key) is encrypted before it is stored.
+"""
+
+import itertools
+import json
+import logging
+import secrets
+import threading
+import time
+from datetime import timedelta
+
+from . import crypto
+from .clock import iso, now_ist, parse_iso, utcnow
+from .store import get_store
+
+log = logging.getLogger("rescue.cases")
+
+NEW, WAITING, COLLECTING_SLOT, COLLECTING_ADDRESS, COLLECTING_LANDMARK = (
+    "NEW", "WAITING_FOR_CUSTOMER", "COLLECTING_SLOT", "COLLECTING_ADDRESS", "COLLECTING_LANDMARK",
+)  # fmt: skip
+CONFIRMING, ACTION_PENDING, RESOLVED, HUMAN, REFUSED, OPTED_OUT, CLOSED = (
+    "CONFIRMING_ACTION", "ACTION_PENDING", "RESOLVED", "HUMAN_TAKEOVER", "REFUSED", "OPTED_OUT", "CLOSED",
+)  # fmt: skip
+ACTIVE = {WAITING, COLLECTING_SLOT, COLLECTING_ADDRESS, COLLECTING_LANDMARK, CONFIRMING}
+
+DEFAULT_BRAND = {
+    "tone": "warm",
+    "actions": {"reattempt": True, "address": True, "prepaid": True, "rto": True},
+    "languages": ["en", "hi", "hinglish", "ta"],
+    "reminder_minutes": 120,
+}
+CITY_LANGUAGE = {
+    "chennai": "ta", "coimbatore": "ta",
+    "delhi": "hinglish", "lucknow": "hinglish", "patna": "hinglish", "jaipur": "hinglish", "mumbai": "hinglish",
+}  # fmt: skip
+
+
+def seal(value: dict) -> str:
+    return crypto.encrypt(json.dumps(value, ensure_ascii=False, sort_keys=True))
+
+
+def unseal(token: str | None) -> dict:
+    return json.loads(crypto.decrypt(token)) if token else {}
+
+
+def brand(name: str) -> dict:
+    saved = get_store().get("BRAND", name) or {}
+    merged = {**DEFAULT_BRAND, **saved, "name": name}
+    merged["actions"] = {**DEFAULT_BRAND["actions"], **saved.get("actions", {})}
+    return merged
+
+
+def mask_name(name: str) -> str:
+    parts = name.split()
+    return " ".join([parts[0], *(f"{p[0]}." for p in parts[1:])]) if parts else "Customer"
+
+
+def mask_phone(phone: str) -> str:
+    return f"••••••{phone[-4:]}" if len(phone) >= 4 else "••••"
+
+
+def address_kind(ndr: dict) -> str:
+    remark = (ndr.get("courier_remark") or "").lower()
+    if "pincode" in remark:
+        return "pincode"
+    return "landmark" if "landmark" in remark or "locate" in remark else "house"
+
+
+def opening_language(ndr: dict) -> str:
+    preferred = (ndr.get("customer") or {}).get("preferred_language")
+    if preferred in ("en", "hi", "hinglish", "ta"):
+        return preferred
+    return CITY_LANGUAGE.get(((ndr.get("address") or {}).get("city") or "").lower(), "en")
+
+
+def from_ndr(ndr: dict, tms_key: str, source: str) -> dict:
+    customer, address = ndr.get("customer") or {}, ndr.get("address") or {}
+    phone, name = str(customer.get("phone") or ""), str(customer.get("name") or "")
+    items = ndr.get("items") or []
+    now = iso()
+    language = opening_language(ndr)
+    allowed = brand(ndr.get("brand") or "")["languages"]
+    if language not in allowed:
+        language = "en" if "en" in allowed else allowed[0]
+    return {
+        "awb": ndr["awb"],
+        "ndr_id": ndr.get("ndr_id") or ndr["awb"],
+        "conversation_id": secrets.token_hex(16),
+        "source": source,  # ops | eval | replay
+        "tenant": crypto.fingerprint(tms_key),
+        "brand": ndr.get("brand") or "Unknown brand",
+        "reason": ndr.get("reason_code") or "OTHER",
+        "remark": ndr.get("courier_remark") or "",
+        "attempt_no": int(ndr.get("attempt_no") or 1),
+        "attempted_at": ndr.get("attempted_at"),
+        "payment_mode": str(ndr.get("payment_mode") or "COD").upper(),
+        "amount": ndr.get("cod_amount") or 0,
+        "item": (items[0].get("name") if items else None) or "parcel",
+        "city": address.get("city") or "",
+        "pincode": str(address.get("pincode") or ""),
+        "name_masked": mask_name(name),
+        "phone_masked": mask_phone(phone),
+        "customer_id": crypto.fingerprint(phone) if phone else crypto.fingerprint(ndr["awb"]),
+        "private": seal({"name": name, "phone": phone, "address": address}),
+        "tms_key": crypto.encrypt(tms_key),
+        "language": language,
+        "language_confirmed": False,
+        "state": NEW,
+        "pending": None,
+        "outcomes": [],
+        "booking": None,
+        "flags": {},
+        "unclear_count": 0,
+        "takeover": None,
+        "needs_human": None,
+        "unread": 0,
+        "contacted_at": None,
+        "last_customer_at": None,
+        "last_message_at": None,
+        "next_reminder_at": None,
+        "reminder_sent_at": None,
+        "handoff_at": None,
+        "resolved_at": None,
+        "tms_status": None,
+        "llm_calls": 0,
+        "llm_cost_inr": 0.0,
+        "messages_out": 0,
+        "created_at": now,
+        "updated_at": now,
+    }
+
+
+def api_key(case: dict) -> str:
+    return crypto.decrypt(case["tms_key"])
+
+
+def private(case: dict) -> dict:
+    return unseal(case["private"])
+
+
+# Persistence --------------------------------------------------------------------------------
+
+
+def get(awb: str) -> dict | None:
+    return get_store().get("CASE", awb)
+
+
+def by_conversation(conversation_id: str) -> dict | None:
+    link = get_store().get("CONV", conversation_id)
+    return get(link["awb"]) if link else None
+
+
+def save(case: dict) -> None:
+    case["updated_at"] = iso()
+    get_store().put("CASE", case["awb"], case)
+    _cache_put(case)
+
+
+def create(case: dict) -> bool:
+    if not get_store().put_if_absent("CASE", case["awb"], case):
+        return False
+    link(case)
+    _cache_put(case)
+    return True
+
+
+def link(case: dict) -> None:
+    get_store().put("CONV", case["conversation_id"], {"awb": case["awb"]})
+
+
+_cache: dict = {"at": 0.0, "cases": {}}
+_cache_lock = threading.Lock()
+
+
+def _cache_put(case: dict) -> None:
+    with _cache_lock:
+        if _cache["at"]:
+            _cache["cases"][case["awb"]] = json.loads(json.dumps(case))
+
+
+def all_cases(max_age_s: float = 4) -> list[dict]:
+    """Every case. Cached for a few seconds because the console polls and the table is small."""
+    if time.monotonic() - _cache["at"] > max_age_s or not _cache["at"]:
+        rows = {c["awb"]: c for c in get_store().query("CASE")}
+        with _cache_lock:
+            _cache.update(at=time.monotonic(), cases=rows)
+    return list(_cache["cases"].values())
+
+
+def reset_cache() -> None:
+    _cache.update(at=0.0, cases={})
+
+
+# Opt-out is per customer, not per shipment --------------------------------------------------------
+
+
+def opted_out(case: dict) -> bool:
+    return case["state"] == OPTED_OUT or get_store().get("OPTOUT", case["customer_id"]) is not None
+
+
+def record_opt_out(case: dict) -> None:
+    get_store().put_if_absent("OPTOUT", case["customer_id"], {"awb": case["awb"], "at": iso()})
+
+
+# Messages and timeline ------------------------------------------------------------------------------
+
+_seq = itertools.count()
+
+
+def _sort_key() -> str:
+    return f"{time.time_ns():020d}-{next(_seq) % 10000:04d}"
+
+
+def add_message(case: dict, sender: str, text: str, **extra) -> dict | None:
+    """Store a message. This is the single outbound gate, so opt-out is enforced here."""
+    if sender != "customer" and opted_out(case) and not extra.pop("opt_out_receipt", False):
+        event(case, "system", "message_blocked", "Message not sent: customer has opted out")
+        return None
+    extra.pop("opt_out_receipt", None)
+    key = _sort_key()
+    msg = {
+        "id": key,
+        "sender": sender,
+        "at": iso(),
+        "language": case["language"],
+        "text": crypto.encrypt(text),
+        **extra,
+    }
+    get_store().put(f"MSG#{case['conversation_id']}", key, msg)
+    case["last_message_at"] = msg["at"]
+    if sender == "customer":
+        case["last_customer_at"] = msg["at"]
+    else:
+        case["messages_out"] += 1
+    return {**msg, "text": text}
+
+
+def messages(case: dict, after: str = "") -> list[dict]:
+    rows = get_store().query(f"MSG#{case['conversation_id']}")
+    return [{**m, "text": crypto.decrypt(m["text"])} for m in rows if m["id"] > after]
+
+
+def event(case: dict, actor: str, kind: str, title: str, at: str | None = None, **data) -> None:
+    """actor: customer | agent | human | tms | system. Never put raw customer text in here."""
+    key = _sort_key()
+    data = {k: v for k, v in data.items() if v not in (None, "", [])}
+    get_store().put(
+        f"EVT#{case['awb']}",
+        key,
+        {"id": key, "at": at or iso(), "actor": actor, "type": kind, "title": title, "data": data},
+    )
+
+
+def timeline(awb: str) -> list[dict]:
+    return get_store().query(f"EVT#{awb}")
+
+
+# Triage: a transparent score, with the reasons that produced it ----------------------------------------
+
+
+def next_step(case: dict) -> str:
+    state = case["state"]
+    if case.get("takeover"):
+        return "Reply to customer" if case["unread"] else "With " + case["takeover"]["by"]
+    if case["needs_human"]:
+        return case["needs_human"]["action"]
+    return {
+        NEW: "Send first message",
+        WAITING: "Wait for reply" if not case["reminder_sent_at"] else "Hand to desk if no reply",
+        COLLECTING_SLOT: "Get day and slot",
+        COLLECTING_ADDRESS: "Get address",
+        COLLECTING_LANDMARK: "Get landmark",
+        CONFIRMING: "Get customer's yes",
+        ACTION_PENDING: "Retry TMS write",
+        RESOLVED: "Courier run" if case["booking"] else "Watch next attempt",
+        REFUSED: "None, returning",
+        OPTED_OUT: "None, do not contact",
+        CLOSED: "None",
+    }.get(state, "Review")
+
+
+def is_done(case: dict) -> bool:
+    return (
+        case["state"] in (RESOLVED, REFUSED, OPTED_OUT, CLOSED)
+        and not case["needs_human"]
+        and not case["takeover"]
+    )
+
+
+def priority(case: dict) -> dict:
+    if is_done(case):
+        return {"score": 0, "level": "none", "reasons": []}
+    score, reasons = 0, []
+
+    def add(points: int, why: str) -> None:
+        nonlocal score
+        score += points
+        reasons.append(why)
+
+    if case["needs_human"]:
+        add(40, case["needs_human"]["reason"])
+    if case["takeover"] and case["unread"]:
+        add(40, "Customer is waiting for the desk")
+    if case["state"] == ACTION_PENDING:
+        add(25, "TMS has not confirmed the change")
+    if case["attempt_no"] >= 2:
+        add(20, f"Attempt {case['attempt_no']} already failed")
+    failed = parse_iso(case["attempted_at"])
+    if failed:
+        hours = (utcnow() - failed) / timedelta(hours=1)
+        if hours >= 24:
+            add(15, "Over 24 hours since the failed attempt")
+        elif hours >= 2:
+            add(8, "Over 2 hours since the failed attempt")
+    if case["state"] == CONFIRMING:
+        add(10, "One reply away from a fix")
+    if (case["amount"] or 0) >= 1500:
+        add(5, "High order value")
+    level = "high" if score >= 50 else "medium" if score >= 25 else "low"
+    return {"score": score, "level": level, "reasons": reasons}
+
+
+def today_ist():
+    return now_ist().date()

@@ -1,0 +1,251 @@
+"""TMS client: shared rate limit, bounded retries, and honest reporting of uncertainty.
+
+A write can be accepted by the TMS and still look like a failure to us (500 or timeout
+after commit). So a failed write is never reported as "failed", only as "uncertain", and
+callers must retry it with the same Idempotency-Key.
+"""
+
+import logging
+import random
+import threading
+import time
+from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
+from typing import Any
+
+import httpx
+
+from .config import settings
+from .crypto import fingerprint
+from .store import get_store
+
+log = logging.getLogger("rescue.tms")
+WINDOW_S = 60.0
+
+
+class TMSError(Exception):
+    """Base class. `message` is safe to show to operators."""
+
+    def __init__(self, message: str, attempts: int = 1):
+        super().__init__(message)
+        self.message = message
+        self.attempts = attempts
+
+
+class TMSRejected(TMSError):
+    """The TMS understood the request and refused it (4xx). Retrying will not help."""
+
+    def __init__(self, status: int, code: str, message: str, attempts: int = 1):
+        super().__init__(message, attempts)
+        self.status = status
+        self.code = code
+
+
+class TMSUnavailable(TMSError):
+    """No definite answer in time. For writes, `uncertain` says it may still have been applied."""
+
+    def __init__(self, message: str, attempts: int, uncertain: bool):
+        super().__init__(message, attempts)
+        self.uncertain = uncertain
+
+
+@dataclass
+class TMSResult:
+    status: int
+    body: Any
+    attempts: int
+
+
+class RateLimiter:
+    """Sliding log of the last minute of calls, kept in the store and shared by every process."""
+
+    def __init__(self, key_id: str):
+        self.key_id = key_id
+
+    def acquire(self, limit: int, deadline: float) -> bool:
+        while True:
+            wait = get_store().update("RATE", self.key_id, lambda doc: self._try(doc, limit))
+            if wait <= 0:
+                return True
+            if time.monotonic() + wait > deadline:
+                return False
+            time.sleep(wait + random.uniform(0, 0.05))
+
+    @staticmethod
+    def _try(doc: dict | None, limit: int):
+        now = time.time()
+        doc = doc or {"calls": [], "blocked_until": 0}
+        if doc["blocked_until"] > now:
+            return None, doc["blocked_until"] - now
+        calls = [t for t in doc["calls"] if t > now - WINDOW_S]
+        if len(calls) >= limit:
+            return None, calls[len(calls) - limit] + WINDOW_S - now + 0.01
+        calls.append(now)
+        return {"calls": calls, "blocked_until": 0}, 0
+
+    def block(self, seconds: float) -> None:
+        until = time.time() + seconds
+
+        def fn(doc):
+            doc = doc or {"calls": [], "blocked_until": 0}
+            return {**doc, "blocked_until": max(doc["blocked_until"], until)}, None
+
+        get_store().update("RATE", self.key_id, fn)
+
+
+_http: httpx.Client | None = None
+_http_lock = threading.Lock()
+
+
+def _client() -> httpx.Client:
+    global _http
+    with _http_lock:
+        if _http is None:
+            _http = httpx.Client(
+                timeout=httpx.Timeout(settings.tms_timeout_s, connect=5),
+                limits=httpx.Limits(max_connections=64),
+            )
+        return _http
+
+
+def set_http_client(client: httpx.Client | None) -> None:
+    global _http
+    _http = client
+
+
+def _retry_after(res: httpx.Response) -> float:
+    raw = res.headers.get("retry-after", "")
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        pass
+    try:
+        return max(0.0, parsedate_to_datetime(raw).timestamp() - time.time())
+    except (TypeError, ValueError):
+        return 5.0
+
+
+def _error_parts(res: httpx.Response) -> tuple[str, str]:
+    try:
+        body = res.json()
+    except ValueError:
+        return f"http_{res.status_code}", f"TMS returned HTTP {res.status_code}"
+    err = body.get("error", body) if isinstance(body, dict) else body
+    if isinstance(err, dict):
+        code = err.get("code") or err.get("type") or err.get("error") or f"http_{res.status_code}"
+        return str(code), str(err.get("message") or err.get("detail") or code)
+    code = body.get("code") if isinstance(body, dict) else None
+    message = body.get("message") if isinstance(body, dict) else None
+    return str(code or err)[:80], str(message or err)[:300]
+
+
+class TMSClient:
+    def __init__(self, api_key: str, background: bool = False, deadline_s: float | None = None):
+        self._key = api_key
+        self.key_id = fingerprint(api_key)
+        self.background = background
+        self.deadline_s = deadline_s or (settings.tms_deadline_s * (3 if background else 1))
+        self.limiter = RateLimiter(self.key_id)
+
+    def _request(
+        self, method: str, path: str, *, params=None, json=None, idempotency_key: str | None = None
+    ) -> TMSResult:
+        write = method != "GET"
+        if write and not idempotency_key:
+            raise ValueError("TMS writes must carry an Idempotency-Key")
+        headers = {"Authorization": f"Bearer {self._key}", "Accept": "application/json"}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
+        limit = settings.tms_background_limit if self.background else settings.tms_rate_limit
+        deadline = time.monotonic() + self.deadline_s
+        attempts, uncertain, last = 0, False, "no attempt was possible"
+
+        while attempts < 7:
+            if not self.limiter.acquire(limit, deadline):
+                last = "rate limit budget exhausted"
+                break
+            attempts += 1
+            delay = random.uniform(0.2, min(6.0, 0.5 * 2**attempts))
+            try:
+                res = _client().request(
+                    method, settings.tms_base_url + path, params=params, json=json, headers=headers
+                )
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                last = type(exc).__name__  # never reached the TMS, so nothing was applied
+            except httpx.TransportError as exc:
+                last, uncertain = type(exc).__name__, uncertain or write
+            else:
+                if res.status_code < 300:
+                    try:
+                        body = res.json() if res.content else {}
+                    except ValueError:
+                        body = {}
+                    return TMSResult(res.status_code, body, attempts)
+                if res.status_code == 429:
+                    delay = _retry_after(res) + random.uniform(0.05, 0.3)
+                    self.limiter.block(delay)
+                    last = "rate limited"
+                elif res.status_code >= 500 or res.status_code == 408:
+                    last, uncertain = f"HTTP {res.status_code}", uncertain or write
+                else:
+                    raise TMSRejected(res.status_code, *_error_parts(res), attempts=attempts)
+            log.info("tms %s attempt=%d outcome=%s", method, attempts, last)
+            if time.monotonic() + delay > deadline:
+                break
+            time.sleep(delay)
+        raise TMSUnavailable(f"TMS did not answer ({last})", attempts, uncertain)
+
+    # Reads
+    def list_ndr(self, status: str = "open", page: int = 1, per_page: int = 50) -> TMSResult:
+        return self._request("GET", "/v1/ndr", params={"status": status, "page": page, "per_page": per_page})
+
+    def find_ndr(self, awb: str) -> TMSResult:
+        return self._request("GET", "/v1/ndr", params={"awb": awb})
+
+    def shipment(self, awb: str) -> TMSResult:
+        return self._request("GET", f"/v1/shipments/{awb}")
+
+    def pincode(self, pincode: str) -> TMSResult:
+        return self._request("GET", f"/v1/pincodes/{pincode}")
+
+    # Writes
+    def write(self, awb: str, kind: str, payload: dict, idempotency_key: str) -> TMSResult:
+        return self._request(
+            "POST", f"/v1/shipments/{awb}/{WRITE_PATHS[kind]}", json=payload, idempotency_key=idempotency_key
+        )
+
+    def register_webhook(self, url: str, idempotency_key: str) -> TMSResult:
+        return self._request("POST", "/v1/webhooks", json={"url": url}, idempotency_key=idempotency_key)
+
+
+WRITE_PATHS = {
+    "reattempt": "reattempt",
+    "address": "address",
+    "prepaid": "payment-mode",
+    "rto": "rto",
+    "opt_out": "opt-out",
+}
+
+
+def rows(body: Any) -> list[dict]:
+    """The list inside a collection response, whatever the envelope is called."""
+    if isinstance(body, list):
+        return body
+    if isinstance(body, dict):
+        for key in ("data", "items", "ndrs", "ndr", "results", "events"):
+            if isinstance(body.get(key), list):
+                return body[key]
+            if isinstance(body.get(key), dict):
+                return [body[key]]
+        if "awb" in body:
+            return [body]
+    return []
+
+
+def unwrap(body: Any) -> dict:
+    if isinstance(body, dict):
+        for key in ("shipment", "data", "pincode"):
+            if isinstance(body.get(key), dict):
+                return body[key]
+        return body
+    return {}

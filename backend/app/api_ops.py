@@ -1,0 +1,285 @@
+"""Operations console API."""
+
+import hmac
+import json
+from datetime import date
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
+
+from . import actions, cases, engine, llm, metrics, schedule, worker
+from .clock import now_ist
+from .config import settings
+from .copy import LANGS
+from .store import LockTimeout, get_store
+
+
+def require_ops(x_ops_passcode: str = Header("")) -> None:
+    if settings.ops_passcode and not hmac.compare_digest(
+        x_ops_passcode.encode(), settings.ops_passcode.encode()
+    ):
+        raise HTTPException(401, "Enter the desk passcode")
+
+
+router = APIRouter(prefix="/api/ops", tags=["operations"], dependencies=[Depends(require_ops)])
+REPORT = Path(__file__).parent / "eval_report.json"
+
+
+def _row(c: dict) -> dict:
+    keep = (
+        "awb", "conversation_id", "source", "brand", "reason", "remark", "attempt_no", "attempted_at", "payment_mode", "amount",
+        "item", "city", "pincode", "name_masked", "phone_masked", "language", "language_confirmed", "state", "outcomes", "booking",
+        "takeover", "needs_human", "unread", "contacted_at", "last_customer_at", "last_message_at", "resolved_at", "reminder_sent_at",
+        "next_reminder_at", "tms_status",
+    )  # fmt: skip
+    row = {k: c[k] for k in keep}
+    row.update(next_action=cases.next_step(c), priority=cases.priority(c), done=cases.is_done(c))
+    return row
+
+
+def _load(awb: str) -> dict:
+    case = cases.get(awb)
+    if case is None:
+        raise HTTPException(404, "No such shipment")
+    return case
+
+
+@router.get("/session")
+def session():
+    return {"ok": True, "passcode_required": bool(settings.ops_passcode)}
+
+
+@router.get("/overview")
+def overview(scope: Literal["pilot", "eval", "all"] = "pilot"):
+    return metrics.overview(scope)
+
+
+VIEWS = {
+    "all": lambda c: True,
+    "open": lambda c: not cases.is_done(c),
+    "desk": lambda c: bool(c["needs_human"] or c["takeover"]),
+    "waiting": lambda c: c["state"] in cases.ACTIVE and not c["needs_human"] and not c["takeover"],
+    "resolved": lambda c: metrics.is_fixed(c),
+    "returned": lambda c: "RTO_CONFIRMED" in c["outcomes"],
+    "tms": lambda c: c["state"] == cases.ACTION_PENDING,
+    "closed": lambda c: c["state"] in (cases.CLOSED, cases.OPTED_OUT),
+}
+
+
+@router.get("/shipments")
+def shipments(
+    view: str = "open",
+    q: str = "",
+    reason: str = "",
+    language: str = "",
+    brand: str = "",
+    state: str = "",
+    replied: bool | None = None,
+    scope: Literal["pilot", "eval", "all"] = "pilot",
+    sort: Literal["priority", "failed_oldest", "failed_newest", "activity", "amount"] = "priority",
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=100),
+):
+    pool = metrics.scoped(scope)
+    needle = q.strip().lower()
+    pool = [
+        c
+        for c in pool
+        if (
+            not needle
+            or any(
+                needle in str(c[f]).lower()
+                for f in ("awb", "name_masked", "brand", "city", "pincode", "item")
+            )
+        )
+        and (not reason or c["reason"] == reason)
+        and (not language or c["language"] == language)
+        and (not brand or c["brand"] == brand)
+        and (not state or c["state"] == state)
+        and (replied is None or bool(c["last_customer_at"]) == replied)
+    ]
+    counts = {name: sum(map(test, pool)) for name, test in VIEWS.items()}
+    chosen = [c for c in pool if VIEWS.get(view, VIEWS["open"])(c)]
+    if sort == "priority":
+        chosen.sort(key=lambda c: c["attempted_at"] or "")
+        chosen.sort(key=lambda c: -cases.priority(c)["score"])
+    elif sort == "activity":
+        chosen.sort(key=lambda c: c["last_customer_at"] or c["last_message_at"] or "", reverse=True)
+    elif sort == "amount":
+        chosen.sort(key=lambda c: -(c["amount"] or 0))
+    else:
+        chosen.sort(key=lambda c: c["attempted_at"] or "", reverse=sort == "failed_newest")
+    begin = (page - 1) * per_page
+    return {
+        "rows": [_row(c) for c in chosen[begin : begin + per_page]],
+        "total": len(chosen),
+        "page": page,
+        "per_page": per_page,
+        "counts": counts,
+        "brands": sorted({c["brand"] for c in metrics.scoped(scope)}),
+    }
+
+
+@router.get("/shipments/{awb}")
+def shipment(awb: str):
+    case = _load(awb)
+    pending = dict(case["pending"] or {})
+    if pending.get("address"):
+        draft = cases.unseal(pending["address"])
+        pending["address"] = {k: draft.get(k) for k in ("line1", "landmark", "city", "pincode")}
+    return {
+        **_row(case),
+        "address": cases.private(case).get("address"),
+        "pending": pending or None,
+        "messages": cases.messages(case),
+        "timeline": cases.timeline(awb),
+        "actions": [
+            {
+                k: a[k]
+                for k in (
+                    "id",
+                    "kind",
+                    "summary",
+                    "status",
+                    "actor",
+                    "attempts",
+                    "created_at",
+                    "resolved_at",
+                    "error",
+                    "reconciled",
+                )
+            }
+            | {"key_hint": a["idempotency_key"][-8:]}
+            for a in actions.history(awb)
+        ],
+        "llm": {"calls": case["llm_calls"], "cost_inr": case["llm_cost_inr"]},
+        "opted_out": cases.opted_out(case),
+        "bookable": [
+            {
+                "date": d.isoformat(),
+                "slots": [s for s in schedule.SLOTS if schedule.is_bookable(d, s, now_ist())],
+            }
+            for d in schedule.bookable_days(now_ist())
+        ],
+    }
+
+
+class Operator(BaseModel):
+    operator: str = Field(min_length=1, max_length=40)
+
+
+class OperatorMessage(Operator):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class ActionPayload(BaseModel):
+    date: str | None = None
+    slot: Literal["morning", "afternoon", "evening"] | None = None
+    line1: str | None = Field(None, max_length=200)
+    landmark: str = Field("", max_length=100)
+    pincode: str | None = Field(None, pattern=r"^[1-9]\d{5}$")
+    reason: str | None = Field(None, max_length=200)
+
+    @field_validator("date")
+    @classmethod
+    def real_date(cls, v):
+        return date.fromisoformat(v).isoformat() if v else v
+
+
+class OperatorAction(Operator):
+    kind: Literal["reattempt", "address", "prepaid", "rto"]
+    payload: ActionPayload = ActionPayload()
+
+
+def _run(fn, *args):
+    try:
+        return fn(*args)
+    except engine.NotAllowed as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except LockTimeout as exc:
+        raise HTTPException(409, "This conversation is busy. Try again in a moment.") from exc
+
+
+@router.post("/shipments/{awb}/start")
+def start(awb: str):
+    engine.start(_load(awb))
+    return shipment(awb)
+
+
+@router.post("/shipments/{awb}/takeover")
+def takeover(awb: str, body: Operator):
+    _load(awb)
+    _run(engine.take_over, awb, body.operator)
+    return shipment(awb)
+
+
+@router.post("/shipments/{awb}/release")
+def release(awb: str, body: Operator):
+    _load(awb)
+    _run(engine.release, awb, body.operator)
+    return shipment(awb)
+
+
+@router.post("/shipments/{awb}/messages")
+def message(awb: str, body: OperatorMessage):
+    _load(awb)
+    _run(engine.operator_message, awb, body.operator, body.text)
+    return shipment(awb)
+
+
+@router.post("/shipments/{awb}/actions")
+def action(awb: str, body: OperatorAction):
+    _load(awb)
+    p = body.payload
+    if body.kind == "reattempt" and not (p.date and p.slot):
+        raise HTTPException(422, "Choose a day and a slot")
+    if body.kind == "address" and not (p.line1 and p.pincode):
+        raise HTTPException(422, "Enter the address and a 6-digit pincode")
+    payload = {
+        "reattempt": {"date": p.date, "slot": p.slot},
+        "address": {"line1": p.line1, "landmark": p.landmark, "pincode": p.pincode},
+        "prepaid": {},
+        "rto": {"reason": p.reason},
+    }[body.kind]
+    try:
+        outcome = _run(engine.operator_action, awb, body.operator, body.kind, payload)
+    except engine.TMSUnavailable as exc:
+        raise HTTPException(503, "The TMS did not answer. Nothing was changed.") from exc
+    return {"result": outcome.status, "message": outcome.message, "shipment": shipment(awb)}
+
+
+class BrandSettings(BaseModel):
+    tone: Literal["warm", "formal"] = "warm"
+    actions: dict[Literal["reattempt", "address", "prepaid", "rto"], bool]
+    languages: list[Literal["en", "hi", "hinglish", "ta"]] = Field(min_length=1)
+    reminder_minutes: int = Field(ge=15, le=1440)
+
+
+@router.get("/brands")
+def brands():
+    names = sorted({c["brand"] for c in metrics.scoped("all")})
+    return {"brands": [cases.brand(n) for n in names], "languages": LANGS}
+
+
+@router.put("/brands/{name}")
+def save_brand(name: str, body: BrandSettings):
+    get_store().put("BRAND", name, body.model_dump())
+    return cases.brand(name)
+
+
+@router.get("/system")
+def system():
+    sync = worker.sync_state() if settings.tms_api_key else None
+    return {
+        "tms": {
+            "connected": bool(settings.tms_api_key),
+            "error": sync and sync["error"],
+            "last_full_pass_at": sync and sync["last_full_pass_at"],
+            "page": sync and sync["page"],
+        },
+        "llm": {"provider": llm.provider(), "model": llm.model_name()},
+        "store": settings.store,
+        "eval_report": json.loads(REPORT.read_text()) if REPORT.exists() else None,
+    }

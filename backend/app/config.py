@@ -1,0 +1,64 @@
+"""Runtime configuration. Everything is read from the environment once."""
+
+import os
+from dataclasses import dataclass, field
+
+
+def _flag(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    return default if raw is None else raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+@dataclass
+class Settings:
+    tms_base_url: str = field(
+        default_factory=lambda: os.getenv(
+            "TMS_BASE_URL", "https://em6eedf3kv.ap-south-1.awsapprunner.com"
+        ).rstrip("/")
+    )
+    tms_api_key: str = field(default_factory=lambda: os.getenv("TMS_API_KEY", ""))
+    # The TMS allows 30/min per key. We stay under it and hold back part of the budget
+    # so that background polling can never starve a customer who is waiting for a reply.
+    tms_rate_limit: int = field(default_factory=lambda: int(os.getenv("TMS_RATE_LIMIT", "28")))
+    tms_background_limit: int = field(default_factory=lambda: int(os.getenv("TMS_BACKGROUND_LIMIT", "16")))
+    tms_timeout_s: float = field(default_factory=lambda: float(os.getenv("TMS_TIMEOUT_S", "12")))
+    tms_deadline_s: float = field(default_factory=lambda: float(os.getenv("TMS_DEADLINE_S", "40")))
+
+    store: str = field(default_factory=lambda: os.getenv("STORE", "sqlite"))
+    sqlite_path: str = field(default_factory=lambda: os.getenv("SQLITE_PATH", ".data/rescue.db"))
+    dynamo_table: str = field(default_factory=lambda: os.getenv("DYNAMO_TABLE", "rescue-desk"))
+    aws_region: str = field(default_factory=lambda: os.getenv("AWS_REGION", "ap-south-1"))
+    encryption_key: str = field(default_factory=lambda: os.getenv("APP_ENCRYPTION_KEY", ""))
+
+    enable_eval_api: bool = field(default_factory=lambda: _flag("ENABLE_EVAL_API", True))
+    ops_passcode: str = field(default_factory=lambda: os.getenv("OPS_PASSCODE", ""))
+    webhook_secret: str = field(default_factory=lambda: os.getenv("WEBHOOK_SECRET", ""))
+    public_url: str = field(default_factory=lambda: os.getenv("PUBLIC_URL", "").rstrip("/"))
+
+    # auto | gemini | openai | none
+    llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "auto"))
+    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
+    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest"))
+    openai_api_key: str = field(default_factory=lambda: os.getenv("OPENAI_API_KEY", ""))
+    openai_base_url: str = field(
+        default_factory=lambda: os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    )
+    openai_model: str = field(default_factory=lambda: os.getenv("OPENAI_MODEL", ""))
+    llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "8")))
+    # Used only for the cost-per-rescue estimate. Set these from your provider's price list.
+    llm_input_inr_per_mtok: float = field(
+        default_factory=lambda: float(os.getenv("LLM_INPUT_INR_PER_MTOK", "10"))
+    )
+    llm_output_inr_per_mtok: float = field(
+        default_factory=lambda: float(os.getenv("LLM_OUTPUT_INR_PER_MTOK", "40"))
+    )
+    message_cost_inr: float = field(default_factory=lambda: float(os.getenv("MESSAGE_COST_INR", "0.15")))
+
+    run_worker: bool = field(default_factory=lambda: _flag("RUN_WORKER", True))
+    worker_interval_s: float = field(default_factory=lambda: float(os.getenv("WORKER_INTERVAL_S", "20")))
+    sync_pages_per_tick: int = field(default_factory=lambda: int(os.getenv("SYNC_PAGES_PER_TICK", "6")))
+    auto_outreach: bool = field(default_factory=lambda: _flag("AUTO_OUTREACH", True))
+    static_dir: str = field(default_factory=lambda: os.getenv("STATIC_DIR", ""))
+
+
+settings = Settings()

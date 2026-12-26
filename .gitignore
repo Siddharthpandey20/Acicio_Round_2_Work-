@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+node_modules/
+frontend/dist/
+.data/
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+build/
+*.zip
+# Raw pilot data contains customer names, phones and addresses. Never commit it.
+ndr_events.jsonl
+data/raw/
+test-results/
