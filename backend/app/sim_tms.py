@@ -31,6 +31,7 @@ class MockTMS:
         self.calls: list[float] = []
         self.requests: list[tuple[str, str, str | None]] = []
         self.rate_limited = 0
+        self.serves_all = False  # the shared sandbox calls every six-digit pincode serviceable
         self.today = today or (lambda: datetime.now(ZoneInfo("Asia/Kolkata")).date())
 
     @staticmethod
@@ -66,6 +67,9 @@ class MockTMS:
                 return 500, {"error": {"code": "INTERNAL", "message": "Upstream timeout"}}, {}
             return status, answer, {}
 
+    def _serves(self, pincode: str) -> bool:
+        return self.serves_all or pincode[:3] in CITY_BY_PREFIX
+
     def _route(self, method, parts, params, body):
         def bad(code, message, status=422):
             return status, {"error": {"code": code, "message": message}}
@@ -74,7 +78,7 @@ class MockTMS:
             pin = parts[1]
             if len(pin) != 6 or not pin.isdigit():
                 return 200, {"pincode": pin, "valid": False, "serviceable": False}
-            return 200, {"pincode": pin, "valid": True, "serviceable": pin[:3] in CITY_BY_PREFIX}
+            return 200, {"pincode": pin, "valid": True, "serviceable": self._serves(pin)}
         if parts[0] == "ndr":
             if params.get("awb"):
                 hits = [n for n in self.ndrs.values() if n["awb"] == params["awb"]]
@@ -126,7 +130,7 @@ class MockTMS:
             shipment["reattempts"].append({"date": body["date"], "slot": body["slot"]})
             shipment["status"] = "REATTEMPT_SCHEDULED"
         elif action == "address":
-            if body["pincode"][:3] not in CITY_BY_PREFIX or len(body["pincode"]) != 6:
+            if not self._serves(body["pincode"]) or len(body["pincode"]) != 6:
                 return bad("NOT_SERVICEABLE", "We do not deliver to this pincode")
             shipment["address"] = {k: body[k] for k in ("line1", "landmark", "city", "pincode")}
         elif action == "payment-mode":

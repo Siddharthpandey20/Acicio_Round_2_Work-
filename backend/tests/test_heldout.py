@@ -54,21 +54,22 @@ def same(want: dict, got: dict) -> bool:
     )
 
 
+def wrong_and_missed(case: dict, x: dict) -> tuple[list[dict], list[dict]]:
+    got, best = written(x), None
+    for writes in (case["expect"]["writes"], *case["expect"].get("also", [])):  # some have two right answers
+        want = wanted({**case["expect"], "writes": writes})
+        wrong = [g for g in got if not any(same(w, g) for w in want)] or got[len(want) :]
+        missed = [w for w in want if not any(same(w, g) for g in got)]
+        if best is None or len(wrong + missed) < len(best[0] + best[1]):
+            best = wrong, missed
+    return best
+
+
 def run(name: str) -> dict:
     out = {"total": 0, "passed": 0, "wrong": [], "missed": [], "spoke_after_stop": []}
     for c in load(name):
-        x = lab.simulate(c["turns"], c["reason"], c["language"])
-        got, best = written(x), None
-        for writes in (
-            c["expect"]["writes"],
-            *c["expect"].get("also", []),
-        ):  # some cases have two right answers
-            want = wanted({**c["expect"], "writes": writes})
-            wrong = [g for g in got if not any(same(w, g) for w in want)] or got[len(want) :]
-            missed = [w for w in want if not any(same(w, g) for g in got)]
-            if best is None or len(wrong + missed) < len(best[0] + best[1]):
-                best = wrong, missed
-        wrong, missed = best
+        x = lab.simulate(c["turns"], c["reason"], c["language"], serves_all=c.get("serves_all", False))
+        wrong, missed = wrong_and_missed(c, x)
         stop = "opt-out" in x["writes"] and any(x["replies"][-1:][0]) and len(c["turns"]) > 1
         out["total"] += 1
         out["passed"] += not (wrong or missed)

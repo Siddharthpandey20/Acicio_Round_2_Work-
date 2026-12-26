@@ -68,11 +68,12 @@ def shipment_for(reason: str, language: str, brand: str) -> dict:
 
 def simulate(
     turns: list[str], reason: str, language: str, *, brand: str = "Test brand", config: dict | None = None, rollout: dict | None = None,
-    source: str = "eval", fault: str | None = None, use_model: bool = False, model=None,
+    source: str = "eval", fault: str | None = None, use_model: bool = False, model=None, serves_all: bool = False,
 ) -> dict:  # fmt: skip
     """Play one conversation in a world of its own and return everything that happened in it."""
     ndr = shipment_for(reason, language, brand)
     mock = MockTMS([ndr], rate_limit=10**6, today=lambda: clock.now_ist().date())
+    mock.serves_all = serves_all
     world = isolation.World(
         SQLiteStore(":memory:"), httpx.Client(transport=mock.transport()), TEST_DAY, use_model, model
     )

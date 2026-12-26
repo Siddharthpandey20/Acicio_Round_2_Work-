@@ -1,0 +1,24 @@
+# Plays the unseen conversation sets with the real language model and compares it with the rules alone.
+# Nothing is deployed and no shipment is touched: every conversation runs in the simulator.
+name: Agent evaluation
+on:
+  workflow_dispatch:
+  push:
+    branches: [autonomous-build]
+    paths: [.github/workflows/evaluate.yml, backend/app/llm.py, backend/app/words.py]
+permissions:
+  contents: read
+concurrency: { group: evaluate, cancel-in-progress: true }
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -q -r backend/requirements.txt
+      - run: python scripts/evaluate.py set3.jsonl set4.jsonl
+      - env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/evaluate.py set3.jsonl set4.jsonl --model --record answers.json --print-record
