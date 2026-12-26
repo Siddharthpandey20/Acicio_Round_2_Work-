@@ -13,7 +13,6 @@ Parameters:
 Globals:
   Function:
     Runtime: python3.13
-    CodeUri: ../build/lambda
     MemorySize: 1024
     Environment:
       Variables:
@@ -48,6 +47,7 @@ Resources:
   Web:
     Type: AWS::Serverless::Function
     Properties:
+      CodeUri: ../build/lambda # not in Globals: `aws cloudformation package` does not look there
       Handler: app.lambda_handler.web
       Timeout: 180 # an evaluator reply waits for the TMS write, retries included
       FunctionUrlConfig: { AuthType: NONE }
@@ -66,6 +66,7 @@ Resources:
   Worker:
     Type: AWS::Serverless::Function
     Properties:
+      CodeUri: ../build/lambda
       Handler: app.lambda_handler.scheduled
       Timeout: 240
       Policies:
