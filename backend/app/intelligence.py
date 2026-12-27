@@ -173,30 +173,20 @@ def spread(rows: list[dict]) -> list[dict]:
 
 LEDGER = (
     ("delivered", "Delivered", "The TMS reports the delivery"),
-    ("awaiting", "Re-attempt booked, delivery not known", "The TMS accepted a new slot. Not a rescue yet"),
-    ("changed", "Address or payment changed, no new slot", "The TMS accepted the change"),
+    ("booked", "Re-attempt booked, delivery not known", "The TMS accepted a new slot. Not a rescue yet"),
+    (
+        "changed",
+        "Address or payment changed, no slot yet",
+        "The TMS accepted the change. The agent asks for a time",
+    ),
+    ("unconfirmed", "Sent, not confirmed by the TMS", "Retried with the same key until the TMS answers"),
     ("returned", "Return confirmed", "The TMS accepted the return"),
     ("stopped", "Closed without a change", "Opted out, or closed by the TMS or the desk"),
-    ("desk", "With the desk", "Waiting for a person"),
+    ("desk", "Needs desk", "Waiting for a person, or a person has it"),
     ("open", "Waiting for the customer", "Contacted, nothing agreed yet"),
     ("new", "Not contacted yet", ""),
 )
-
-
-def _bucket(c: dict) -> str:
-    if metrics.is_delivered(c):
-        return "delivered"
-    if "RTO_CONFIRMED" in c["outcomes"]:
-        return "returned"
-    if c["booking"] and "REATTEMPT_SCHEDULED" in c["outcomes"]:
-        return "awaiting"
-    if metrics.is_fixed(c):
-        return "changed"
-    if c["state"] in (cases.OPTED_OUT, cases.CLOSED, cases.REFUSED):
-        return "stopped"
-    if c["needs_human"] or c["takeover"]:
-        return "desk"
-    return "open" if c["contacted_at"] else "new"
+LINE = {"opted_out": "stopped", "closed": "stopped", "talking": "open", "no_reply": "open"}
 
 
 def ledger(rows: list[dict]) -> dict:
@@ -204,18 +194,20 @@ def ledger(rows: list[dict]) -> dict:
     low, high = metrics.RTO_COST_INR
     groups = defaultdict(list)
     for c in rows:
-        groups[_bucket(c)].append(c)
+        now = cases.status(c)
+        groups[LINE.get(now, now)].append(c)
     lines = [
         {"key": k, "label": label, "note": note, "count": len(groups[k]), "order_value": round(sum(c["amount"] or 0 for c in groups[k])), "return_cost": [len(groups[k]) * low, len(groups[k]) * high]}
         for k, label, note in LEDGER
     ]  # fmt: skip
-    unresolved = sum(len(groups[k]) for k in ("desk", "open", "new"))
-    accepted = sum(len(groups[k]) for k in ("awaiting", "changed"))
+    unresolved = sum(not cases.is_done(c) for c in rows)
+    accepted = sum(map(metrics.is_fixed, rows))
+    resolved = sum(map(metrics.is_resolved, rows))
     known = sum(metrics.has_result(c) for c in rows if c["booking"])
     return {
         "total": len(rows), "lines": lines, "rate_inr": [low, high],
         "unresolved": {"count": unresolved, "return_cost": [unresolved * low, unresolved * high]},
-        "accepted": {"count": accepted}, "delivered": len(groups["delivered"]), "returned": len(groups["returned"]),
+        "accepted": {"count": accepted}, "resolved": resolved, "delivered": sum(map(metrics.is_delivered, rows)), "returned": len(groups["returned"]),
         "delivery_known": known, "booked": sum(bool(c["booking"]) for c in rows),
     }  # fmt: skip
 
@@ -226,6 +218,7 @@ def dispute_row(c: dict) -> dict:
         **{k: c[k] for k in ("awb", "source", "brand", "city", "name_masked", "language", "state", "booking")},
         "status": d["status"], "at": d["at"], "carrier": d["carrier"], "decision": d["decision"],
         "claims": [{"key": k, "text": CLAIMS[k][0]} for k in d["claims"]],
+        "message_id": (d.get("messages") or [None])[0],  # the complaint in the customer's own words
     }  # fmt: skip
 
 

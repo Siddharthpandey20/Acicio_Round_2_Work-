@@ -42,6 +42,12 @@ OUTCOME = {
     "prepaid": "PREPAID_REQUESTED",
     "rto": "RTO_CONFIRMED",
 }
+DONE = {
+    "reattempt": "Re-attempt booked",
+    "address": "Address updated",
+    "prepaid": "Switched to prepaid",
+    "rto": "Return confirmed",
+}
 
 
 # How a "warm" brand greets: by first name.
@@ -1070,11 +1076,7 @@ def _check_address(case: dict, pending: dict) -> list[str] | None:
                 "Check pincode, then update address",
                 "pincode_check_down",
             )
-        cases.event(
-            case, "tms", "address_checked",
-            f"Pincode {draft['pincode']} is {'serviceable' if info['serviceable'] else 'not serviceable'}",
-            ok=info["serviceable"],
-        )  # fmt: skip
+        _note_pincode(case, draft["pincode"], info)
         if not info["serviceable"]:
             bad = draft.pop("pincode")
             store()
@@ -1084,6 +1086,13 @@ def _check_address(case: dict, pending: dict) -> list[str] | None:
     if draft.get("landmark") is None:
         return _ask(case, COLLECTING_LANDMARK, say("ask_landmark", lang))
     return None
+
+
+def _note_pincode(case: dict, pincode: str, info: dict) -> None:
+    """`asked_at` is when the TMS answered: an answer is reused for a day."""
+    answer = "serviceable" if info["serviceable"] else "not serviceable"
+    title = f"Pincode {pincode} is {answer}"
+    cases.event(case, "tms", "address_checked", title, ok=info["serviceable"], asked_at=info["at"])
 
 
 CITY_BY_PIN = {
@@ -1390,7 +1399,7 @@ def _record(case: dict, kind: str, payload: dict, shipment: dict) -> None:
         case["payment_mode"] = "PREPAID"
         link = str(shipment.get("payment_link") or "")
         case["payment_link"] = link if link.startswith("https://") else None
-    cases.event(case, "agent", "resolved", OUTCOME[kind].replace("_", " ").capitalize())
+    cases.event(case, "agent", "resolved", DONE[kind])
 
 
 def _done_text(case: dict, kind: str) -> str:
@@ -1494,12 +1503,24 @@ class NotAllowed(Exception):
     pass
 
 
-def take_over(awb: str, operator: str) -> dict:
+def take_over(awb: str, operator: str, holder: str | None = None) -> dict:
+    """`holder` is the colleague to take it from. It must be the one who has it now."""
     with lock(awb):
         case = cases.get(awb)
-        if case["takeover"] and case["takeover"]["by"] != operator:
-            raise NotAllowed(f"{case['takeover']['by']} already has this conversation")
-        if not case["takeover"]:
+        now = case["takeover"]
+        if now and now["by"] != operator:
+            if holder != now["by"]:
+                raise NotAllowed(f"{now['by']} already has this conversation")
+            # `since` keeps the first takeover: what was said then still outdates an older summary.
+            case["takeover"] = {
+                "by": operator,
+                "at": iso(),
+                "from_state": now["from_state"],
+                "since": now.get("since", now["at"]),
+            }
+            cases.event(case, "human", "takeover", f"{operator} took over from {now['by']}")
+            cases.save(case)
+        if not now:
             if cases.opted_out(case):
                 raise NotAllowed("This customer said STOP. No one can message them again.")
             case["takeover"] = {"by": operator, "at": iso(), "from_state": case["state"]}
@@ -1512,21 +1533,33 @@ def take_over(awb: str, operator: str) -> dict:
         return case
 
 
-def release(awb: str, operator: str, ask: bool = False) -> dict:
-    """Give the conversation back to the agent. With `ask` the agent repeats its open question now;
-    without it, nothing is sent until the customer writes."""
+def _still_owed(case: dict, ask: bool, desk: bool, handled: str) -> dict | None:
+    """What a person still has to do after a hand-back. Only an answer, a change or a note closes a request."""
+    if handled:
+        return None
+    if case["needs_human"]:
+        return case["needs_human"]  # answering or changing the shipment has already cleared it
+    if desk or (case["unread"] and not ask and not case["takeover"].get("acted")):
+        reason = "Customer wrote and nobody has answered" if case["unread"] else "Left for a colleague"
+        return {"reason": reason, "action": "Read the chat and reply", "at": iso()}
+    return None
+
+
+def release(awb: str, operator: str, ask: bool = False, desk: bool = False, handled: str = "") -> dict:
+    """Give the conversation back. With `ask` the agent repeats its open question now; without it, nothing is
+    sent until the customer writes. A request that nobody answered goes back to the desk's queue."""
     with lock(awb):
         case = cases.get(awb)
         if not case["takeover"]:
             return case
         if case["takeover"]["by"] != operator:
-            raise NotAllowed(f"{case['takeover']['by']} has this conversation. Only they can hand it back.")
-        since = case["takeover"]["at"]
+            raise NotAllowed(f"{case['takeover']['by']} has this conversation. Take it over first.")
+        since = case["takeover"].get("since", case["takeover"]["at"])
         if case["state"] == HUMAN:
             previous = case["takeover"]["from_state"]
             if case["booking"]:
                 previous = RESOLVED
-            elif previous in (NEW, HUMAN, CLOSED):
+            elif previous in (NEW, HUMAN, CLOSED, RESOLVED):
                 previous = WAITING
             live = set(case["pending"] or {}) & {"address", "prepaid", "reattempt", "rto"}
             if previous in cases.ACTIVE and case["outcomes"] and not live:
@@ -1534,8 +1567,16 @@ def release(awb: str, operator: str, ask: bool = False) -> dict:
             elif previous == CONFIRMING and not live:
                 previous = WAITING
             case["state"] = previous
-        case["takeover"], case["needs_human"], case["unread"] = None, None, 0
-        cases.event(case, "human", "released", f"{operator} resumed automation")
+        owed = _still_owed(case, ask, desk, handled)
+        case["takeover"], case["needs_human"] = None, owed
+        if owed:
+            cases.event(
+                case, "human", "released", f"{operator} returned it to the desk queue", detail=owed["reason"]
+            )
+        else:
+            case["unread"] = 0
+            title = "marked it as handled" if handled else "resumed automation"
+            cases.event(case, "human", "released", f"{operator} {title}", detail=nlu.hide_numbers(handled))
         if case["state"] == CONFIRMING and not ask:
             talked = any(
                 m["sender"] in ("human", "customer") and m["at"] >= since for m in cases.messages(case)
@@ -1569,6 +1610,7 @@ def operator_message(awb: str, operator: str, text: str) -> dict:
         withdraw(case, operator, "An operator wrote to the customer")
         msg = cases.add_message(case, "human", text, by=operator)
         case["unread"], case["needs_human"] = 0, None
+        case["takeover"]["acted"] = True
         case["contacted_at"] = case["contacted_at"] or iso()
         cases.event(case, "human", "operator_message", f"{operator} replied to the customer")
         cases.save(case)
@@ -1594,6 +1636,7 @@ def operator_action(awb: str, operator: str, kind: str, payload: dict) -> action
             payload = {**payload, "note": "Booked by the NDR desk"}
         elif kind == "address":
             info = pincode_info(case, payload["pincode"])
+            _note_pincode(case, payload["pincode"], info)
             if not info["serviceable"]:
                 raise NotAllowed(f"Pincode {payload['pincode']} is not serviceable")
             payload = {**payload, "city": payload.get("city") or info["city"] or _city(payload, case)}
@@ -1609,7 +1652,7 @@ def operator_action(awb: str, operator: str, kind: str, payload: dict) -> action
         outcome = actions.perform(case, kind, payload, actor="human", basis=_basis(case, kind, operator))
         if outcome.status == "accepted":
             _record(case, kind, payload, outcome.body)
-            case["needs_human"] = None
+            case["needs_human"], case["takeover"]["acted"] = None, True
             withdraw(case, operator, "The operator made a change themselves")
             if kind == "rto":
                 case["state"] = REFUSED
@@ -1617,6 +1660,7 @@ def operator_action(awb: str, operator: str, kind: str, payload: dict) -> action
             withdraw(case, operator, "The operator made a change themselves")
             case["pending"] = {kind: _repack(kind, payload)}
             case["state"] = ACTION_PENDING
+            case["needs_human"], case["takeover"]["acted"] = None, True
         cases.save(case)
         return outcome
 

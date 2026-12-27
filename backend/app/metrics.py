@@ -39,11 +39,15 @@ def scoped(scope: str) -> list[dict]:
 
 
 def is_fixed(case: dict) -> bool:
+    """The TMS accepted a new slot, address or payment. It may still need a slot or a person: see cases.status."""
     return bool(FIXES & set(case["outcomes"]))
 
 
-def is_delivered(case: dict) -> bool:
-    return (case["tms_status"] or "").strip().lower() == "delivered"  # not "undelivered", not "rto_delivered"
+def is_resolved(case: dict) -> bool:
+    return cases.tab(case) == "resolved"
+
+
+is_delivered = cases.is_delivered
 
 
 def has_result(case: dict) -> bool:
@@ -52,27 +56,12 @@ def has_result(case: dict) -> bool:
     return bool(re.search(r"^(?:un|not_|rto_)?delivered$|^rto|returned|^lost$", status))
 
 
-def primary_outcome(case: dict) -> str:
-    for name in ("RTO_CONFIRMED", "REATTEMPT_SCHEDULED", "ADDRESS_UPDATED", "PREPAID_REQUESTED"):
-        if name in case["outcomes"]:
-            return name
-    if case["state"] == cases.OPTED_OUT:
-        return "OPTED_OUT"
-    if case["needs_human"] or case["takeover"]:
-        return "WITH_DESK"
-    if case["state"] == cases.CLOSED:
-        return "CLOSED_NO_ACTION"
-    if not case["contacted_at"]:
-        return "NOT_CONTACTED"
-    return "IN_PROGRESS" if case["last_customer_at"] else "AWAITING_REPLY"
-
-
 def _breakdown(rows: list[dict], field: str) -> list[dict]:
     out = []
     for value in sorted({c[field] for c in rows}):
         group = [c for c in rows if c[field] == value]
         replied = [c for c in group if c["last_customer_at"]]
-        fixed = sum(map(is_fixed, group))
+        fixed = sum(map(is_resolved, group))
         out.append(
             {
                 "key": value,
@@ -95,7 +84,9 @@ def overview(scope: str = "pilot") -> dict:
     rows = scoped(scope)
     contacted = [c for c in rows if c["contacted_at"]]
     replied = [c for c in rows if c["last_customer_at"]]
-    fixed = [c for c in rows if is_fixed(c)]
+    fixed = [c for c in rows if is_resolved(c)]
+    accepted = sum(map(is_fixed, rows))
+    tabs = Counter(map(cases.tab, rows))
     rto = [c for c in rows if "RTO_CONFIRMED" in c["outcomes"]]
     booked = [c for c in rows if c["booking"]]
     llm_cost = sum(c["llm_cost_inr"] for c in rows)
@@ -108,17 +99,17 @@ def overview(scope: str = "pilot") -> dict:
         "contacted": len(contacted),
         "replied": len(replied),
         "reply_rate": _rate(len(replied), len(contacted)),
-        "waiting_reply": sum(
-            c["state"] in cases.ACTIVE and not c["needs_human"] and not c["takeover"] for c in rows
-        ),
+        "waiting_reply": tabs["waiting"],
         "fixed": len(fixed),
+        "accepted": accepted,
         "fix_rate_of_contacted": _rate(len(fixed), len(contacted)),
         "fix_rate_of_replied": _rate(len(fixed), len(replied)),
-        "needs_human": sum(bool(c["needs_human"] or c["takeover"]) for c in rows),
+        "needs_human": tabs["desk"],
         "needs_human_after_reply": sum(
             bool((c["needs_human"] or c["takeover"]) and c["last_customer_at"]) for c in rows
         ),
-        "pending_tms": sum(c["state"] == cases.ACTION_PENDING for c in rows),
+        "pending_tms": tabs["tms"],
+        "disputes_open": sum(map(cases.dispute_open, rows)),
         "opted_out": sum(c["state"] == cases.OPTED_OUT for c in rows),
         "reattempts_booked": len(booked),
         "delivered": sum(map(is_delivered, rows)),
@@ -151,7 +142,7 @@ def overview(scope: str = "pilot") -> dict:
             ).most_common(6)
         ],
         "replayed": sum(c["source"] == "replay" for c in rows),
-        "outcomes": [{"key": k, "count": n} for k, n in Counter(map(primary_outcome, rows)).most_common()],
+        "outcomes": [{"key": k, "count": n} for k, n in Counter(map(cases.status, rows)).most_common()],
         "by_language": _breakdown([c for c in rows if c["contacted_at"]], "language"),
         "by_reason": _breakdown(rows, "reason"),
         "by_brand": _breakdown(rows, "brand"),
@@ -161,7 +152,7 @@ def overview(scope: str = "pilot") -> dict:
             "message_unit_inr": settings.message_cost_inr,
             "message_inr": round(message_cost, 2),
             "total_inr": round(llm_cost + message_cost, 2),
-            "per_fix_inr": round((llm_cost + message_cost) / len(fixed), 2) if fixed else None,
+            "per_fix_inr": round((llm_cost + message_cost) / accepted, 2) if accepted else None,
             "target_inr": 10,
             "rto_cost_inr": RTO_COST_INR,
             "rto_exposure_inr": [len(rto) * RTO_COST_INR[0], len(rto) * RTO_COST_INR[1]],

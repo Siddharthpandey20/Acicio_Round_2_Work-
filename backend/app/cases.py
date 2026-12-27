@@ -335,39 +335,96 @@ def timeline(awb: str) -> list[dict]:
 # Triage: a transparent score, with the reasons that produced it ----------------------------------------
 
 
+def is_delivered(case: dict) -> bool:
+    return (case["tms_status"] or "").strip().lower() == "delivered"  # not "undelivered", not "rto_delivered"
+
+
+# Where a shipment stands, and the one queue tab that lists it. Every count in the desk comes from here.
+TAB = {
+    "desk": "desk",
+    "unconfirmed": "tms",
+    "booked": "resolved",
+    "returned": "returned",
+    "new": "waiting",
+    "no_reply": "waiting",
+    "talking": "waiting",
+    "changed": "waiting",
+    "delivered": "closed",
+    "opted_out": "closed",
+    "closed": "closed",
+}
+
+
+def status(case: dict) -> str:
+    """One word for each shipment. A person being needed wins over everything the agent has already done."""
+    if case["needs_human"] or case["takeover"]:
+        return "desk"
+    if is_delivered(case):
+        return "delivered"
+    if case["state"] == ACTION_PENDING:
+        return "unconfirmed"
+    if case["state"] == REFUSED or "RTO_CONFIRMED" in case["outcomes"]:
+        return "returned"
+    if case["booking"]:
+        return "booked"
+    if case["state"] in (OPTED_OUT, CLOSED):
+        return case["state"].lower()
+    if case["outcomes"]:
+        return "changed"  # address or payment accepted, but nobody has a delivery time yet
+    if not case["contacted_at"]:
+        return "new"
+    return "talking" if case["last_customer_at"] else "no_reply"
+
+
+def tab(case: dict) -> str:
+    """A delivered shipment stays with the resolved ones when we booked the slot."""
+    now = status(case)
+    return "resolved" if now == "delivered" and case["booking"] else TAB[now]
+
+
+def is_done(case: dict) -> bool:
+    return tab(case) in ("resolved", "returned", "closed")
+
+
+def waiting_since(case: dict) -> str | None:
+    """When the customer wrote the message that nobody has answered. None when nobody is waiting."""
+    return case["last_customer_at"] if case["unread"] and not is_done(case) else None
+
+
 def next_step(case: dict) -> str:
     state = case["state"]
-    if case.get("takeover"):
-        return "Reply to customer" if case["unread"] else "With " + case["takeover"]["by"]
     if case["needs_human"]:
         return case["needs_human"]["action"]
+    if case["takeover"]:
+        return "Reply to customer" if case["unread"] else "Finish, then hand back"
+    if is_done(case) and dispute_open(case):
+        return "Decide the dispute"
+    if state in ACTIVE and not case["last_customer_at"]:
+        if case["reminder_sent_at"]:
+            return "Goes to the desk if no reply"
+        return "Agent waits for address" if state == COLLECTING_ADDRESS else "Agent waits for a reply"
     return {
         NEW: "Send first message",
-        WAITING: "Wait for reply" if not case["reminder_sent_at"] else "Hand to desk if no reply",
+        WAITING: "Agent waits for a reply",
         COLLECTING_SLOT: "Get day and slot",
         COLLECTING_ADDRESS: "Get address",
         COLLECTING_LANDMARK: "Get landmark",
         CONFIRMING: "Get customer's yes",
         ACTION_PENDING: "Retry TMS write",
-        RESOLVED: "Courier run" if case["booking"] else "Watch next attempt",
+        RESOLVED: "Courier run" if case["booking"] else "Get day and slot",
         REFUSED: "None, returning",
         OPTED_OUT: "None, do not contact",
         CLOSED: "None",
     }.get(state, "Review")
 
 
-def is_done(case: dict) -> bool:
-    return (
-        case["state"] in (RESOLVED, REFUSED, OPTED_OUT, CLOSED)
-        and not case["needs_human"]
-        and not case["takeover"]
-    )
-
-
 def priority(case: dict) -> dict:
     """An additive score from recorded facts, each with its points. It ranks work; it predicts nothing."""
     if is_done(case):
-        return {"score": 0, "level": "none", "reasons": []}
+        if not dispute_open(case):
+            return {"score": 0, "level": "none", "reasons": []}
+        still = {"points": 15, "text": "Customer disputes the courier's reason"}
+        return {"score": 15, "level": "low", "reasons": [still]}
     reasons = []
 
     def add(points: int, text: str) -> None:
@@ -391,7 +448,7 @@ def priority(case: dict) -> dict:
                 if left > 0
                 else "The slot they asked for has closed",
             )
-    if _dispute_open(case):
+    if dispute_open(case):
         add(15, "Customer disputes the courier's reason")
     if case["attempt_no"] >= 2:
         add(20, f"Attempt {case['attempt_no']} has already failed")
@@ -418,7 +475,7 @@ def priority(case: dict) -> dict:
     }
 
 
-def _dispute_open(case: dict) -> bool:
+def dispute_open(case: dict) -> bool:
     return (case.get("dispute") or {}).get("status") == "open"
 
 
