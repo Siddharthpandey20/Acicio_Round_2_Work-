@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - run: pip install -q -r backend/requirements.txt
-      - run: python scripts/evaluate.py set3.jsonl set4.jsonl
+      - run: python scripts/evaluate.py set3.jsonl set4.jsonl set5.jsonl
       - env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python scripts/evaluate.py set3.jsonl set4.jsonl --model --record answers.json --print-record
+        run: python scripts/evaluate.py set3.jsonl set4.jsonl set5.jsonl --model --record answers.json --print-record
