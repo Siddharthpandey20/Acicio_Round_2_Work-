@@ -88,6 +88,15 @@ def _plain_width(text: str) -> str:
     return re.sub(r"[\uff01-\uff5e]", lambda m: chr(ord(m.group()) - 0xFEE0), text)
 
 
+def _unstretch(m: re.Match) -> str:
+    """ "yesss", "pleaseee", "haaan": two of a letter only where the word has two."""
+    left, right = re.search(r"[^\W\d_]*$", m.string[: m.start()])[0], re.match(r"[^\W\d_]*", m.string[m.end() :])[0]  # fmt: skip
+    known = globals().get("VOCABULARY", ())
+    if not right and left + m[1] in known:
+        return m[1]
+    return m[1] * 2 if left + m[1] * 2 + right in known else m[1]
+
+
 def fold(text: str, lower: bool = True) -> str:
     """Lossy normalisation for matching: case, nukta and chandrabindu spelling variants."""
     text = (
@@ -97,6 +106,7 @@ def fold(text: str, lower: bool = True) -> str:
         .replace("\u0901", "\u0902")
     )
     text = unicodedata.normalize("NFC", text).replace("’", "'").replace("‘", "'")
+    text = re.sub(r"([^\W\d_])\1{2,}", _unstretch, text)
     # Kongu and temple Tamil end the polite form in -ngo: பண்ணுங்கோ, pannungo.
     return re.sub(r"ங்கோ(?![\u0b80-\u0bff])", "ங்க", re.sub(r"(?<=[a-z][ua]n)go(?![a-z])", "ga", text))
 
@@ -338,7 +348,7 @@ HOUR_RANGE = re.compile(
     r"(?<!\d)(\d{1,2})(?:[:.]\d{2})?\s*(am|pm)?\s*(?:லேர்ந்து|லேந்து|லிருந்து|ல\s+இருந்து|la\s+irundh?u|lerndhu|to|-|–|and|se|से)\s*(\d{1,2})(?:[:.]\d{2})?\s*(am|pm|baje|bje|o'?clock|बजे|மணி|க்குள்ள?|kulla)"
 )
 HOUR = re.compile(
-    r"(?<!\d)(\d{1,2})(?:[:.]\d{2})?\s*(am|pm|a\.m|p\.m|ish(?![a-z])|baje|bje|baj(?![a-z])|बज(?!े)|o'? ?clock|बजे|மணி)|(?:after|before|by|around)\s+(\d{1,2})(?!\d|\s*(?:(?:st|nd|rd|th)(?![a-z])|day|din|dec|jan))"
+    r"(?<!\d)(\d{1,2})(?:[:.]\d{2})?\s*(am|pm|a\.m|p\.m|ish(?![a-z])|baje|bje|baj(?![a-z])|बज(?!े)|o'? ?clock|बजे|மணி)|(?:after|before|by|around)\s+(\d{1,2})(?!\d|\s*(?:(?:st|nd|rd|th)(?![a-z])|day|din|dec|jan))(?:[:.][0-5]\d(?!\d))?(?:\s*([ap])\.?m(?![a-z]))?"
     r"|(?<![a-z])at\s+(\d{1,2})(?:[:.][0-5]\d)?(?=\s*(?:$|[.!]|please|pls|sharp|ok))"
     r"|(?<![\d/:.-])(1[0-2]|[1-9])(?:(?:[:.][0-5]\d)?\s+(?:ke\s+baad|के\s+बाद)|[:.][0-5]\d\s*(?:ku|க்கு)\s*(?:mela|apra?m|மேல|அப்புறம்))(?![a-z\u0900-\u0963])"
 )
@@ -357,7 +367,7 @@ NOT_A_TIME = re.compile(
 
 
 def _slot_from_hour(m: re.Match) -> str:
-    hour, unit = int(next(g for g in m.groups() if g and g.isdigit())), m.group(2) or ""
+    hour, unit = int(next(g for g in m.groups() if g and g.isdigit())), m.group(2) or m.group(4) or ""
     if re.search(r"before\s*$", m.string[: m.start()]) or m.group().startswith("before"):
         hour = hour - 1 or 12  # "before 12" is the morning
         if unit.startswith("p") and hour == 11:
@@ -650,9 +660,11 @@ _HOUR_THEN = re.compile(  # "चार के बाद वाला". "Do ke ba
 # Spelling -----------------------------------------------------------------------------------
 
 # Words worth repairing when a message is typed in a hurry, and real words that only look like a typo of them.
-_SPELLED = "tomorrow morning afternoon evening monday tuesday wednesday thursday friday saturday sunday dopahar mangalwar budhwar guruwar shukrawar shaniwar ravivar".split()
+_SPELLED = "tomorrow morning afternoon evening monday tuesday wednesday thursday friday saturday sunday dopahar subah parso mangalwar budhwar guruwar shukrawar shaniwar ravivar before after today tonight".split()
+# Said wrongly they lose a "no", a return or the way to pay.
+_KEY_WORDS = "cancel return refund address landmark pincode online payment chahiye cash nahi".split()
 _NOT_TYPOS = set(
-    "moving mooring mourning sundry sunder sundar mondal evenly eventing tuesdays fridays budhiraja".split()
+    "moving mooring mourning sundry sunder sundar mondal evenly eventing tuesdays fridays budhiraja subha subhash suman subhan altar".split()
 )
 
 
@@ -670,19 +682,50 @@ def _distance(a: str, b: str) -> int:
     return rows[-1][-1]
 
 
+def _nearest(word: str, words: list[str]) -> str:
+    """The one word it was meant to be. "Tursday" may be two days, so it stays as it is and is asked again."""
+    near = {}
+    for right in words:
+        allowed = 2 if len(right) >= 8 and len(word) >= 6 else 1
+        if word[0] == right[0] and abs(len(word) - len(right)) <= allowed:
+            if (d := _distance(word, right)) <= allowed:
+                near.setdefault(d, []).append(right)
+    best = near[min(near)] if near else []
+    return best[0] if len(best) == 1 else word
+
+
 @lru_cache(maxsize=4096)
 def _respell(word: str) -> str:
-    if word in _NOT_TYPOS or word in _SPELLED:
+    return word if word in _NOT_TYPOS or word in _SPELLED else _nearest(word, _SPELLED)
+
+
+@lru_cache(maxsize=4096)
+def _key_word(word: str) -> str:
+    if word in VOCABULARY or word in _KEY_WORDS or word in _NOT_TYPOS:
         return word
-    for right in _SPELLED:
-        allowed = 2 if len(right) >= 8 and len(word) >= 6 else 1
-        if (
-            word[0] == right[0]
-            and abs(len(word) - len(right)) <= allowed
-            and _distance(word, right) <= allowed
-        ):
-            return right
-    return word
+    return _nearest(word, [w for w in _KEY_WORDS if len(w) > 4 or sorted(w) == sorted(word)])
+
+
+_SHORT_SWAPS = {"yse": "yes", "nto": "not", "hte": "the", "cna": "can", "acn": "can", "nad": "and", "smae": "same", "tiem": "time"}  # fmt: skip
+
+
+@lru_cache(maxsize=8192)
+def _swapped_back(word: str) -> str:
+    if word in VOCABULARY or word in _NOT_TYPOS or word in _SHORT_SWAPS or len(word) < 4:
+        return _SHORT_SWAPS.get(word, word)
+    near = {word[:i] + word[i + 1] + word[i] + word[i + 2 :] for i in range(len(word) - 1)} & VOCABULARY
+    return near.pop() if len(near) == 1 else word
+
+
+def unswap(folded: str) -> str:
+    """ "taht", "nto", "plesae": two letters in the wrong order, where one everyday word fits. For matching only, the
+    address keeps the customer's own spelling."""
+    return re.sub(r"(?<![a-z0-9'])[a-z]{3,12}(?![a-z0-9])", lambda m: _swapped_back(m.group()), folded)
+
+
+def key_words(folded: str) -> str:
+    """ "cnacel", "csah", "nhai": the words that change what a message asks for."""
+    return re.sub(r"(?<![a-z0-9'])[a-z]{4,10}(?![a-z0-9'])", lambda m: _key_word(m.group()), folded)
 
 
 # Hindi and Tamil typed by ear mix up long and short vowels, double letters and look-alike consonants.
@@ -743,6 +786,9 @@ def respell(folded: str) -> str:
         lambda m: f"between {_ENGLISH_HOUR[m[2]]} and {_ENGLISH_HOUR[m[4]]} baje", folded
     )
     folded = _CLOCK_WORDS.sub(_clock, folded)
+    folded = re.sub(
+        r"(?<=\d)(\s?)([ap])\.\s?m(?![a-z])\.?", r"\1\2m", folded
+    )  # "10 p.m." is no end of a sentence
     folded = re.sub(r"(?<![\d/:.-])((?:1[0-2]|[1-9])(?:[.:][0-5]\d)?)\s+or\s+so(?![a-z])", r"\1 ish", folded)
     folded = _NO_VOWELS.sub(lambda m: _VOWELS[m[0]], folded)
     folded = re.sub(r"[\u0900-\u0963]+|[\u0b80-\u0be5]+", lambda m: _by_ear(m.group()), folded)
@@ -857,6 +903,64 @@ _SOMEONE_COMES = re.compile(
 _THEREFORE = re.compile(r"इसलिए|(?<![a-z])(?:isliye|therefore|that's why)(?![a-z])|அதனால(?![\u0b80-\u0bff])")
 
 
+def _times_at(clause: str) -> list[int]:
+    return sorted(m.start() for p in (*SLOT_WORDS.values(), HOUR) for m in p.finditer(clause))
+
+
+_JOINED = re.compile(  # "Tuesday or Wednesday", "till Thursday", "not tomorrow": the day belongs to what is before it
+    r"(?:(?<![a-z])(?:or|and|n|to|till|until|by|before|after|not|no|except|than|the|of|this|next|last|aur|ya|se|na|day|every|either|&|-)|और|या|से|மற்றும்|இல்ல|இல்லன்னா|அல்லது)\s*$"
+)
+_VERB_BEFORE = re.compile(  # "we reach back 17th": the day belongs to that verb
+    r"(?<![a-z])(?:reach\w*|back|arriv\w*|return\w*|give|send|bring|deliver|leav\w*|going|free|home|available|it)\s+(?:on\s+|by\s+)?$"
+)
+_ON = re.compile(r"(?<![a-z])(?:on|for|come|please|pls|so|aap|आप|then)\s+$")
+
+
+def _breathe(folded: str, today: date) -> str:
+    """People often type without commas, and speech has none: "kal bank jana hai parso subah bhejna". What is asked
+    for comes last in such a run, with its own time. So the last day starts a new thought."""
+    folded = _NO_THEN_TIME.sub(r"\1, ", folded)
+    folded = _NOT_DAY_THEN.sub(r"\1, ", _TIME_NOT_TIME.sub(r"\1, \2", folded))
+    out, at = "", 0
+    for m in (*CLAUSE.finditer(folded), None):
+        out += _last_day_apart(folded[at : m.start() if m else None], today) + (m[0] if m else "")
+        at = m.end() if m else at
+    return out
+
+
+def _last_day_apart(run: str, today: date) -> str:
+    days = [p for p, _ in _dates_in(run, today)]
+    days += [m.start() for p in (DAY_LATER, DAY_AFTER, DAY_EARLIER, SAME_DAY) for m in p.finditer(run)]
+    if not days:
+        return run
+    at, times = max(days), _times_at(run)
+    earlier = [p for p in (*days, *times) if p < at]
+    if (
+        not earlier
+        or not any(p > at for p in times)
+        or _JOINED.search(run[:at])
+        or _VERB_BEFORE.search(run[:at])
+    ):
+        return run
+    if len(run[max(earlier) : at].split()) < 3:
+        return run
+    if on := _ON.search(run[:at]):
+        at = on.start()
+    return f"{run[:at]}, {run[at:]}"
+
+
+_TIME_WORD = "|".join(p.pattern for p in (*(p for _, p in DAY_WORDS), *WEEKDAYS, *SLOT_WORDS.values()))
+_NO_THEN_TIME = re.compile(  # "kal nahi parso", "subah nahi shaam": the no belongs to the first
+    rf"((?:{_TIME_WORD})\S*\s+(?:nahi|nahin|nhi|नहीं|नही|illa|illai|venam|vendam|வேண்டாம்|வேணாம்|இல்ல|இல்லை))\s+(?=(?:{_TIME_WORD}))"
+)
+_NOT_DAY_THEN = re.compile(  # "not tomorrow day after is fine", "not 16th 17th"
+    rf"(?<![a-z])(not\s+(?:{_TIME_WORD}|\d{{1,2}}(?:st|nd|rd|th)))\s+(?=not\s|{_TIME_WORD}|{DAY_AFTER.pattern}|\d{{1,2}}(?:st|nd|rd|th))"
+)
+_TIME_NOT_TIME = re.compile(  # "morning not evening": the no belongs to the second
+    rf"((?:{_TIME_WORD}))\s+(not\s+(?:{_TIME_WORD}))"
+)
+
+
 def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
     """The day and time the customer is asking for.
 
@@ -868,6 +972,7 @@ def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
     folded = _in_figures(respell(NOT_A_TIME.sub(" ", ASKS_THE_DATE.sub(" ", I_MEANT.sub(" ", folded)))))
     folded = re.sub(r"(?<![\d.])(\d{1,2})\.([0-5][05])(?![\d.])", r"\1:\2", folded)  # "4.30 ke baad"
     folded = _NOT_X_BUT_Y.sub(r" \2 tarikh ", folded)
+    folded = _breathe(folded, today)
     folded, _ = _before_that(folded, today)
     folded = _SOMEONE_COMES.sub(" ", folded)
     if (m := _THEREFORE.search(folded)) and _dates_in(folded[m.end() :], today):
@@ -1410,6 +1515,37 @@ _NOT_X_BUT_Y = re.compile(  # "16 nahi 17, on the 16th we go to a wedding": two 
 )
 
 
+_LABEL_TYPO = re.compile(  # "huse 205", "maakn no 48", "lanmdark is the water tank"
+    r"(?i)(?<![\w-])(?:[a-z]{4,6}(?=\s+(?:no|number|num)?\.?\s*[a-z]?-?\d)|l[a-z]{6,8}(?![\w-]))"
+)
+
+
+def _label(m: re.Match) -> str:
+    word = m[0].lower()
+    if word in VOCABULARY:
+        return m[0]
+    right = _nearest(word, ["landmark"] if len(word) > 6 else ["house", "flat", "door", "plot", "makan"])
+    return right if right != word else m[0]
+
+
+_A_HOUSE = re.compile(rf"(?i)(?<![\w/-])(?:{HOUSE_LABEL}(?![a-z])|{_A_NUMBER}(?![\w/-]))")
+_TELLS = re.compile(  # "new place is", "we shifted to", "पता बदल गया है, अब", "புது வீடு"
+    r"(?<![a-z])(?:new|naya|nay[ie]|pudhu|pudhiya|shift\w*|mov(?:e|ed|ing)|chang\w*|badal\w*|badl\w*|correct|sahi|actual|right|is|it's|its|to|address|adress|pata|location|live|lives|living|stay|staying|reh\w*|rah\w*|at|ab|now)(?![a-z])"
+    r"|नया|नये|नए|शिफ्ट|बदल|सही|पता|एड्रेस|रहत|अब(?= |$)|புது|புதிய|மாறி|மாத்தி|மாற்றி|அட்ரஸ்|முகவரி|இப்ப"
+)
+
+
+def _without_lead(line1: str) -> str:
+    """What the courier reads starts at the house. Only everyday words that announce an address are taken away."""
+    m = _A_HOUSE.search(line1)
+    lead = fold(line1[: m.start()]) if m and m.start() else ""
+    words = re.findall(r"[^\W\d_][^\s,.:;-]*", lead)
+    known = words and len(words) <= 9 and all(w in VOCABULARY for w in words)
+    if known and _TELLS.search(lead) and not re.search(r"\d", lead) and not PLACE_WORDS.search(lead):
+        return line1[m.start() :]
+    return line1
+
+
 def extract_address(raw: str, expecting: str | None) -> dict:
     """Pull line1, landmark and pincode out of free text.
 
@@ -1418,7 +1554,7 @@ def extract_address(raw: str, expecting: str | None) -> dict:
     """
     if not expecting and _NOT_X_BUT_Y.match(raw):
         return {}
-    text, out = _digits_said(tidy(raw)), {}
+    text, out = _digits_said(_LABEL_TYPO.sub(_label, tidy(raw))), {}
     text = re.sub(rf"(?i)(?<![\w/-])({_A_NUMBER})\s+(?:hai|है|h)\s*[।.,]\s*", r"\1, ", text)
     text = re.sub(r"(?i)(?<=\d),(?=\d{3}\s*(?:cash|rs|rupees|rupaye|/-|रुपये|ரூபா|कैश|நகத))", "", text)
     text = SHOULD_BE.sub("", SETTLES_ON.sub("", NOT_THAT_NUMBER.sub(r"\1", text)))
@@ -1514,7 +1650,7 @@ def extract_address(raw: str, expecting: str | None) -> dict:
     if not has_word and any(extract_when(after_number, date(2024, 1, 1))):
         looks_like = False  # "17th Dec, around 11 am" has digits and commas too
     if looks_like and len(rest) <= 200:
-        out["line1"] = LEFT_OVER.sub("", rest)
+        out["line1"] = _without_lead(LEFT_OVER.sub("", rest))
     return out
 
 
@@ -1604,6 +1740,7 @@ STOP_WHOLE = re.compile(
     rf"|^\W*(?:(?:{_OPENER}|now|you|u|to|i|we|want|asked|told|said|must|should|have|need|would like|it|this|these|all|everything|messages|msgs|do|and|really)\W+){{0,7}}sto+p+\W*$"
 )
 OPT_OUT = rx(
+    r"(?:आज\s+के\s+बाद|आइंदा|आगे\s+से|aaj\s+ke\s+ba+d|a+inda|aage\s+se)\s+(?:\S+\s+){0,3}?(?:तंग|परेशान|डिस्टर्ब|tang|pareshan|paresan|disturb)\s+(?:मत|ना|न|नहीं|mat|mt|na|nahi)(?:\s+(?:कर\S*|kar\w*|kr\w*))?",
     r"(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:हमेशा\s+के\s+लिए|hamesha\s+ke\s+li\w*|permanently)\s+(?:बंद|band|stop)", r"(?:हमेशा\s+के\s+लिए|hamesha\s+ke\s+li\w*)\s+(?:बंद|band)\s+(?:कर|kar)\S*",
     r"(?:mujhe|mera\s+naam|mera\s+number|me|my\s+(?:name|number))\s+(?:\S+\s+){0,2}?list\s+(?:se|la\s+irundhu)\s+(?:hata|nikal|remove)\w*", r"लिस्ट\s+से\s+(?:हटा|निकाल)\S*", r"(?:remove|take)\s+me\s+(?:from|off)\s+(?:your|the|this)\s+list",
     r"(?:ऐसे|ये|यह|इस\s+तरह\s+के|कोई|aise|ye|yeh|koi)\s+(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:\S+\s+)?(?:आइंदा|कभी|दोबारा|aainda|ainda|kabhi|dobara)\s+(?:\S+\s+)?(?:नहीं|मत|न|nahi|nahin|nhi|mat)\s+(?:चाहिए|चाहिये|भेज\S*|chahiye|bhej\w*)",
@@ -2113,7 +2250,7 @@ def understand(
     if re.search(r"[.,;!।]\s*STOP\W*$", text) and expecting not in ("address", "landmark"):
         u.intents, u.confidence = ["opt_out"], 1.0  # "enough of these messages, STOP"
         return u
-    if STOP_WHOLE.search(folded) or OPT_OUT.search(OR_NOT_AT_ALL.sub(" ", folded)):
+    if STOP_WHOLE.search(folded) or OPT_OUT.search(OR_NOT_AT_ALL.sub(" ", unswap(folded))):
         u.intents, u.confidence = ["opt_out"], 1.0
         return u
     if len(text) > MAX_READ:  # STOP was looked for everywhere. A request does not need more than this.
@@ -2137,6 +2274,7 @@ def understand(
                 scan = scan.replace(fold(piece), " ")
     if u.line1 or u.swap:
         scan = re.sub(r"\d+", " ", scan)
+    scan, folded = key_words(unswap(scan)), unswap(folded)
     elsewhere = not u.has_address and NEW_PLACE.search(folded)
 
     days = _DATE_ALONE.sub(  # "16 theek hai" about house number 16
@@ -2167,6 +2305,8 @@ def understand(
         if name not in found and pattern.search(scan):
             found.append(name)
     _resolve_overlaps(u, scan)
+    if _BOTHERED.search(scan) and not (u.date or u.slot or u.has_address):
+        found[:] = ["maybe_stop"]
     if CHARGE.search(folded) and not u.has("no_cash", "paid_claim"):
         found += [n for n in ("charge", "amount") if n not in found]
         if not re.search(r"discount|refund|cashback|coupon|compens|\d\s*%", folded):
@@ -2193,7 +2333,8 @@ def understand(
         found[:] = [i for i in found if i not in ("not_ordered", "refuse")]
     if elsewhere and "change_address" not in found:
         found.append("change_address")
-    if PAY_AT_DOOR.search(scan) and QUESTION.search(folded) and not u.has("prepaid"):
+    if PAY_AT_DOOR.search(scan) and QUESTION.search(folded):
+        found[:] = [i for i in found if i != "prepaid"]
         found.append("pay_at_door")
     if u.has("amount") and QUESTION.search(folded):
         found[:] = [i for i in found if i != "wants"]  # "how much do I have to pay?"
@@ -2300,6 +2441,24 @@ def _turns_down_a_time(scan: str, today: date) -> bool:
     return bool(named and (said_no or any(NOT_JUST_BEFORE.search(scan[:p]) for p in named)))
 
 
+COME_HOME = re.compile(
+    r"(?<![a-z])(?:come|deliver|bring|send)\s+(?:it\s+)?(?:to\s+)?(?:my\s+|the\s+)?(?:home|house)(?![a-z])"
+    r"|(?<![a-z])ghar\s+(?:(?:pe|par|pr|ko)\s+)?(?:hi\s+)?(?:aa?\s?(?:o|jao|jaiye|na|jana)|le\s+aa?o|bhej\s?do|bhejo|de\s?do)(?![a-z])"
+    r"|घर\s+(?:(?:पर|पे|को)\s+)?(?:ही\s+)?(?:आ(?:ओ|इए|ना|\s+जा)|ले\s+आ|भेज|दे\s+(?:दो|दीजिए))"
+    r"|வீட்டு?க்?கு?\S*\s+(?:கொண்டு\s+)?(?:வா(?:ங்க|ருங்கள்)|வந்து|அனுப்பு(?!\S*தீ)|குடு(?!\S*தீ))"
+    r"|(?<![a-z])ve+[td]+u?k*[ue]+\s+(?:kondu\s+)?(?:vaa?nga|vandhu|anupp?u(?!\w*dh?ee)|kudu(?!\w*dh?ee))\w*"
+)
+_TAMIL_NO = re.compile(r"வேண்டாம்|வேணாம்|(?<![a-z])ve[n]+(?:d)?a+m(?![a-z])")
+SENDS_BACK = re.compile(
+    r"cancel|return|wap[ai]s|vap[ai]s|back|lauta|वापस|वापिस|रद्द|कैंसल|लौटा|ரத்து|திருப்பி|ரிட்ட|கேன்சல்|(?:mat|na|मत|न|ना|don't|dont|not)\s+(?:come|deliver|bring|send|a+|bhej|भेज|आ)|(?:aana|aao|आना|आओ|bhej\w*|भेज\S*)\s+(?:mat|na|मत)"
+)
+
+
+_BOTHERED = re.compile(  # "tang mat karo": about our messages or about the whole delivery? We ask.
+    r"(?<![a-z])(?:tang|pareshan|paresan)\s+(?:mat|mt|na)\s+k\w+|(?:तंग|परेशान)\s+(?:मत|ना|न)\s+कर\S*|தொந்தரவு\s+(?:பண்ணாதீ|செய்யாதீ|பண்ண\s*வேண்டாம்|செய்ய\s*வேண்டாம்)\S*|(?<![a-z])tho[nd]+haravu\s+(?:panna|seiya)\w*"
+)
+
+
 def _resolve_overlaps(u: Understanding, scan: str) -> None:
     found = u.intents
 
@@ -2328,6 +2487,11 @@ def _resolve_overlaps(u: Understanding, scan: str) -> None:
         and not re.search(r"cancel|return|wapas|wapis|वापस|रद्द|ரத்து|திருப்பி", scan)
     ):
         drop("refuse")
+    # "வேண்டாம், வீட்டுக்கே வாங்க", "no need, just come home": the no is about something else. They want the parcel.
+    tamil_no = not REFUSE.search(_TAMIL_NO.sub(" ", scan)) and re.search(r"(?<![a-z])vaanga|வாங்க", scan)
+    if u.has("refuse") and (tamil_no or COME_HOME.search(scan)) and not SENDS_BACK.search(scan):
+        drop("refuse")
+        found.append("wants")
     if u.has("refuse", "not_ordered"):
         drop("wants")
     if u.has("abuse") and u.has("not_ordered", "refuse", "prepaid"):

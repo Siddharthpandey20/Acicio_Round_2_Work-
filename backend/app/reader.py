@@ -92,8 +92,10 @@ def read(
     # Two readers for a yes in unusual words: the rules see a yes and nothing against it, the model must agree.
     unusual = frozenset()
     if asked and not asked.get("rto") and not rules.agrees and _only_yes(rules, asked):
-        unusual = consent.near_yes(fold(text))
-    again = bool(asked and asked.get("rto") and not rules.agrees_return and consent.near_return(fold(text)))
+        unusual = consent.near_yes(nlu.unswap(fold(text)))
+    again = bool(
+        asked and asked.get("rto") and not rules.agrees_return and consent.near_return(nlu.unswap(fold(text)))
+    )
     if not worth_asking(text, rules, expecting, bool(unusual) or again):
         return rules, None
     shown = nlu.for_llm(text, known, rules)

@@ -283,7 +283,7 @@ def handle(awb: str, text: str, channel: str = "chat") -> list[dict]:
                     case, "This brand's playbook leaves this reason to the desk", "Read the chat and reply"
                 )
             else:
-                replies = _polish(case, reading, _decide(case, reading), disputed)
+                replies = _not_in_circles(case, _polish(case, reading, _decide(case, reading), disputed))
         except Exception:
             # Whatever broke, the customer gets a person instead of silence.
             log_failure(log, "could not decide a reply")
@@ -360,7 +360,7 @@ def _polish(case: dict, u: nlu.Understanding, replies: list, disputed: bool = Fa
     """Let the model's sentence open a question of ours. Facts, offers and results stay in our own words."""
     if not replies or not isinstance(replies[0], str):
         return replies
-    if u.has("maybe_stop") and len(u.intents) > 1:
+    if u.has("maybe_stop") and len(u.intents) > 1 and replies[-1] != say("stop_check", case["language"]):
         replies = [*replies[:-1], replies[-1] + "\n\n" + say("stop_hint", case["language"])]
     own_words = (
         "promise",
@@ -512,6 +512,8 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
             reading.intents, reading.confidence = ["change_address"], 0.8
     if not reading.line1 and (who := nlu.hand_to(text)) is not None:
         case["flags"]["hand_to"] = who
+        if who and case["booking"] and not reading.has("opt_out", "refuse", "human"):
+            reading.intents[:] = ["for_courier"]
 
     if offered := nlu.choices(text, today):
         case["choices"] = offered
@@ -675,6 +677,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         turned_down = case["state"] == CONFIRMING
         case["pending"] = None if turned_down else {k: v for k, v in pending.items() if k != "rto"} or None
         return _ask(case, WAITING, say("q_refused", lang))
+
+    if case["booking"] and set(u.intents) & {"for_courier", "call_first"} and not u.has("address", "reattempt", "refuse", "human"):  # fmt: skip
+        cases.event(case, "agent", "understood", f"Wish for the courier, not promised: {_wishes(case)}")
+        return [f"{say('wish_noted', lang)}\n\n{_booked_text(case)}"]
 
     confirming = case["state"] == CONFIRMING
     want = pending.get("reattempt") or {}
@@ -941,6 +947,26 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
 
 
 _STOP = {"en": ".", "hi": "।", "hinglish": ".", "ta": "."}
+
+
+def _not_in_circles(case: dict, replies: list) -> list:
+    """The same read-back a third time in a row helps nobody. A person reads the chat instead."""
+    returning = (case["pending"] or {}).get("rto")  # may be asked more often: it cannot be undone
+    if (
+        case["state"] != CONFIRMING
+        or returning
+        or case["needs_human"]
+        or not all(isinstance(r, str) for r in replies)
+    ):
+        case["flags"].pop("same_reply", None)
+        return replies
+    shown = fingerprint(" ".join(replies)[-200:])  # never the text: it may hold an address
+    before, times = case["flags"].get("same_reply") or ["", 0]
+    times = times + 1 if shown == before else 1
+    case["flags"]["same_reply"] = [shown, times]
+    if times < 3:
+        return replies
+    return _escalate(case, "Asked for the same yes three times", "Read the chat, then call customer")
 
 
 def _ask_again(case: dict, waiting: bool = False) -> list:
@@ -1459,6 +1485,12 @@ def _look_again(case: dict) -> list[str] | None:
             return _ask(
                 case, CONFIRMING, say("look_number", lang, number=left_out[-1]) + "\n\n" + _summary(case)
             )
+    want = pending.get("reattempt") or {}
+    if want and lastlook.clock_objects(cases.unseal(case.get("chat")).get("lines", []), want["slot"]):
+        case["flags"]["looked"] = change
+        title = "The hour the customer wrote is not in this part of the day. Asked once more"
+        cases.event(case, "system", "last_look", title, ok=False)
+        return _ask(case, CONFIRMING, f"{say('look_again', lang)}\n\n{_summary(case)}")
     opinion = lastlook.ask_model(case, change)
     if opinion.status == "off":
         return None
@@ -1548,6 +1580,8 @@ def _has_date(pending: dict) -> bool:
 def _agrees(pending: dict, u: nlu.Understanding) -> bool:
     """A plain yes to the question that was asked. A summary with a slot in it may be answered like a booking."""
     asked = "slot" if pending.get("reattempt") else "address" if pending.get("address") else "prepaid"
+    if pending.get("reattempt") and pending.get("prepaid") and not pending.get("address"):
+        asked = "slot" if "slot" in u.agrees else "slot+prepaid"
     if u.confirms_number:
         line = str(cases.unseal(pending.get("address")).get("line1", "")) if pending.get("address") else ""
         day = str(date.fromisoformat(pending["reattempt"]["date"]).day) if _has_date(pending) else ""

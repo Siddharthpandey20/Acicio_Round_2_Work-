@@ -73,6 +73,18 @@ def missing_numbers(chat: list[dict], address: dict) -> list[str]:
     return out
 
 
+_CLOCK = re.compile(r"(?<![\d:.])(1[0-2]|[1-9])(?:[:.][0-5]\d)?\s*([ap])\.?m(?![a-z])")
+
+
+def clock_objects(chat: list[dict], slot: str) -> bool:
+    """They wrote "9 pm" and nothing about a morning, and the change is for the morning. Or the other way round."""
+    said = " ".join(nlu.fold(x["said"]) for x in chat)
+    hours = {(int(h) % 12) + (12 if half == "p" else 0) for h, half in _CLOCK.findall(said)}
+    if not hours or nlu.SLOT_WORDS[slot].search(said):
+        return False
+    return min(hours) >= 16 if slot == "morning" else slot == "evening" and max(hours) < 12
+
+
 def ask_model(case: dict, change: list[str]) -> llm.Opinion:
     chat = [
         {"we_asked": x["asked"], "customer": x["said"]}

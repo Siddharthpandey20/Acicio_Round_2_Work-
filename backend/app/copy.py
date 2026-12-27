@@ -489,6 +489,12 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Batane ke liye dhanyavaad. Hamari delivery team record check kar legi. Aapko kuch karne ki zaroorat nahi hai.",
         "ta": "தெரிவித்ததற்கு நன்றி. எங்கள் டெலிவரி குழு பதிவைச் சரிபார்க்கும். நீங்கள் எதுவும் செய்யத் தேவையில்லை.",
     },
+    "wish_noted": {
+        "en": "I have noted this for the delivery team, but I cannot promise it.",
+        "hi": "यह डिलीवरी टीम के लिए नोट कर लिया गया है, लेकिन इसका पक्का वादा नहीं किया जा सकता।",
+        "hinglish": "Yeh delivery team ke liye note kar liya gaya hai, lekin iska pakka vaada nahi kiya ja sakta.",
+        "ta": "இதை டெலிவரி குழுவிற்காகக் குறித்துக்கொண்டேன், ஆனால் உறுதியாகச் சொல்ல முடியாது.",
+    },
     "pay_at_door": {
         "en": "For payment at the door I can only confirm cash. If you like, I can switch the order to online payment before we come.",
         "hi": "डिलीवरी के समय केवल नकद भुगतान पक्का है। आप चाहें तो हमारे आने से पहले इस ऑर्डर को ऑनलाइन भुगतान में बदला जा सकता है।",

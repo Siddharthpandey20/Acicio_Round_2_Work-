@@ -39,7 +39,7 @@ _COME = rf"""(?:and |but )?this time (?:please |pls |actually |really |surely |p
 _READY = r"""(?:and |main |mai |i )?(?:(?:will |shall )?(?:keep|have) (?:the |my |exact )?(?:cash|money|amount|change|rs ?\d{2,5}|\d{2,5})(?: cash| rupees)? ready|(?:i'll|we'll) (?:keep|have) (?:the |my |exact )?(?:cash|money|amount|change|rs ?\d{2,5}|\d{2,5})(?: cash| rupees)? ready|(?:the )?(?:cash|money|amount|change) (?:will be|is) ready|(?:cash|paise|paisa|amount|change|rupaye) (?:bhi )?(?:ready|taiyaa?r|tayyar|tayar) (?:rakhunga|rakhungi|rakhenge|rahega|rahenge|hai|hain|h))|(?:मैं )?(?:कैश|पैसे|पैसा|रुपये) (?:भी )?(?:तैयार|रेडी) (?:रखूंगा|रखूंगी|रखेंगे|रहेगा|रहेंगे|है|हैं)|(?:காசு|பணம்|கேஷ்) (?:ரெடியா |ரெடி )(?:வெச்சிருக்கேன்|வெச்சிருப்பேன்|வைக்கிறேன்|வச்சிருக்கேன்|வச்சிருப்பேன்|இருக்கும்|இருக்கு)|kaasu ready(?:a|aa)? (?:irukku|irukkum|vachiruppen|vechiruppen|vachirukken)"""
 _DATA = r"""(?:address|pata|time|slot|date|din) (?:(?:bhi|bilkul|ekdum|ab|ab to|hi|to|bhi ekdum) )*(?:sahi|theek|thik|ok|correct) (?:hai|h|he)|(?:पता|एड्रेस|टाइम|समय|दिन) (?:(?:भी|बिल्कुल|एकदम|अब|ही|तो) )*(?:सही|ठीक) है|(?:the )?(?:address|time|date|day|slot) (?:is|looks) (?:also |all |now )?(?:correct|right|fine|ok|okay|good)(?: too| also| now)?|(?:அட்ரஸ்|முகவரி|டைம்|நேரம்)(?:உம்|மும்)? (?:சரி|கரெக்ட்)(?:தான்| தான்)?|(?:அதான்|அதுதான்|இதுதான்|இதான்|அதேதான்|அதே|இதே) (?:அட்ரஸ்|முகவரி)|(?:adhaan|adhan|idhaan|adhe|idhe) (?:address|addresu)|(?:yes )?(?:it's |its |it is )?this address|(?:இந்த) (?:அட்ரஸ்|முகவரி)(?: தான்)?|(?:isi|इसी) (?:address|pate|पते|एड्रेस) (?:pe|par|पर|पे)|(?:dukan|dukaan|ghar|office|shop) (?:pe|par|pr) (?:hi)|(?:दुकान|घर|ऑफिस) (?:पर|पे) ही|(?:கடைக்கு|வீட்டுக்கு|ஆபீஸுக்கு) (?:தான்|தாங்க)|(?:the |my |all )?(?:address|details) (?:is|are) (?:correct|right|fine|ok|okay|perfect)|(?:address|pata) (?:bilkul )?(?:sahi|theek|thik|ok) (?:hai|h)|पता (?:बिल्कुल )?(?:सही|ठीक) है|முகவரி சரி
 |(?:that|this|it) is my address|(?:sahi|सही) (?:address|पता) (?:hai|है)"""
-_PAY = r"""online|(?:cod|cash) hata (?:do|dijiye|dena)|(?:kar ?do|krdo|karo|kar dijiye|कर दो|कर दीजिए) (?:online|prepaid|upi|ऑनलाइन|प्रीपेड)(?: payment)?|(?:மாத்துங்க|மாத்திடுங்க|மாத்திருங்க|மாற்றுங்கள்|மாற்றவும்|maathunga|maathidunga|maathirunga|mathidunga)|(?:badal|change|switch) (?:do|dijiye|kar ?do|kar dijiye)|बदल (?:दो|दीजिए|दीजिये)|i will pay (?:now|online)|(?:please )?(?:send|share) (?:me )?(?:the )?(?:payment )?link|(?:payment )?link (?:bhejo|bhej do|bhej dijiye|bhejiye)|लिंक (?:भेजो|भेज दो|भेज दीजिए)|லிங்க் அனுப்புங்க(?:ள்)?|(?:please )?(?:switch|change)(?: it| this| that| me)?(?: to (?:online|prepaid|upi)(?: payment)?)?|(?:online|prepaid|upi|ऑनलाइन|प्रीपेड) (?:payment )?(?:pe |par |mein |में |पर )?(?:switch |change |बदल |स्विच )?(?:kar ?do|kar dijiye|karo|कर (?:दो|दीजिए|दीजिये|दें)|दीजिए|दो)|ஆன்லைனு?(?:க்கு)? ?(?:மாத்துங்க|மாற்றுங்கள்|மாத்திடுங்க|பண்ணுங்க)|ஆன்லைனுக்கு (?:மாத்துங்க|மாற்றுங்கள்|மாத்திடுங்க)"""
+_PAY = r"""(?:online|upi|digital|ऑनलाइन|यूपीआई)(?: (?:hi|ही))?(?: (?:payment|pay|पेमेंट))?(?: (?:kar ?na|karna|karni|karunga|karungi|kar dunga|kar dungi|करना|करनी|करूंगा|करूंगी|कर दूंगा|कर दूंगी))?(?: (?:hai|h|he|है))?|(?:cod|cash) hata (?:do|dijiye|dena)|(?:kar ?do|krdo|karo|kar dijiye|कर दो|कर दीजिए) (?:online|prepaid|upi|ऑनलाइन|प्रीपेड)(?: payment)?|(?:மாத்துங்க|மாத்திடுங்க|மாத்திருங்க|மாற்றுங்கள்|மாற்றவும்|maathunga|maathidunga|maathirunga|mathidunga)|(?:badal|change|switch) (?:do|dijiye|kar ?do|kar dijiye)|बदल (?:दो|दीजिए|दीजिये)|i will pay (?:now|online)|(?:please )?(?:send|share) (?:me )?(?:the )?(?:payment )?link|(?:payment )?link (?:bhejo|bhej do|bhej dijiye|bhejiye)|लिंक (?:भेजो|भेज दो|भेज दीजिए)|லிங்க் அனுப்புங்க(?:ள்)?|(?:please )?(?:switch|change)(?: it| this| that| me)?(?: to (?:online|prepaid|upi)(?: payment)?)?|(?:online|prepaid|upi|ऑनलाइन|प्रीपेड) (?:payment )?(?:pe |par |mein |में |पर )?(?:switch |change |बदल |स्विच )?(?:kar ?do|kar dijiye|karo|कर (?:दो|दीजिए|दीजिये|दें)|दीजिए|दो)|ஆன்லைனு?(?:க்கு)? ?(?:மாத்துங்க|மாற்றுங்கள்|மாத்திடுங்க|பண்ணுங்க)|ஆன்லைனுக்கு (?:மாத்துங்க|மாற்றுங்கள்|மாத்திடுங்க)"""
 # "Papa has said yes": the family member who types passes on the answer. It needs a yes of their own before it.
 _RELAY = r"""(?:papa|mummy|mumma|mom|dad|bhai|bhaiya|wife|husband|didi|appa|amma|anna|akka|he|she|they|my (?:father|mother|wife|husband|son|daughter|brother|sister))(?: ne)?(?: bhi)? (?:(?:has |have |also )*(?:said|says|say) (?:yes|ok|okay)|(?:haan|ha|ok|yes) (?:bola|boli|bole|bol diya|kaha|keh diya|kar diya)(?: (?:hai|h))?|(?:ok|okay|seri|sari|yes) (?:sollitaru|sollitanga|solliyachu|sonnaru|sonnanga|solraru|solranga))
 |(?:पापा|मम्मी|माँ|मां|भाई|भैया|पिताजी|उन्होंने|दीदी|पति|पत्नी)(?: ने)?(?: भी)? (?:हां|ओके|ठीक है) (?:बोला|बोली|बोल दिया|कहा|कह दिया|कर दिया)(?: है)?|(?:அப்பா|அம்மா|அண்ணா|அக்கா)(?:வும்)? (?:ஓகே|சரி|சரின்னு) (?:சொல்லிட்டார்|சொல்லிட்டாரு|சொல்லிட்டாங்க|சொன்னார்|சொன்னாங்க)"""
@@ -107,13 +107,21 @@ _TO_RETURN = re.compile(
 _DECIDES = re.compile(rf"(?:^| )(?:{_one(_YES, _DO)}|{_ONE_BACK})(?= |$)")
 # "Vendam" to "shall we send it back?" may be a no to either. With a clear "aama" before it, it is not.
 _BARE_NO = re.compile(nlu.fold(rf"^(?:(?:seri|sari|சரி|ok) )?(?:{_NO_NEED})(?: |$)"))
-_KNOWN = re.compile("[👍✅👌💯🙏😊\U0001f3fb-\U0001f3ff\ufe0f\u200d]")
+_KNOWN = re.compile(
+    "[👍✅👌💯🙏😊🙂😀😃😄😁😇🤗🥰😍🙌👏🤝💐🌹🌸🌺❤♥💚💙💛🧡☺😌\U0001f3fb-\U0001f3ff\ufe0f\u200d]"
+)
 _PICTURE = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf]")
 
 # Agreeing phrases put together to mean something else: sarcasm, laughter, "please correct it".
 _NOT = re.compile(
     r"\?|？|^\W*(?:ha\W*){3,}$|(?<![a-z])(?:yeah,?\s+right|(?:pls|please|plz)\s+correct|come\s+on|confirm\s+me)(?![a-z])"
     r"|(?:(?<![a-z])(?:sahi|theek|thik|tik|correct|right)|सही|ठीक)\s+(?:kar|kr|kij|pann?[ui]|ho\s|कर|कीज|हो\s|பண்ண)|சரி[^\s,.!]*\s+பண்ண"
+)
+
+
+# "Hello sir, yes", "arre haan": hello comes before the answer, it is not part of it.
+_HELLO = re.compile(
+    r"^\W*(?:(?:hi|hii|hello|helo|hey|hlo|namaste|namaskar(?:am)?|namasthe|vanakkam|vanakam|salaam|good (?:morning|afternoon|evening)|arre+|arey|are(?= (?:haa?n|ha|ji|bhai))|नमस्ते|नमस्कार|प्रणाम|हेलो|हैलो|अरे|வணக்கம்|ஹலோ)(?: (?:ji|sir|madam|bhai|bhaiya|जी|சார்|sar))?(?![a-z\u0900-\u0963\u0b80-\u0be5])\W*)+(?=\S)"
 )
 
 
@@ -125,7 +133,7 @@ _RIGHT = re.compile(r"(?<![a-z'])(?:rite|rght|rigth|ryt|corect|currect|corrct|cr
 
 
 def _plain(folded: str) -> str:
-    text = re.sub(r"[👍✅👌💯]", " yes ", folded)
+    text = re.sub(r"[👍✅👌💯]", " yes ", _HELLO.sub("", folded))
     text = _RIGHT.sub(lambda m: "right" if m[0][0] == "r" else "correct", text)
     text = re.sub(r"(?<![a-z])(?:tats|thats|dats|thts)(?![a-z])", "that's", text)
     return " ".join(re.sub(r"[^\w'\u0900-\u0963\u0b80-\u0bff]+", " ", text).split())
@@ -190,7 +198,10 @@ def to_change(folded: str) -> frozenset[str]:
     text = _without_time(folded)
     if not text or not _AGREES.search(text):
         return frozenset()
-    return frozenset(kind for kind, grammar in _TO_CHANGE.items() if grammar.fullmatch(text))
+    kinds = {kind for kind, grammar in _TO_CHANGE.items() if grammar.fullmatch(text)}
+    if "prepaid" in kinds and "slot" not in kinds and _OPENS_WITH_YES.match(text):
+        kinds.add("slot+prepaid")  # "haan, online kar do" to a time and the online payment read back together
+    return frozenset(kinds)
 
 
 # A yes in words the grammar does not know: "yes go", "haan beta khush raho", "ஆமா ராசா". Rules alone ask again.
