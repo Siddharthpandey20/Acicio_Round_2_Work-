@@ -9,17 +9,17 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 | **PARTIALLY IMPLEMENTED** | Part of the requirement is missing, and the row says which |
 | **NOT IMPLEMENTED** | Not there |
 
-**Evidence used below, all from 26 December 2026**
+**Evidence used below, 27 December 2026**
 
 | Name | Command | Result |
 |---|---|---|
-| Tests | `cd backend && pytest -q` | 875 passed |
-| Live check | `python scripts/live_check.py --app <live URL>` | 13 of 13 conversations against each of the two official sandbox addresses. Every result is read back from the TMS |
-| Pilot replay | `python scripts/run_eval.py --ndr … --conversations …` | 300 of 300, no double booking, no write without a key. Local TMS stand-in with 10% failed calls and 10% lost answers |
-| Unseen conversations | `cd backend && python -m tests.test_heldout` | First run: 102 of 111 and 91 of 100. See M3 |
-| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers in every run (the other is a STOP and is never sent). Model right on 16 to 18, depending on the run, rules alone 12. Median 0.7 to 0.8 s |
-| Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13 on the live desk, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
-| Browser | Playwright on a local copy | Desk pages open without errors |
+| Tests | `cd backend && pytest -q` | 1,102 passed, 1 skipped |
+| Live check | `python scripts/live_check.py --app <live URL>`, in each deployment | 13 of 13 conversations. Every result is read back from the official TMS sandbox |
+| Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
+| Unseen conversations | `python scripts/evaluate.py set6.jsonl --model` | Newest set, first run: 132 of 160 right, no wrong change. See M3 |
+| Pilot replay | `python scripts/lab_run.py …` | 300 of 300, no double booking, no write without a key. Simulated TMS with 10% failed calls and 10% lost answers |
+| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 17 right, rules alone 12. Median 0.7 s |
+| Browser | Playwright on a local copy | Every page at 1440, 1280 and 390 wide: no sideways scrolling, no console errors |
 
 ## Summary
 
@@ -29,20 +29,20 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 | M2 TMS integration | 15 | VERIFIED | Failures under load were tested locally, not by hurting the shared sandbox |
 | M3 Conversation agent | 20 | VERIFIED | No native speaker has reviewed the Hindi and Tamil |
 | M4 Write-back and timeline | 15 | VERIFIED | A booked slot is changed by a person, not by the agent |
-| M5 Operations console | 15 | VERIFIED, except rescued % | The data behind the signed-in pages was checked live, how they look only locally. Rescue rate needs delivery data |
+| M5 Operations console | 15 | VERIFIED, except rescued % | The data behind the signed-in pages was checked live, how they look only on a local copy. Rescue rate needs delivery data |
 | M6 Safety | 10 | VERIFIED | STOP in unusual words can be missed |
 | Engineering | 15 | VERIFIED | One shared desk passcode |
 | Bonus: pincode check | | VERIFIED | |
 | Bonus: Hindi and Tamil script | | VERIFIED | |
-| Bonus: outbound voice | | NOT IMPLEMENTED | No telephony account |
+| Bonus: outbound voice | | PARTIALLY IMPLEMENTED | Adapter and call flow tested, playable in the browser. No provider account, so no phone has ever rung |
 
 ## M1 Discovery
 
-[discovery.md](discovery.md): users, today's process, data findings with denominators, metric definitions with sources, scope, risks, open questions. The same figures are counted live in Recovery Intelligence (`GET /api/ops/intelligence`).
+[Client questions](CLIENT_QUESTIONS.md) with owners and what we assume until answered, [pilot plan](PILOT_PLAN.md) with targets and stop conditions, [strategy and research](STRATEGY_AND_RESEARCH.md) with sources. [discovery.md](discovery.md): users, today's process, data findings with denominators, metric definitions with sources, scope, risks, open questions. The same figures are counted live in Recovery Intelligence (`GET /api/ops/intelligence`).
 
 ## M2 TMS integration
 
-Code: `tms.py` (client, limiter), `actions.py` (the only writer), `worker.py` (feed, retries).
+Backend: `backend/app/tms.py` (client, limiter), `actions.py` (the only writer), `worker.py` (feed, retries after 1, 2, 4, 8, 15 minutes). Desk: `Studio.tsx` (integration checks), `Workspace.tsx` (receipts).
 
 | Requirement | How | Test | Status |
 |---|---|---|---|
@@ -58,7 +58,7 @@ Limit: two tenants with the same AWB would share one case. The sandbox gives eac
 
 ## M3 Conversation agent
 
-Code: `nlu.py` (rules), `llm.py` and `reader.py` (model, merge), `consent.py` (what counts as yes), `engine.py` (flow), `copy.py` (all wording).
+Backend: `backend/app/nlu.py` (rules), `llm.py` and `reader.py` (model, merge), `consent.py` (what counts as yes), `engine.py` (flow), `copy.py` (all wording). Seen in: `Chat.tsx`, `Demo.tsx`, Agent Lab.
 
 ### From failure reason to conversation
 
@@ -96,20 +96,33 @@ Code: `nlu.py` (rules), `llm.py` and `reader.py` (model, merge), `consent.py` (w
 
 ### Conversations the agent had never seen
 
-Two sets were written by a separate AI tester without access to the code or the tuning cases, and run once before any fix. Language rules only, no model.
+Six sets were written by a separate AI tester without access to the code or earlier cases. Each was run once **before** any fix. The same table is in the app: Agent Lab, "Unseen conversations".
 
-| | English | Hindi | Hinglish | Tamil | Total | Wrong writes |
-|---|---|---|---|---|---|---|
-| Set 1 | 27/28 | 26/27 | 24/27 | 25/29 | **102/111 (92%)** | 1: "21 not 12" kept the old house number |
-| Set 2, after fixing set 1 | 24/25 | 22/25 | 23/25 | 22/25 | **91/100 (91%)** | 0. Nine agreed changes were asked again and not sent |
+| | Reader | English | Hindi | Hinglish | Tamil | Right | Wrong change | Missed |
+|---|---|---|---|---|---|---|---|---|
+| Set 1 | Rules | 27/28 | 26/27 | 24/27 | 25/29 | 102 of 111 (92%) | 1 | 8 |
+| Set 2 | Rules | 24/25 | 22/25 | 23/25 | 22/25 | 91 of 100 (91%) | 0 | 9 |
+| Set 3 | Rules | 47/60 | 49/60 | 49/60 | 50/60 | 195 of 240 (81%) | 13 | 32 |
+| Set 4 | Rules | 38/50 | 38/50 | 40/50 | 37/50 | 153 of 200 (77%) | 16 | 31 |
+| | Rules and Gemini | 41/50 | 42/50 | 43/50 | 40/50 | 166 of 200 (83%) | 4 | 30 |
+| Set 5 | Rules | 34/40 | 35/40 | 35/40 | 33/40 | 137 of 160 (86%) | 3 | 20 |
+| | Rules and Gemini | 37/40 | 38/40 | 35/40 | 33/40 | 143 of 160 (89%) | 1 | 16 |
+| **Set 6** | Rules | 32/40 | 34/40 | 30/40 | 27/40 | 123 of 160 (77%) | 1 | 36 |
+| | **Rules and Gemini** | 35/40 | 35/40 | 32/40 | 30/40 | **132 of 160 (83%)** | **0** | 28 |
 
-The defects found were fixed. Both sets are now regression tests (110 of 111 and 99 of 100) and no longer measure unseen accuracy. The two that remain are a slot definition (4 pm is evening for us) and a bare "yes, send it" to a return, which we ask again on purpose. Zero wrong writes in 100 still allows a true rate of up to about 3%. No customer and no native speaker wrote these.
+How to read it: about five in six new conversations end in exactly the agreed change. Nearly all others are asked again or left to the desk. For set 6 the 95% range is 76% to 88%, and none wrong in 160 still allows a true rate of up to 2.3%. We do not claim more.
+
+Afterwards the defects are fixed and each set becomes a regression test (`backend/tests/test_heldout.py`), which no longer measures unseen accuracy. Two cases stay different on purpose: 4 pm counts as evening for us, and a bare "yes, send it" to a return is asked again. No customer and no native speaker wrote these sets.
+
+Gemini on sets 3 to 6: median 569 ms, 689 ms at 95%, about ₹0.06 per conversation at list price.
 
 The model cannot release a write. 60 conversations with a model that answers at random check exactly that (`test_random_model.py`).
 
-Status: VERIFIED. Live check covers English, Hinglish, Hindi script and Tamil script.
+Status: VERIFIED. The live check covers English, Hinglish, Hindi script and Tamil script.
 
 ## M4 Write-back and timeline
+
+Backend: `actions.py`, `cases.py` (events), `api_ops.py`. Desk: `Workspace.tsx`, `trace.tsx`.
 
 | Requirement | Evidence | Status |
 |---|---|---|
@@ -122,12 +135,16 @@ In the drill a scripted model reads "Tomorrow evening will be difficult for me" 
 
 ## M5 Operations console
 
+Backend: `api_ops.py`, `intelligence.py`, `api_studio.py`, `readiness.py`. Desk: `Overview.tsx`, `Queue.tsx`, `Peek.tsx`, `Workspace.tsx`, `Intelligence.tsx`, `Report.tsx`.
+
 | Requirement | Where | Status |
 |---|---|---|
 | Contacted, resolved, rescued %, time to resolve | Overview, first row, each with its denominator | VERIFIED |
 | Rescued % | Delivered per TMS ÷ contacted. "Not measurable yet" until the TMS reports how a booked attempt ended (`test_a_closed_ndr_is_not_a_delivery_result`) | PARTIALLY IMPLEMENTED: the sandbox sends no delivery result |
 | Exceptions | Needs the desk, with the agent, TMS unconfirmed, asked to stop | VERIFIED |
 | Queue | Priority with its reasons, AWB, customer, reason, language, status, waiting, next action. Filters for reason, language, status, brand, replied. Tabs for desk and TMS unconfirmed. Filters and scroll position survive a visit to a shipment | VERIFIED for reason, language and ranking. The rest checked locally |
+| Disputed attempts | Courier remark and customer statement side by side, the evidence that is missing, a decision by a person | VERIFIED live as data, locally as a page |
+| Ready to run alone? | Readiness report: each condition with its evidence. Today it says ready for shadow, and names what is missing before the agent may run alone (`test_readiness.py`) | VERIFIED by test |
 | Takeover | Pauses the agent. Only the person who took over can hand back | VERIFIED. `test_takeover_pauses_automation`, `test_only_the_operator_who_took_over_can_hand_back` |
 
 | Number | Definition |
@@ -139,6 +156,8 @@ In the drill a scripted model reads "Tomorrow evening will be difficult for me" 
 | Period | Everything since the first shipment was read. The page shows that time |
 
 ## M6 Safety
+
+Backend: `nlu.py` (`redact`, `for_llm`), `cases.py` (encryption), `reader.py` (checks on what the model says), `rollout.py` (modes, emergency stop).
 
 | Requirement | Test | Status |
 |---|---|---|
@@ -152,6 +171,8 @@ In the drill a scripted model reads "Tomorrow evening will be difficult for me" 
 STOP covers every shipment of that customer inside one TMS account.
 
 ## Engineering
+
+Backend: `api_eval.py`, `store.py`, `auth.py`, `infra/`. Checks: `.github/workflows/`.
 
 | Requirement | Evidence | Status |
 |---|---|---|
@@ -167,4 +188,4 @@ STOP covers every shipment of that customer inside one TMS account.
 |---|---|---|
 | Pincode serviceability | `test_pincodes.py`: serviceable, not serviceable, wrong format, other city, no answer, rate limited, and the desk's own form. Live check: an unserviceable pincode is refused and nothing is written | VERIFIED |
 | Replies in Devanagari and Tamil script | Live check books in both. Unseen sets above | VERIFIED |
-| Outbound voice | There is no telephony provider or lawful caller ID to use, and we do not simulate one | NOT IMPLEMENTED |
+| Outbound voice | `backend/app/voice.py`, `test_voice.py`: one call after an unanswered reminder, 10:00 to 19:00, approved numbers only, STOP by voice or key, addresses never asked, a person decides in assisted mode. In the demo the same flow plays in the browser and is labelled a rehearsal. Missing: provider account, registered 1601 number, a real call, tests with real speech | PARTIALLY IMPLEMENTED |

@@ -14,10 +14,11 @@ One AWS stack in `ap-south-1`: a Lambda with a function URL (pages and API), a L
 | `OPS_PASSCODE` | Optional. At least 8 characters. Created if missing |
 | `TMS_API_KEY`, `APP_ENCRYPTION_KEY` | Optional. Created on the first run |
 | `WEBHOOK_SECRET` | Optional. Enables `/api/webhooks/tms/{secret}` |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `VOICE_FROM`, `VOICE_ALLOWED` | Optional, all four together. Phone calls stay off without them. `VOICE_ALLOWED` lists the only numbers that may be called. Not set today |
 
 3. Actions, "Deploy to AWS", run it. It builds, deploys, prints the URL, and runs `live_check.py` against it. Then it plays about 36 invented customer replies on pilot shipments, once, so the desk is not empty. The console labels them as demo data. The `model` job tests Gemini with real calls.
 
-Created values are kept in SSM Parameter Store under `/rescue-desk/`. **Never lose `APP_ENCRYPTION_KEY`**: saved chats cannot be read without it. From a laptop: `scripts/deploy_aws.sh`.
+Created values are kept in SSM Parameter Store under `/rescue-desk/`. **Never lose `APP_ENCRYPTION_KEY`**: saved chats cannot be read without it. From a laptop: `scripts/deploy_aws.sh`. `BUILD_ONLY=1` builds without any credentials, `SKIP_BUILD=1` deploys what was built. The workflow uses both, so third-party build code never sees a secret.
 
 The TMS sandbox answers on two addresses with separate keys: `https://d2fx6o52qv8n2b.cloudfront.net` (used by default) and the older one, set as `TmsFallbackUrl`. A key that the first refuses is tried once on the other, and the address that knows it is remembered. If the stored pilot key belongs to the older address, the deploy makes a new one.
 

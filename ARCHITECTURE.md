@@ -71,7 +71,13 @@ The model may also write one opening sentence. It is used only before a question
 | Dispute (`disputes.py`) | Stores both versions and what the TMS does not send. Delivery goes on, and a person records the verdict |
 | Lab (`lab.py`) | The same engine with its own in-memory store and simulated TMS, chosen per call. It holds no TMS key |
 
+| Readiness (`readiness.py`) | One verdict from recorded tests, live checks and the desk's own judgement of recommendations. What was not measured counts as missing |
+
 Evaluator and public demo chats use their own tenants and always run automated.
+
+## One call after silence
+
+`voice.py` puts a phone line in front of the same engine: what is heard becomes a message, what the engine answers is read out. It is off unless a brand allows it and a provider account is connected. One call per failed delivery, only after the unanswered reminder, 10:00 to 19:00, to approved numbers. An address is never asked for, because the line's speech service would hear it. The return question needs a key press. The public demo runs the same code in the browser and says that it is a rehearsal.
 
 ## Rate limit
 

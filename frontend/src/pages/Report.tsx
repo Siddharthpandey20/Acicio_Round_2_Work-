@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
 import { dateTime, inr, minutes, num } from '../labels'
-import { MODE, SANDBOX, aheadOfProof, range, type Readiness, type Ready } from '../studio'
+import { MODE, SANDBOX, aheadOfProof, range, type Readiness, type Ready, type Unseen } from '../studio'
 import { Button, Failed, PageHead, Skeleton, Tag, Title, cx } from '../ui'
 import { CheckList, Coverage } from './Studio'
 
@@ -51,6 +51,9 @@ const Verdict = ({ v, children }: { v: Ready; children: ReactNode }) => (
 
 export default function Report() {
   const { data: d, error, isPending, refetch } = useQuery({ queryKey: ['readiness'], queryFn: () => api<Readiness>('/ops/readiness') })
+  const { data: unseen } = useQuery({ queryKey: ['lab-unseen'], queryFn: () => api<Unseen>('/ops/lab/unseen'), staleTime: Infinity })
+  const set = unseen?.sets[0]
+  const run = set?.runs.at(-1)
   const head = <PageHead title="Readiness report" sub="for Dellivery's operations and technology teams"><Link to="/studio" className="text-muted hover:text-ink px-2 text-sm hover:underline">Back to FDE Studio</Link><Button small onClick={() => print()}><Printer size={14} /> Print or save as PDF</Button></PageHead>
   if (error && !d) return <>{head}<div className="p-6"><Failed error={error} retry={refetch} /></div></>
   if (isPending) return <>{head}<div className="space-y-6 p-6"><Skeleton className="h-52" /><Skeleton className="h-72" /></div></>
@@ -85,6 +88,7 @@ export default function Report() {
         <Section title="How the agent did in tests" note="Offline, in a simulator. Not live results.">
           {d.offline?.pilot && d.offline.summary ? (
             <dl className="divide-line divide-y">
+              {set && run && <Fact k="New conversations, first try" v={`${run.right} of ${set.total}`} note={`Written by a separate AI tester without access to the code. ${num(run.unsafe)} wrong changes, ${num(run.missed)} asked again or left to the desk. The best guide to real use so far.`} />}
               <Fact k="Dellivery's 300 pilot conversations" v={`${d.offline.pilot.passed} of ${d.offline.pilot.total}`} note="Ended with exactly the expected change. The conversations are templated." />
               <Fact k="Hard cases written by us" v={`${d.offline.summary.passed} of ${d.offline.summary.total}`} note="Negation, unclear consent, disputes, abuse, prompt injection, TMS faults" />
               <Fact k="Said “booked” without a booking, unwanted returns, double bookings" v={[d.offline.pilot.false_confirmations, d.offline.pilot.unsafe_returns, d.offline.pilot.double_bookings].join(', ')} />

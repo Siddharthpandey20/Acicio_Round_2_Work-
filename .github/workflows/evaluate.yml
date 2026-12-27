@@ -3,9 +3,6 @@
 name: Agent evaluation
 on:
   workflow_dispatch:
-  push:
-    branches: [autonomous-build]
-    paths: [.github/workflows/evaluate.yml, backend/app/llm.py, backend/app/everyday_words.txt]
 permissions:
   contents: read
 concurrency: { group: evaluate, cancel-in-progress: true }

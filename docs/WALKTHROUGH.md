@@ -38,14 +38,14 @@ Before a message goes to the model, code removes names, numbers, addresses and e
 
 ## How good is it
 
-The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote five new sets, and we ran each one once **before** fixing anything.
+The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote six new sets, and we ran each one once **before** fixing anything.
 
-| Newest set, 160 conversations | Right | Wrong change | Missed |
+| First run, rules and Gemini | Right | Wrong change | Missed |
 |---|---|---|---|
-| Rules only | 137 (86%) | 3 | 20 |
-| Rules and Gemini | 143 (89%) | 1 | 16 |
+| Set 6, newest, 160 conversations | 132 (83%) | 0 | 28 |
+| Set 5, 160 conversations | 143 (89%) | 1 | 16 |
 
-The wrong one: *"come right now before 11 today or dont bother"* was read as STOP. "Missed" means asked again or left to the desk, so it costs time, not a wrong delivery.
+Rules alone: 123 and 137. "Missed" means asked again or left to the desk, so it costs time, not a wrong delivery. The wrong one: *"come right now before 11 today or dont bother"* was read as STOP. Set 6 came out lower than set 5 although the agent had improved. We show that too: it is what new wording does.
 
 **What we learned on the way**
 
@@ -61,7 +61,7 @@ The wrong one: *"come right now before 11 today or dont bother"* was read as STO
 Let us look. Decisions shows what was written, who read it and what released it. I take over so the agent stops, ask the hub to correct the booking and tell the customer. The pilot goes back to assisted. The sentence becomes a test, so we see at once if it returns.
 
 **"Can you promise it never happens?"**
-No. One of 160 new conversations ended in a wrong change, and the true rate could be up to 3.5%. That is why we start in shadow, with one brand.
+No. In the last 320 new conversations one change was wrong, and the true rate could be up to about 2%. That is why we start in shadow, with one brand.
 
 **"So 20 are resolved. Are they delivered?"**
 No. It means your TMS accepted a change. Delivered is counted apart, and stays "Not measurable yet" until your TMS reports it.
