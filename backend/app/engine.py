@@ -624,7 +624,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         return [_question(case) or _booked_text(case)]
 
     if u.has("wrong_person") or case["flags"].get("wrong_person"):
-        if u.has("wrong_person") or not u.has("reattempt", "address", "prepaid", "wants", "change_address"):
+        if u.has("wrong_person") or not (u.has("reattempt", "prepaid", "wants") or u.has_address):
             # A stranger holds this phone. Never read an answer of theirs as the customer's, above all not a return.
             first = not case["flags"].get("wrong_person")
             case["flags"]["wrong_person"], case["pending"] = True, None
@@ -691,6 +691,9 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         u.intents.remove("address")
     new_info = u.has("address", "reattempt")
 
+    if confirming and set(u.intents) <= {"keep_cash", "no_cash", "question"} and u.has("keep_cash"):
+        if want and not pending.get("prepaid"):
+            return [_summary(case)]  # "he should carry change for 500" leaves the time as it is
     if u.has("keep_cash") and pending.get("prepaid"):
         pending = case["pending"] = {k: v for k, v in pending.items() if k != "prepaid"}
         cases.event(case, "agent", "understood", "Online payment dropped, customer prefers cash")
@@ -1325,6 +1328,12 @@ def _check_address(case: dict, pending: dict) -> list[str] | None:
         store(city=info["city"] or _city(draft, case), checked=draft["pincode"])
 
     if draft.get("landmark") is None:
+        if pending.get("reattempt") and draft.get("asked_landmark"):
+            store(
+                landmark=""
+            )  # asked once, and they moved on to the delivery time. It helps, it is not required
+            return None
+        store(asked_landmark=True)
         return _ask(case, COLLECTING_LANDMARK, say("ask_landmark", lang))
     return None
 
@@ -1439,8 +1448,9 @@ def _look_again(case: dict) -> list[str] | None:
     lang, pending = case["language"], case["pending"] or {}
     if pending.get("address"):
         chat = cases.unseal(case.get("chat")).get("lines", [])
-        if left_out := lastlook.missing_numbers(chat, cases.unseal(pending["address"])):
-            case["flags"]["looked"] = change
+        left_out = lastlook.missing_numbers(chat, cases.unseal(pending["address"]))
+        if left_out and case["flags"].get("looked_number") != left_out[-1]:
+            case["flags"]["looked"], case["flags"]["looked_number"] = change, left_out[-1]
             title = "A number the customer gave is not in the address. Asked once more"
             cases.event(case, "system", "last_look", title, ok=False)
             return _ask(

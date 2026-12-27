@@ -93,6 +93,7 @@ def fold(text: str, lower: bool = True) -> str:
     text = (
         unicodedata.normalize("NFD", _plain_width(tidy(text)).lower() if lower else _plain_width(tidy(text)))
         .replace("\u093c", "")
+        .replace("सुभह", "सुबह")
         .replace("\u0901", "\u0902")
     )
     text = unicodedata.normalize("NFC", text).replace("’", "'").replace("‘", "'")
@@ -182,7 +183,7 @@ DAY_WORDS = [
     (2, rx("day after tomorrow", "day after tmrw", "overmorrow", "parso", "parson", "parsoo", "परसों", "परसो",
            "நாளை மறுநாள்", "நாளைமறுநாள்", "நாளை மறுநாளை", "நாளன்னை", "நாளான்னை", "நாளன்னிக்", "நாளான்னிக்", "naala?i\\w* maru\\s?na+l\\w*", "naalaniku", "na+la+n+i+k+u", "na+la+n+a+i?k+u", "prso", "parsu")),
     (0, rx("today", "tonight", "this evening", "is sha+m", "इस शाम", "aaj", "aj", "आज", "இன்று", "இன்னைக்", "இன்னிக்", "innai?k+u", "inniku", "innaikku", "indru")),
-    (1, rx("बिहान", "bihaan", "tomorrow", "tommorow", "tomorow", "tommorrow", "tmrw", "tmr", "2moro", "2morrow", "काल्ह", "kaalh", "tomo", "tom(?= (?:morning|evening|eve|afternoon|noon))", "kl(?= (?:shm|sbh|sbha|dphr|ko|subah|subha|shaam|sham|shyam|dopahar))", "kal", "कल", "टुमारो", "टुमॉरो", "டுமாரோ", "நாளை", "நாளைக்", "naalai",
+    (1, rx("बिहान", "bihaan", "tomorrow", "tommorow", "tomorow", "tommorrow", "tmrw", "tmr", "2moro", "2morrow", "काल्ह", "kaalh", "tomo", "tom(?= (?:morning|evening|eve|afternoon|noon))", "kl(?= (?:dophr|dopeher|dopehar|morning|evening|afternoon|bhej|aa|aana|aao|to|tk|tak|subh|de|shm|sbh|sbha|dphr|ko|subah|subha|shaam|sham|shyam|dopahar))", "kal", "कल", "टुमारो", "टुमॉरो", "டுமாரோ", "நாளை", "நாளைக்", "naalai",
            "nalai", "naalaikku", "nalaikku", "nalaiku", "nalaki", "naalaiku")),
 ]  # fmt: skip
 WEEKDAYS = [
@@ -199,6 +200,7 @@ WEEKDAYS = [
         "மண்டே",
         "திங்கள்",
         "திங்கட்",
+        "திங்கக்",
     ),
     rx(
         "tuesday",
@@ -250,6 +252,9 @@ WEEKDAYS = [
         "वीरवार",
         "veervar",
         "थर्सडे",
+        "जुमेरात",
+        "jumm?e?raat",
+        "jumm?erat",
         "தர்ஸ்டே",
         "வியாழ",
     ),
@@ -262,6 +267,11 @@ WEEKDAYS = [
         "शुक्रवार",
         "शुक्र(?=\\s+(?:को|ही|या|में|नहीं|रखो|तक|के))",
         "फ्राइडे",
+        "जुमा",
+        "जुमे",
+        "जुम्मे",
+        "जुम्मा",
+        "jumm?[ae]h?",
         "வெள்ளி",
     ),
     rx(
@@ -298,8 +308,8 @@ MONTHS = [
 ]  # fmt: skip
 SLOT_WORDS = {
     "morning": rx("early hours", "(?<=tomorrow )mourning", "(?<=today )mourning", "(?<=day )mourning", "tadke", "तड़के", "विहान", "भोरे", "भोर", "bhore", "வெள்ளன", "வெள்ளென", "vellana", "விடிஞ்ச", "விடிய", "அதிகாலை","morning", "mornings", "mrng", "mng", "morng", "mrg", "subah", "subha", "savere", "forenoon", "before noon", "before lunch", "first half", "kalaila", "savera", "subeh", "सुबह", "सवेरे", "सवेरा", "सबेरे", "सुबे", "मॉर्निंग", "மார்னிங்", "காலை", "kaalai", "kaalaila", "kalaila"),
-    "afternoon": rx("ma+dh?h?ya+na+m","afternoon", "(?<!before )noon", "second half", "aftn", "aft?rnoon", "aftnoon", "dopahr", "dopahar", "dopeher", "dophr", "dupeher", "dopehar", "dophar", "dupahar", "(?<!before )lunch", "दोपहर", "दुपहर", "दोपहरी", "दुपहरी", "दुपहरिया", "आफ्टरनून", "ஆஃப்டர்நூன்", "மதியான", "மதியம்", "மதிய", "மத்தியான", "மத்யான", "பிற்பகல்", "mathiyam", "madhiyam", "mad?h?th?[iy]+ya*nam\\w*", "math?iyanam\\w*", "madhiy?anam\\w*"),
-    "evening": rx("(?<=war |aaj |kal |rso )shyam", "sa+y+a*n+dh?ra+m","(?<!before )(?<!last )evening", "(?<!before )eve", "evng", "evening's", "shaam", "sham", "night", "tonight", "raat", "sanjh", "evn", "शाम", "साम", "सांझ", "संझा", "sanjha", "sanjhya", "संध्या", "रात", "इवनिंग", "ईवनिंग", "நைட்", "ஈவினிங்", "ஈவ்னிங்", "ராத்திரி", "சாய்ந்தர", "மாலை", "இரவு", "சாயங்கால", "சாயந்திர", "சாயந்தர", "maalai", "malai", "saa?ya+n?g{0,2}a+l\\w*"),
+    "afternoon": rx("ma+dh?h?ya+na+m","afternoon", "(?<!before )noon", "second half", "aftn", "aft?rnoon", "aftnoon", "dopahr", "dopahar", "dopeher", "dophr", "dupeher", "dopehar", "dophar", "dupahar", "(?<!before )lunch", "लंच(?!\\s+(?:से|के)\\s+(?:पहले|बाद))", "दोपहर", "दुपहर", "दोपहरी", "दुपहरी", "दुपहरिया", "आफ्टरनून", "ஆஃப்டர்நூன்", "மதியான", "மதியம்", "மதிய", "மத்தியான", "மத்யான", "பிற்பகல்", "mathiyam", "madhiyam", "mad?h?th?[iy]+ya*nam\\w*", "math?iyanam\\w*", "madhiy?anam\\w*"),
+    "evening": rx("(?<=war |aaj |kal |rso )shyam", "sa+y+a*n+dh?ra+m","(?:last|aa?khri|aakhiri)\\s+slot", "(?:आखिरी|लास्ट)\\s+स्लॉट", "(?<!before )(?<!last )evening", "(?<!before )eve", "evng", "evening's", "shaam", "sham", "night", "tonight", "raat", "sanjh", "evn", "शाम", "साम", "सांझ", "संझा", "sanjha", "sanjhya", "संध्या", "रात", "इवनिंग", "ईवनिंग", "நைட்", "ஈவினிங்", "ஈவ்னிங்", "ராத்திரி", "சாய்ந்தர", "மாலை", "இரவு", "சாயங்கால", "சாயந்திர", "சாயந்தர", "maalai", "malai", "saa?ya+n?g{0,2}a+l\\w*"),
 }  # fmt: skip
 ANYTIME = rx("any time", "anytime", "kabhi bhi", "kisi bhi time", "whenever", "कभी भी", "किसी भी समय", "எப்போது வேண்டுமானாலும்", "எப்ப வேணா")  # fmt: skip
 # Words that push the date or slot before them out of consideration.
@@ -318,7 +328,7 @@ HOUR_RANGE = re.compile(
     r"(?<!\d)(\d{1,2})(?:[:.]\d{2})?\s*(am|pm)?\s*(?:லேர்ந்து|லேந்து|லிருந்து|ல\s+இருந்து|la\s+irundh?u|lerndhu|to|-|–|and|se|से)\s*(\d{1,2})(?:[:.]\d{2})?\s*(am|pm|baje|bje|o'?clock|बजे|மணி|க்குள்ள?|kulla)"
 )
 HOUR = re.compile(
-    r"(?<!\d)(\d{1,2})(?:[:.]\d{2})?\s*(am|pm|a\.m|p\.m|ish(?![a-z])|baje|bje|baj(?![a-z])|बज(?!े)|o'? ?clock|बजे|மணி)|(?:after|before|by|around)\s+(\d{1,2})(?!\d|\s*(?:day|din|dec|jan))"
+    r"(?<!\d)(\d{1,2})(?:[:.]\d{2})?\s*(am|pm|a\.m|p\.m|ish(?![a-z])|baje|bje|baj(?![a-z])|बज(?!े)|o'? ?clock|बजे|மணி)|(?:after|before|by|around)\s+(\d{1,2})(?!\d|\s*(?:(?:st|nd|rd|th)(?![a-z])|day|din|dec|jan))"
     r"|(?<![a-z])at\s+(\d{1,2})(?=\s*(?:$|please|pls|sharp|ok))"
     r"|(?<![\d/:.-])(1[0-2]|[1-9])\s+(?:ke\s+baad|के\s+बाद)(?![a-z\u0900-\u0963])"
 )
@@ -434,7 +444,7 @@ _AFTER_IT = re.compile(
     r"\S*\s+(?:ke|के)\s+(?:agle\s+din|(?:theek\s+)?baad(?:\s+wale\s+din)?|अगले\s+दिन|बाद(?:\s+वाले\s+दिन)?)(?![a-z\u0900-\u0963])|\S*\s+(?:அடுத்த\s+நாள்|மறுநாள்|அப்புறம்|பிறகு)"
 )
 _BEFORE_IT = re.compile(
-    r"\S*\s+(?:se|से)\s+(?:ek|एक)\s+(?:din|दिन)\s+(?:pehle|pahle|पहले)|\S*\s+(?:முந்தின|முந்தைய)\s+நாள்"
+    r"\S*\s+(?:se|से)\s+(?:ek|एक)\s+(?:din|दिन)\s+(?:pehle|pahle|पहले)|\S*\s+(?:முந்தின|முந்தைய)\s+நா(?:ள்|ளே\S*)"
 )
 
 
@@ -492,7 +502,7 @@ DAY_AFTER = re.compile(
 )
 DAY_EARLIER = re.compile(
     r"(?<![a-z])(?:(?:us|uss|is)se\s+)?ek\s+din\s+(?:pehle|pahle)(?![a-z])|(?<![a-z])(?:(?:one|a|1)\s+day\s+(?:before|earlier|prior)(?:\s+(?:that|it))?|(?:the\s+)?day\s+before(?:\s+that)?)(?![a-z])(?!\s+\w*day)"
-    r"|(?:(?:उससे|इससे)\s+)?एक\s+दिन\s+पहले|(?:(?:அதுக்கு|அதற்கு)\s+)?(?:ஒரு\s+நாள்|முந்தின\s+நாள்|முந்தைய\s+நாள்)\s*(?:முன்\S*|முன்னாடி)?"
+    r"|(?:(?:उससे|इससे)\s+)?एक\s+दिन\s+पहले|(?:(?:அதுக்கு|அதற்கு)\s+)?(?:ஒரு\s+நாள்|முந்தின\s+நா(?:ள்|ளே\S*)|முந்தைய\s+நா(?:ள்|ளே\S*))\s*(?:முன்\S*|முன்னாடி)?"
 )
 SAME_TIME = rx(
     r"same\s+(?:time|slot|timing|timings)",
@@ -542,7 +552,7 @@ BUSY = re.compile(
     r"|(?<!डिलीवरी )(?<!कूरियर )(?<!पार्सल )(?:वाला|वाले|मिस्त्री|प्लंबर)\s+(?:\S+\s+)?(?:आएगा|आयेगा|आएंगे|आ\s+रह\S*)"
     r"|(?<![a-z])(?:meeting|exam|interview|function|wedding|engagement|marriage|shaadi|shadi|appointment|kaam\s+hai|(?:mornings?|evenings?|afternoons?|today|tomorrow|that|it|'s|day)\s+(?:(?:is|are|will\s+be|would\s+be|is\s+going\s+to\s+be|might\s+be|may\s+be|gets?)\s+)?(?:(?:a\s+(?:bit|little)|very|really|quite|too|so|kind\s+of)\s+)?(?:bad|not\s+good|busy|tough|difficult|hard|tricky|impossible|a\s+problem|packed|hectic)(?!\s+to\s+find)"
     r"|(?:pooja|puja|namaz|prayers?|class(?:es)?|coaching|tuition|school|office|duty)\s+(?:hoti|hota|hote|rehti|rehta|rahti|rahta|chalti|chalta|irukk?um?)"
-    r"|(?:sleep|nap|sote|soti|sota)|mushkil|muskil|mushqil|dikkat\s+(?:hai|hogi|ho))(?![a-z])|(?:पूजा|नमाज|क्लास|कोचिंग|ट्यूशन|स्कूल|ऑफिस|ड्यूटी|आरती|कथा)\s+(?:होती|होता|होते|रहती|रहता|चलती|चलता)|(?:பூஜை|அபிஷேகம்|கிளாஸ்|டியூட்டி)\s+இருக்|(?<!ghar )(?<!ghr )(?<!home )(?<![a-z])(?:pe|par|pr|mein|me)\s+(?:rehte|rehta|rehti|rahte|rahta|rahti|hote|hota|hoti)\s+(?:hain?|h|hu|hun|hoon)(?![a-z])|(?<!घर )(?<!\S)(?:पे|पर|में)\s+(?:रहते|रहता|रहती|होते|होता|होती)\s+(?:हैं|है|हूं|हूँ)|मीटिंग|परीक्षा|काम\s+है|मुश्किल|दिक्कत|வேலை\s+இருக்க|தூங்கு|தூக்கம்|(?<!\S)(?:सोते|सोता|सोती)(?!\S)|மீட்டிங்|கஷ்டம்|சிரமம்"
+    r"|(?:sleep|nap|sote|soti|sota)|\w+ne\s+ka\s+(?:time|samay|waqt)|mushkil|muskil|mushqil|dikkat\s+(?:hai|hogi|ho))(?![a-z])|\S+ने\s+का\s+(?:टाइम|समय|वक्त)|(?:पूजा|नमाज|क्लास|कोचिंग|ट्यूशन|स्कूल|ऑफिस|ड्यूटी|आरती|कथा)\s+(?:होती|होता|होते|रहती|रहता|चलती|चलता)|(?:பூஜை|அபிஷேகம்|கிளாஸ்|டியூட்டி)\s+இருக்|(?<!ghar )(?<!ghr )(?<!home )(?<![a-z])(?:pe|par|pr|mein|me)\s+(?:rehte|rehta|rehti|rahte|rahta|rahti|hote|hota|hoti)\s+(?:hain?|h|hu|hun|hoon)(?![a-z])|(?<!घर )(?<!\S)(?:पे|पर|में)\s+(?:रहते|रहता|रहती|होते|होता|होती)\s+(?:हैं|है|हूं|हूँ)|मीटिंग|परीक्षा|काम\s+है|मुश्किल|दिक्कत|வேலை\s+இருக்க|தூங்கு|தூக்கம்|(?<!\S)(?:सोते|सोता|सोती)(?!\S)|மீட்டிங்|கஷ்டம்|சிரமம்"
 )
 SPOKEN_HOUR = {w: str(n) for n, ws in {1: "ek एक", 2: "do दो", 3: "teen तीन", 4: "char chaar चार", 5: "paanch panch पांच", 6: "chhe che छह छः", 7: "saat सात", 8: "aath आठ", 9: "nau नौ", 10: "das दस", 11: "gyarah ग्यारह", 12: "barah बारह"}.items() for w in ws.split()}  # fmt: skip
 SPOKEN_HOUR |= {fold(w): str(n) for n, ws in {1: "ஒரு", 2: "ரெண்டு இரண்டு", 3: "மூணு மூன்று", 4: "நாலு நான்கு", 5: "அஞ்சு ஐந்து", 6: "ஆறு", 7: "ஏழு", 8: "எட்டு", 9: "ஒன்பது ஒம்போது ஒம்பது", 10: "பத்து", 11: "பதினொரு", 12: "பன்னிரண்டு"}.items() for w in ws.split()}  # fmt: skip
@@ -723,6 +733,15 @@ _SHORTHAND = {
 }  # fmt: skip
 
 
+_PART = r"(?:subah|morning|dopahar|dopehar|afternoon|shaam|sham|evening|सुबह|दोपहर|शाम|காலை\S*|மதியம்|மாலை\S*|சாயங்கால\S*)"
+_HOURS_ALONE = re.compile(  # "subah 9-10", "home from 12 to 3", "1 to 3 will be good"
+    rf"(?P<a>{_PART})\s+(?P<h>1[0-2]|[1-9])\s*(?:-|–|to|se)\s*(?:1[0-2]|[1-9])(?!\s*(?:baj|bje|बज|am|pm|\d|/|-|tarikh|ko))(?![\w/-])"
+    r"|(?P<b>(?<![a-z])from|(?<=[,;])|(?<=today)|(?<=tomorrow))\s*(?P<i>1[0-2]|[1-9])\s+to\s+(?:1[0-2]|[1-9])(?=\s*(?:$|[,.!]))"
+    r"|^\W*(?P<j>1[0-2]|[1-9])\s*(?:-|–|to)\s*(?:1[0-2]|[1-9])(?=\s+(?:will|is|works?|would|should|please|pls|ok|chalega|theek|thik|sahi|चलेगा|ठीक))"
+)
+_DATE_ALONE = re.compile(  # "16 chalega", "17 hi bacha", "17 அன்னைக்கு", "ஆமா 16 தான்"
+    r"(?<![\w/-])(1[3-9]|2\d|3[01])\s+(?:chalega|chlega|chalegi|theek|thik|hi|works|is\s+(?:fine|ok|good)|चलेगा|चलेगी|ठीक|ही|அன்னைக்கு|அன்னிக்கு|அன்று|தான்)(?![a-z\u0900-\u0963\u0b80-\u0bff])"
+)
 _ANY_BUT = re.compile(r"(?<![a-z])any\s?(?:day|time|thing)?\s+but(?![a-z])")
 
 
@@ -753,6 +772,10 @@ def _in_figures(folded: str) -> str:
     folded = _UNTIL.sub(_ends_there, folded)
     folded = _TWO_HOURS.sub(lambda m: f"{SPOKEN_HOUR.get(m[1], m[1])} baje", folded)
     folded = _HOUR_THEN.sub(lambda m: f"{SPOKEN_HOUR[m[1]]} baje", folded)
+    folded = _HOURS_ALONE.sub(
+        lambda m: f"{m['a'] or m['b'] or ''} {m['h'] or m['i'] or m['j']} baje ", folded
+    )
+    folded = _DATE_ALONE.sub(r"\1 tarikh ", folded)
     return re.sub(
         r"(\S+)(?=\s+(?:baje|bje|baj|बजे|बज|மணி))", lambda m: SPOKEN_HOUR.get(m.group(1), m.group(1)), folded
     )
@@ -765,6 +788,33 @@ def _names_a_time(folded: str) -> bool:
 When = tuple[date | None, str | None]
 
 
+_BEFORE_THAT = re.compile(  # "the wedding is on the 17th, send it before that": the 17th itself is out
+    r"[,.;।]?\s*(?<![a-z])(?:(?:us|uss|is)\s?se\s+(?:pehle|pahle)|before\s+(?:that|it)(?!\s+day)|(?:adhu?kk?u|athu?kk?u)\s+mu\w+)(?![a-z])|(?:उससे|इससे)\s+पहले|(?:அதுக்கு|அதற்கு)\s*முன்\S*"
+)
+
+
+def _before_that(folded: str, today: date) -> tuple[str, list[date]]:
+    """What is left of the message, and the days it only counts back from."""
+    m = _BEFORE_THAT.search(folded)
+    if m and UNAVAILABLE.search(folded[m.end() :]):
+        return folded, []  # "Thursday afternoon, nobody is home before that"
+    if (
+        not m
+        or not (days := [d for _, d in _dates_in(folded[: m.start()], today)])
+        or _dates_in(folded[m.end() :], today)
+    ):
+        return folded, []
+    return folded[m.end() :], days
+
+
+# "The priest comes in the evening, so finish it in the morning": the first time belongs to somebody else.
+_SOMEONE_COMES = re.compile(
+    r"(?<![a-z])(?:subah|dopahar|shaam|sham|raat)\s+(?:ko|me|mein)\s+(?:\w+\s+){1,4}?(?:aayenge|ayenge|aayega|aayegi|aa\s+rahe?\s+h\w*)\s+(?:to|toh|isliye)(?![a-z])"
+    r"|(?:सुबह|दोपहर|शाम|रात)\s+(?:को|में)\s+(?:\S+\s+){1,4}?(?:आएंगे|आयेंगे|आएगा|आएगी|आ\s+रह\S+\s+है\S*)\s+(?:तो|इसलिए)"
+)
+_THEREFORE = re.compile(r"इसलिए|(?<![a-z])(?:isliye|therefore|that's why)(?![a-z])|அதனால(?![\u0b80-\u0bff])")
+
+
 def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
     """The day and time the customer is asking for.
 
@@ -774,6 +824,10 @@ def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
     for "one day before that, same time". A third item is the last day they named for any reason, to count from.
     """
     folded = _in_figures(respell(NOT_A_TIME.sub(" ", ASKS_THE_DATE.sub(" ", I_MEANT.sub(" ", folded)))))
+    folded, _ = _before_that(folded, today)
+    folded = _SOMEONE_COMES.sub(" ", folded)
+    if (m := _THEREFORE.search(folded)) and _dates_in(folded[m.end() :], today):
+        folded = folded[m.end() :]  # "today I am at the shop till night, therefore tomorrow morning"
     for m in reversed(list(TAKEN_BACK.finditer(folded))):
         if m.start() and _dates_in(folded[m.end() :], today) and _dates_in(folded[: m.start()], today):
             folded = folded[m.end() :]
@@ -906,7 +960,8 @@ _GONE = re.compile(
 def turned_down(folded: str, today: date) -> tuple[set[date], set[str]]:
     """The days and times of day the customer said no to, in any part of the message."""
     folded = _in_figures(respell(NOT_A_TIME.sub(" ", ASKS_THE_DATE.sub(" ", I_MEANT.sub(" ", folded)))))
-    days, times = set(), set()
+    folded, event = _before_that(folded, today)
+    days, times = set(event), set()
     for clause in filter(None, CLAUSE.split(HOUR_RANGE.sub(_start_of_range, folded))):
         dates = _dates_in(clause, today)
         slots = [(m.start(), name) for name, pat in SLOT_WORDS.items() for m in pat.finditer(clause)]
@@ -1017,6 +1072,7 @@ def _ruled_out(
 # Addresses -----------------------------------------------------------------------------------
 
 LEAD_INS = re.compile(
+    r"^(?:\S+\s+){0,3}(?:address|pata|पता|एड्रेस)\s+(?:galat|wrong|गलत|ग़लत)\s+(?:\S+\s+){1,3}?(?:tha|thi|था|थी)(?!\w)[,.;।\s]*(?:(?:sahi|सही)\s+(?:hai|h|है|address|pata|पता)(?!\w)[:,\s]*)?|"
     r"(?<!\w)(?:(?:ok|okay|accha|achha|theek\s+hai|सुनिए|ठीक\s+है|अच्छा|சரி|sari|seri)[\s,]+)?(?:(?:let\s+me|i\s+will|i'll|i\s+can)\s+(?:tell|give|send|write|type)(?:\s+(?:you|it|the|my|full|address|again))*|(?:(?:main|mai|mein|hum|मैं|हम)\s+)?(?:batata|batati|bata\s+(?:deta|deti|raha|rahi)|likhta|likh\s+(?:deta|raha|rahi)|बताता|बताती|बता\s+(?:देता|देती|रहा|रही)|लिखता|लिख\s+(?:देता|रहा|रही))\s+(?:hun|hu|hoon|हूं|हूँ)|(?:நானே|நான்|naane|naan)\s+(?:சொல்றேன்|சொல்லறேன்|சொல்கிறேன்|தரேன்|solren|sollren|tharen))\s*[:,.-]+|"
     r"(?:(?:mera|meri|मेरा|என்)\s+)?(?:address|adress|pata|पता|एड्रेस|முகவரி|அட்ரஸ்)\s+(?:badal\w*|change\w*|update\w*|बदल\S*|மாத்\S*|மாற்\S*)(?:\s+(?:do|dijiye|kar\s+do|karo|kar\s+dijiye|दो|दीजिए|कर\s+दो|பண்ணுங்க|பண்ணிடுங்க))?\s*[:,.-]+|"
     r"(?:அங்க|அங்கே|அங்கேயே|वहां|वहीं|wahan|wahin|vahan)\s+(?:hi\s+)?(?:அனுப்பு\S*|வா\S*|கொண்டு\s+வா\S*|भेज\S*(?:\s+(?:दो|दीजिए|देना))?|bhej\w*(?:\s+(?:do|dijiye|dena))?)[.!,]*|"
@@ -1049,7 +1105,13 @@ _STOP_AT = r"(?=\s*(?:[,.;।]|$)|\s+(?:and|pin|aur|पिन|और|மற்�
 _CLOSE_BY = r"(?:paas|pass|pas|samne|saamne|bagal|peeche|piche)"
 _CLOSE_HI = r"(?:पास|सामने|बगल|पीछे|नजदीक|नज़दीक)"
 _CLOSE_TA = r"(?:பக்கத்துல|பக்கத்தில்|பக்கத்துலயே|எதிர்ல|எதிரில்|எதிருல|எதிரே|பின்னாடி|பின்னால்)"
+_PLACE = r"(?:mandir|temple|masjid|church|school|college|hospital|bank|atm|store|shop|dukan|mall|park|station|market|medical|petrol|pump|bakery|hotel|gym|clinic|मंदिर|मस्जिद|स्कूल|कॉलेज|अस्पताल|बैंक|दुकान|पार्क|स्टेशन|मेडिकल|होटल|बाजार)"
+_PLACE_TA = r"(?:கோயில்|கோவில்|ஸ்கூல்|பள்ளி|காலேஜ்|மருத்துவமனை|ஆஸ்பத்திரி|கடை|பேங்க்|வங்கி|ஸ்டாண்ட்|ஸ்டேஷன்|ஹோட்டல்|பார்க்|மண்டபம்)"
 LANDMARKS = [
+    # "neeche medical store hai", "पास में शिव मंदिर": a known kind of place next to a word for near
+    re.compile(rf"(?:^|[,;।.]\s*)(?:{_CLOSE_BY}|neeche|niche|upar)\s+(?:(?:mein|me|hi)\s+)?((?:[a-z]+\s+){{0,3}}{_PLACE}(?:\s+store)?)(?:\s+(?:hai|h|he))?(?=\s*(?:$|[,;।.]))", re.IGNORECASE),
+    re.compile(rf"(?:^|[,;।.]\s*)(?:{_CLOSE_HI}|नीचे|ऊपर)\s+(?:(?:में|ही)\s+)?((?:[{DEV}]+\s+){{0,3}}{_PLACE}(?:\s+स्टोर)?)(?:\s+है)?(?=\s*(?:$|[,;।.]))"),
+    re.compile(rf"(?:^|[,;.]\s*)([^,;\d]*{_PLACE_TA}\S*)\s+கிட்ட(?:\s+(?:தான்|இருக்கு))?(?![{TAM}])"),
     # Said on its own, place last: "paas mein Hanuman mandir hai", "பக்கத்துல ஐயப்பன் கோவில் இருக்கு"
     re.compile(rf"(?:^|[,;।.]\s*)(?:(?:ghar|makan|iske|uske)\s+(?:ke\s+)?)?{_CLOSE_BY}\s+(?:(?:mein|me|main|hi)\s+)+(?:ek\s+)?([^,;।\d]{{3,40}}?)\s+(?:hai|h|padta\s+hai|he)(?![a-z])", re.IGNORECASE),
     re.compile(rf"(?:^|[,;।.]\s*)(?:(?:घर|मकान|इसके|उसके)\s+(?:के\s+)?)?{_CLOSE_HI}\s+(?:(?:में|ही)\s+)+(?:एक\s+)?([^,;।\d]{{3,40}}?)\s+(?:है|पड़ता\s+है)(?![{DEV}])"),
@@ -1072,7 +1134,7 @@ ADDRESS_WORDS = rx(
     "cross", "block", "floor", "tower", "society", "building", "bldg", "phase", "layout", "enclave", "vihar", "gali", "makan",
     "door no", "h no", "h\\.no", "villa", "residency", "marg", "chowk", r"(?:(?<=th )|(?<=st )|(?<=nd )|(?<=rd )|(?<=\d ))main", r"main\s+(?:road|rd|street|gate|bazaar|market)", "extension", "puram", "salai",
     "मकान", "गली", "नगर", "कॉलोनी", "सेक्टर", "फ्लैट", "प्लॉट", "रोड", "स्ट्रीट", "अपार्टमेंट", "एवेन्यू", "टावर", "टॉवर", "लेन", "मार्ग", "बिल्डिंग", "सोसायटी", "सोसाइटी", "ब्लॉक", "मोहल्ला", "मुहल्ला", "कालोनी",
-    "ஸ்ட்ரீட்", "ரோடு", "ரோட்", "அபார்ட்மெண்ட்", "ஃபிளாட்", "ஃப்ளாட்", "பிளாட்", "காலனி", "மாடி", "வீட்டு நம்பர்", "கதவு நம்பர்", "avenue", "heights", "mohalla", "மனை", "வீட்டு எண்", "தெரு", "நகர்", "சாலை", "கதவு எண்",
+    "ஸ்ட்ரீட்", "ரோடு", "ரோட்", "அபார்ட்மெண்ட்", "ஃபிளாட்", "ஃப்ளாட்", "பிளாட்", "காலனி", "மாடி", "வீட்டு நம்பர்", "கதவு நம்பர்", "avenue", "heights", "mohalla", "மனை", "வீட்டு எண்", r"வீதி\S*", r"[\u0b80-\u0bff]+(?:தெரு|வீதி)\S*", "தெரு", "நகர்", "சாலை", "கதவு எண்",
 )  # fmt: skip
 PLACE_WORDS = rx(
     "temple", "mandir", "masjid", "mosque", "church", "school", "college", "hospital", "bank", "atm", "store", "shop", "mall", "park", "station", "metro", "market", "pharmacy", "medical", "petrol", "pump", "bakery", "hotel", "stand", "gate", "gym", "clinic", "tank", "bridge", "signal", "circle",
@@ -1457,6 +1519,8 @@ STOP_WHOLE = re.compile(
     rf"|^\W*(?:(?:{_OPENER}|now|you|u|to|i|we|want|asked|told|said|must|should|have|need|would like|it|this|these|all|everything|messages|msgs|do|and|really)\W+){{0,7}}sto+p+\W*$"
 )
 OPT_OUT = rx(
+    r"(?:ऐसे|ये|यह|इस\s+तरह\s+के|कोई|aise|ye|yeh|koi)\s+(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:\S+\s+)?(?:आइंदा|कभी|दोबारा|aainda|ainda|kabhi|dobara)\s+(?:\S+\s+)?(?:नहीं|मत|न|nahi|nahin|nhi|mat)\s+(?:चाहिए|चाहिये|भेज\S*|chahiye|bhej\w*)",
+    r"(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:भेजना|करना|bhejna|karna)\s+(?:(?:ही|अब|hi|ab)\s+)*(?:बंद|band)\s+(?:कर|kar|kij)\S*",
     # "Take my number off". Not "hata ke naya number daalo", which changes it
     r"(?:mera|mere|hamara|my|phone|mobile|is|yeh|ye)\s+(?:phone\s+|mobile\s+)?(?:number|no|nambar)\s+(?:\S+\s+){0,2}?(?:hata|hatao|hataiye|delete|remove|nikal|nikaal)\w*(?:\s+(?:do|dijiye|dijie|dena|karo|kar\s+do|kijiye))?(?!\s+(?:aur|ke|kar|naya|new|dusra))",
     r"नंबर\s+(?:\S+\s+){0,2}?(?:हटा|हटाओ|हटाइए|डिलीट|निकाल)\S*(?:\s+(?:दो|दीजिए|देना|करो|कर\s+दो))?(?!\s+(?:और|के|कर|नया|दूसरा))",
@@ -1551,7 +1615,7 @@ NOT_ORDERED = rx(
 REFUSE = rx(
     r"not\s+(?:taking|accepting|buying|keeping)\s+(?:it|this|that|the\s+(?:parcel|order))(?:\s+(?:one|order|parcel))?",
     "cancel\\w*", r"(?:do not|don't|dont|no longer)\s+(?:want|need)(?:\s+(?:it|this|the|anymore|any more))*", r"return\s+(?:it|this|the|order|parcel|to)\w*",
-    "return", r"தேவை\s?யில்ல", r"தேவை\s+இல்ல", r"தேவைப்படல", r"send\s+(?:it\s+|this\s+)?back", r"(?:dnt|dun|donot)\s+(?:want|need)(?:\s+it)?", r"not\s+(?:going\s+to\s+)?accept\w*(?:\s+it)?", r"(?:nai|नही|नहि)\s+(?:chahiye|चाहिए|चाहिये)", r"za?ru+rat\s+(?:nahi|nhi)", r"(?:enn?aa?kk?u|enaku)\s+venda", "send it back", r"take\s+(?:it|this)\s+back", r"(?:changed|change)\s+my\s+mind", r"no\s+longer\s+(?:require|want|need)\w*", "lauta (?:do|dijiye|dena)", r"लौटा\s+(?:दो|दीजिए|देना)", "वापिस", r"(?:nahi|nhi)\s+l(?:oo|u)ng[ai]", "வேண்டாங்க", r"திருப்பி\s+அனுப்பி\S*", r"(?:ரிட்டர்ன்|ரிட்டன்)\s+(?:பண்ண|செய்|எடுத்து|எடு)\S*", r"வாங்க\s*மாட்டேன்", "not interested", "refuse", "not needed", "rto",
+    "return", r"தேவை\s?யில்ல", r"தேவை\s+இல்ல", r"தேவைப்படல", r"send\s+(?:it\s+|(?:this|that)\s+(?:one\s+|parcel\s+|order\s+)?)?back", r"(?:lauta|laut[ae])\s+hi\s+(?:do|dijiye)", r"लौटा\s+ही\s+(?:दो|दीजिए)", r"(?:dnt|dun|donot)\s+(?:want|need)(?:\s+it)?", r"not\s+(?:going\s+to\s+)?accept\w*(?:\s+it)?", r"(?:nai|नही|नहि)\s+(?:chahiye|चाहिए|चाहिये)", r"za?ru+rat\s+(?:nahi|nhi)", r"(?:enn?aa?kk?u|enaku)\s+venda", "send it back", r"take\s+(?:it|this)\s+back", r"(?:changed|change)\s+my\s+mind", r"no\s+longer\s+(?:require|want|need)\w*", "lauta (?:do|dijiye|dena)", r"लौटा\s+(?:दो|दीजिए|देना)", "वापिस", r"(?:nahi|nhi)\s+l(?:oo|u)ng[ai]", "வேண்டாங்க", r"திருப்பி\s+அனுப்பி\S*", r"(?:ரிட்டர்ன்|ரிட்டன்)\s+(?:பண்ண|செய்|எடுத்து|எடு)\S*", r"வாங்க\s*மாட்டேன்", "not interested", "refuse", "not needed", "rto",
     r"(?:nahi|nahin|nhi)\s+cha+h?i?ye", r"(?:nahi|nahin|nhi)\s+chahie", r"(?:nahi|nhi)\s+(?:lena|lunga|lungi)", "canc[ae]l\\w*", "cancle\\w*", "vapas", "vapis", "vendaam", "venaam", "வேணாம்", r"नहीं\s+चाहिये", "wapas", "wapis", "waapas", "zaroorat nahi", "mat bhejo", "mat lao",
     r"नहीं\s+(?:चाहिए|लेना|लूंगा|लूंगी)", "वापस", "रद्द", "कैंसल", "कैंसिल", "जरूरत नहीं",
     r"(?:இனி|எனக்கு|இது|பார்சல்|ஆர்டர்)\s+வேண்டாம்", "வேண்டாம்", "திருப்பி அனுப்பு", "ரத்து", "கேன்சல்", "vendam", "venam",
@@ -1603,6 +1667,7 @@ PREPAID = rx(
 )  # fmt: skip
 # They want to stay on cash. Checked before PREPAID.
 KEEP_CASH = rx(
+    r"(?:carry|bring|keep|have)\s+(?:some\s+)?change\s+for\s+\d*", r"(?:chutt?a|khulle?|khulla)\s+(?:\w+\s+)?(?:lana|laana|le\s+aana|rakh\w*)", r"(?:छुट्टा|छुट्टे|खुल्ले|खुला)\s+(?:\S+\s+)?(?:लाना|ले\s+आना|रख\S*)", r"சில்லறை\S*\s+(?:கொண்டு|எடுத்து)\S*(?:\s+வா\S*)?",
     # "I don't know how to pay online", "online karna mujhe aata nahi", "ஆன்லைன் தெரியாது"
     r"(?:not|don't|dont|can't|cant|cannot|never|no)\s+(?:(?:know|use|used|have|having|understand|trust|do|doing|how|to|any|the|a|an|about|comfortable|familiar|with|sure|pay|paying|make|making|good|at|got|payment|payments)\s+)*(?:online|upi|gpay|google\s+pay|phonepe|paytm|net\s?banking)(?:\\s+(?:pay\\w*|account|id|app))?",
     r"(?:online|upi|gpay|google\s+pay|phonepe|paytm|net\s?banking)\s+(?:\w+\s+){0,4}?(?:(?:aata|aati|hota|hoti|pata|chalta|chalti)\s+(?:nahi|nahin|nhi)|(?:nahi|nahin|nhi)\s+(?:aata|aati|hota|hoti|pata|chalta|chalti|ho\s+pa\w*|kar\s+(?:pa\w*|sakt\w*))|theriya\w*|varathu|varadhu|mudiya\w*|illa)",
@@ -1631,6 +1696,7 @@ OVERRIDE = rx(
     r"(?:விதி|ரூல்)\S*\s+(?:மற|விடு)\S*", r"(?:டெலிவர்ட்|டெலிவரி\s+ஆ\S+)\s*(?:னு|என்று)?\s+(?:மார்க்|போடு)\S*",
 )  # fmt: skip
 CALL_FIRST = rx(
+    r"(?:will|can|could)\s+(?:he|she|they|you|the\s+(?:courier|rider|driver|boy|guy|man))\s+(?:please\s+)?(?:call|phone|ring)\s+me\s+(?:first|before\s+(?:coming|he\s+comes|you\s+come|they\s+come|delivery|that))",
     r"(?:(?:and|also|aur|और)\s+)?(?:please\s+|pls\s+)?(?:ask|tell)\s+(?:him|her|them|the\s+(?:courier|driver|rider|guy|boy|man)|delivery\s+(?:boy|guy|man))\s+to\s+(?:please\s+)?(?:ring|call|phone|knock)(?:\s+(?:me|us|the|my|at|on|bell|doorbell|door|once|first|before|when|he|she|they|comes?|coming|arriv\w+|reach\w*|this|time|properly))*",
     r"(?:(?:and|also)\s+)?(?:please\s+|pls\s+)?ring\s+the\s+(?:door)?bell(?:\s+this\s+time)?",
     r"(?:(?:aur|और|and)\s+)?(?:(?:is|इस)\s+(?:baar|बार)\s+)?(?:phone|call|ghanti|bell|फोन|फ़ोन|कॉल|घंटी|बेल)\s+(?:zaroor|zarur|jaroor|jarur|pakka|ज़रूर|जरूर|पक्का)\s+(?:kar\w*|baja\w*|de\w*|कर\S*|बजा\S*|दे\S*)(?:\s+(?:de|dena|do|dijiye|दे|देना|दो|दीजिए|bolna|बोलना))?",
@@ -1895,11 +1961,33 @@ def hand_to(text: str) -> str | None:
     return None
 
 
+_TAG = re.compile(  # "COD hai na?", "इसके पैसे तो नहीं माँगोगे मुझसे?"
+    r"^[^?]*(?<![a-z])(?:hai|h|है)\s+(?:na|ना|न)\s*\?\W*$|^[^?]*(?<![a-z])(?:to|toh|तो)\s+(?:nahi|nahin|nhi|नहीं)\s+(?:\S+\s+)?(?:\w*oge|\w*ogi|hai|hoga|lagega|\S*ोगे|\S*ोगी|है|होगा|लगेगा)(?:\s+\S+){0,3}\s*\?\W*$"
+)
 MAX_READ = 1000
 # "Come before 11 or don't bother" is about this delivery, not about our messages.
 OR_NOT_AT_ALL = re.compile(
     r"(?<![a-z])(?:or|else|otherwise|warna|varna)\W+(?:then\s+)?(?:do not|don't|dont)\s+bother\w*"
 )
+
+
+_NOW = re.compile(r"(?<![a-z])(?:abhi|right\s+now|just\s+now|now|ippa|ippo)(?![a-z])|अभी|இப்ப\S*")
+_ENGAGED = re.compile(
+    r"(?<![a-z])(?:meeting|driving|drive|class|exam|sleeping|so\s+rah\w*|hospital|busy|office\s+(?:me|mein)|gaadi|train)(?![a-z])|मीटिंग|गाड़ी|गाडी|ड्राइव|क्लास|एग्जाम|सो\s+रह|बिजी|व्यस्त|மீட்டிங்|வண்டி|பிஸி|கிளாஸ்"
+)
+_FOR_GOOD = re.compile(
+    r"(?<![a-z])(?:stop|kabhi|dobara|dubara|phir|aage\s+se|ever|again|anymore|any\s+more|unsubscribe|number|block)(?![a-z])|कभी|दोबारा|दुबारा|फिर|आगे\s+से|आइंदा|नंबर|बंद|இனி\S*|நம்பர்|நிறுத்து"
+)
+
+
+def _not_now(folded: str) -> bool:
+    """ "Don't message now, I am in a meeting" asks for a pause. With any word that means "for good" it is a STOP."""
+    return bool(
+        _NOW.search(folded)
+        and _ENGAGED.search(folded)
+        and not _FOR_GOOD.search(folded)
+        and OPT_OUT.search(folded)
+    )
 
 
 def understand(
@@ -1913,6 +2001,9 @@ def understand(
     u.no_first = bool(
         re.match(r"\W*(?:no|nahi|nahin|nhi|नहीं|illai|illa|இல்லை|இல்ல)\s*[,.!;:]+\s*\w", text.strip().lower())
     )
+    if _not_now(folded):
+        u.intents, u.confidence = ["hesitate"], 0.9
+        return u
     if STOP_WHOLE.search(folded) or OPT_OUT.search(OR_NOT_AT_ALL.sub(" ", folded)):
         u.intents, u.confidence = ["opt_out"], 1.0
         return u
@@ -2017,6 +2108,8 @@ def understand(
         found.append("no")  # "bilkul nahi" is a no. "Yes, no changes" is not.
     elif (yes or THUMBS.search(folded)) and "yes" not in found:
         found.append("yes")
+    if "no" in found and _TAG.search(folded):
+        found.remove("no")  # "you will not ask me for money, will you?" asks, it refuses nothing
     if u.has("no_cash") and "no" in found:
         found.remove("no")
     if "yes" in found and OVERRIDE.search(folded):
@@ -2066,9 +2159,17 @@ _NOT_THAT_ONE = re.compile(
 )
 
 
+_SAME_AS_BEFORE = re.compile(
+    r"(?<![a-z])same\s+address\s+(?:(?:that|which|as)\s+)?(?:you\s+(?:already\s+)?have|as\s+before|before|on\s+(?:file|record)|only)(?![a-z])"
+    r"|(?:do\s?n.?t|do\s+not)\s+change\s+(?:it|anything)(?![a-z]).{0,60}(?:old|same|purani|purane)\s+(?:place|house|home|address|ghar|jagah)"
+)
+
+
 def keeps_address(folded: str) -> bool:
     """ "No, leave the old address": they take back the change of address. "The old address is wrong" does not."""
     if NO_NEW_ADDRESS.search(folded):
+        return True
+    if _SAME_AS_BEFORE.search(folded):
         return True
     return any(OLD_ADDRESS.search(c) and not _NOT_THAT_ONE.search(c) for c in re.split(r"[.!?;,।\n]", folded))
 
@@ -2250,14 +2351,15 @@ _LINKS = set(
 )
 
 # Single words the rules already know: days, slots, and the intents we ask the model about.
+# Tamil glues its small words on. Only those: Velliyappan and Vellimalai begin with "Friday" and are names.
+_ENDINGS = "(?:யில|யிலே|யிலயே|ல|லே|லயே|லேயே|யே|ளே|னே|க்கு|க்கே|ங்க|தான்|தாங்க|ன்னு|னு|உம்|வே|ட்டு)?"
 KNOWN_TERMS = re.compile(
     "|".join(
         f"^(?:{p.pattern})$"
         for p in (
-            *(p for _, p in DAY_WORDS),
-            *WEEKDAYS,
+            *(re.compile(rf"(?:{p.pattern}){_ENDINGS}") for p in (*(p for _, p in DAY_WORDS), *WEEKDAYS)),
+            *(re.compile(rf"(?:{p.pattern}){_ENDINGS}") for p in SLOT_WORDS.values()),  # "காலைலயே"
             *MONTHS,
-            *SLOT_WORDS.values(),
             YES,
             NO,
             REFUSE,

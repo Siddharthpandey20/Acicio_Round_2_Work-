@@ -33,7 +33,7 @@ KEEPS, GIVES_UP = {"wants", "reattempt"}, {"refuse", "not_ordered"}
 SHORT = {"yes", "no", "thanks", "greeting", "address"}
 
 _DAYISH = re.compile(
-    r"\d|week|month|days?|hafte|mahin|\bdin\b|tarikh|weekend|festival|दिन|हफ्त|महीन|நாள்|நாட்|வார|மாத|"
+    r"week|month|days?|hafte|mahin|\bdin\b|tarikh|weekend|festival|दिन|हफ्त|महीन|நாள்|நாட்|வார|மாத|"
     + "|".join(p.pattern for p in (*(p for _, p in nlu.DAY_WORDS), *nlu.WEEKDAYS, *nlu.MONTHS))
 )
 _TIMEISH = re.compile(
@@ -117,13 +117,23 @@ _SENDS_BACK = re.compile(
 )
 
 
+def _names_day(folded: str, day: date | None) -> bool:
+    """Is there anything in the message the model can have this day from? Of the figures only its own number counts:
+    "subah 11" is an hour."""
+    if not day:
+        return False
+    if re.search(rf"(?<!\d){day.day}(?!\d)", folded):
+        return True
+    return bool(_DAYISH.search(re.sub(r"\d+", " ", folded)))
+
+
 def agree(
     rules: Understanding, model: llm.Reading, folded: str, today: date, asked: dict | None
 ) -> Understanding:
     """One reading out of two. `note` says which side was followed and why."""
     said, sure = set(model.intents) - {"unclear"}, model.confidence
     no_hours = nlu.HOUR.sub(" ", nlu.HOUR_RANGE.sub(" ", folded))  # "before 5 pm" names no day
-    day = model.day if _DAYISH.search(no_hours) else None  # a day nobody mentioned is an invention
+    day = model.day if _names_day(no_hours, model.day) else None  # a day nobody mentioned is an invention
     if day and not today <= day <= today + timedelta(days=60):
         day = None
     slot = model.slot if model.slot != "none" and _TIMEISH.search(folded) else None
@@ -132,6 +142,8 @@ def agree(
     out = replace(rules, intents=list(rules.intents), language=language, source="both")
 
     if asked and (rules.has("yes") or (asked.get("rto") and rules.has(*GIVES_UP))):
+        if rules.date and rules.date == asked.get("date") and not nlu.several(folded, today)[0]:
+            day = None  # "yes, Tuesday": one day is named, and the calendar is the rules' job
         new_time = "reattempt" in said and (
             (day and day.isoformat() != asked.get("date")) or (slot and slot != asked.get("slot"))
         )
@@ -166,6 +178,10 @@ def agree(
         out.note = "Rules read a yes, the model saw more than that. Nothing is written until they confirm."
         return out
 
+    if rules.date and rules.slot and rules.has("wants"):
+        said -= (
+            GIVES_UP  # "no no, I will take it myself today at one": a day, a time and a wish outweigh a doubt
+        )
     keeps = bool(KEEPS & set(rules.intents)), bool(KEEPS & said)
     gives_up = bool(GIVES_UP & set(rules.intents)), bool(GIVES_UP & said)
     if keeps[0] and gives_up[1] and nlu.turned_down(folded, today)[1] and not _SENDS_BACK.search(folded):
