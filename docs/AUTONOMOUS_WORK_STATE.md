@@ -4,11 +4,12 @@ A short log, so that work can continue from the last verified point. Newest firs
 
 | Time (UTC) | Verified point |
 |---|---|
+| 27 Dec 09:56 | `1c98120` live and verified: 13 of 13 on both sandbox addresses, all signed-in desk checks, call rehearsal. **Rollback point** |
 | 27 Dec 09:46 | Fresh Gemini run on ten known sets, code of `37f05c1`: 1,679 of 1,696, no wrong change, 17 missed. 300 of 300 pilot conversations, 79 of 79 hard cases, 1,606 tests |
 | 27 Dec 09:36 | Set 15 opened after one sealed run. Fixed: "16 am thethi", two dates in one reply, money and age taken for an address, more ways to say yes |
 | 27 Dec 09:18 | Set 14 opened after one sealed run. Fixed: "on a call, don't disturb" taken for a STOP, returns confirmed in other words, trips out of town, whole address in a dispute |
 | 27 Dec 08:55 | Set 13 opened after one sealed run. Fixed: a pause taken for a STOP, a day lost at a bare hour |
-| 27 Dec 05:48 | `ac297c8` live and verified on both sandbox addresses. **Rollback point** |
+| 27 Dec 05:48 | `ac297c8` live and verified on both sandbox addresses. Older rollback point |
 | 27 Dec 05:44 | `9bab9ae` live and verified: 13 of 13 on both sandbox addresses, signed-in desk check, call rehearsal. 1,384 tests. Set 12 again with fresh Gemini answers: 96 of 96. Older rollback point |
 | 27 Dec 05:35 | Set 12, 96 long conversations, opened after one sealed run on the live code. Fixed: house number kept when the area comes on its own, landmark given early, "return it" after a refused discount, back to the old address |
 | 27 Dec 05:31 | `52ce236` live and verified on both sandbox addresses, 135 of 135 requests with 25 at once. Older rollback point |
