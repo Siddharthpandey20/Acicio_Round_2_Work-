@@ -52,6 +52,7 @@ Rules alone: 123 and 137. "Missed" means asked again or left to the desk, so it 
 - **The model did nothing at first.** On set 4 it scored 151 of 200, the rules alone 153. Our privacy filter hid so many words that it could not help. With 17,858 everyday words allowed and the same rules, it scored 166, and wrong changes fell from 16 to 4.
 - **Keywords are not enough.** The first reader saw "cancel" in "don't cancel it" and started a return. Now a return has its own question and needs its own yes.
 - **A yes can be something else.** "Yes but let me ask my wife" is not consent. Now the whole reply must be agreement to the question that was asked.
+- **More freedom for the model needs a limit.** Once it could pick between several times, it picked "morning" for a customer who had ruled out the morning. Now it cannot bring back what was turned down.
 - **The TMS will not protect you.** A second booking silently replaces the first. One booking per failed delivery is enforced in our storage.
 - **Test with a model that is always wrong.** A fake model answers at random through 60 conversations, and one rule must hold: every change follows a yes to exactly that change.
 

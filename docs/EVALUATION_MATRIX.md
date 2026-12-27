@@ -13,12 +13,12 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 
 | Name | Command | Result |
 |---|---|---|
-| Tests | `cd backend && pytest -q` | 1,102 passed, 1 skipped |
+| Tests | `cd backend && pytest -q` | 1,105 passed, 1 skipped |
 | Live check | `python scripts/live_check.py --app <live URL>`, in each deployment | 13 of 13 conversations. Every result is read back from the official TMS sandbox |
 | Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
 | Unseen conversations | `python scripts/evaluate.py set6.jsonl --model` | Newest set, first run: 132 of 160 right, no wrong change. See M3 |
 | Pilot replay | `python scripts/lab_run.py …` | 300 of 300, no double booking, no write without a key. Simulated TMS with 10% failed calls and 10% lost answers |
-| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 17 right, rules alone 12. Median 0.7 s |
+| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 17 to 18 right depending on the run, rules alone 12. Median 0.7 s |
 | Browser | Playwright on a local copy | Every page at 1440, 1280 and 390 wide: no sideways scrolling, no console errors |
 
 ## Summary
@@ -113,6 +113,8 @@ Six sets were written by a separate AI tester without access to the code or earl
 How to read it: about five in six new conversations end in exactly the agreed change. Nearly all others are asked again or left to the desk. For set 6 the 95% range is 76% to 88%, and none wrong in 160 still allows a true rate of up to 2.3%. We do not claim more.
 
 Afterwards the defects are fixed and each set becomes a regression test (`backend/tests/test_heldout.py`), which no longer measures unseen accuracy. Two cases stay different on purpose: 4 pm counts as evening for us, and a bare "yes, send it" to a return is asked again. No customer and no native speaker wrote these sets.
+
+Running all four again with Gemini after the fixes still found one wrong change: the customer had said "not in the morning", and the model chose the morning. Now the model cannot bring back a day or time that was turned down (`test_the_model_cannot_bring_back_what_the_customer_turned_down`).
 
 Gemini on sets 3 to 6: median 569 ms, 689 ms at 95%, about ₹0.06 per conversation at list price.
 

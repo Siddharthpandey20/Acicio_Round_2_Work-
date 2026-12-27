@@ -54,7 +54,7 @@ One reminder, then the desk. If a brand allows it, one phone call after that: ap
 
 ## Status of the language model
 
-Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On 27 December 2026 it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 17 of 20 correctly, where the rules alone placed 12. On the newest unseen set it raised the result from 123 to 132 of 160 and removed the one wrong change. Median 0.6 to 0.7 s, about ₹0.06 per conversation at list price. It released no TMS write by itself.
+Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On 27 December 2026 it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 17 to 18 of 20 correctly, depending on the run, where the rules alone placed 12. On the newest unseen set it raised the result from 123 to 132 of 160 and removed the one wrong change. Median 0.6 to 0.7 s, about ₹0.06 per conversation at list price. It released no TMS write by itself.
 
 If Gemini is slow or fails, the rules answer alone and the desk shows it. Before a message leaves for Google, names, numbers, addresses and every word outside a list of everyday words are removed.
 
@@ -79,10 +79,10 @@ The pilot data holds names, phones and addresses, so it is not in this repositor
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 1,102 passed, 1 skipped |
+| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 1,105 passed, 1 skipped |
 | `python scripts/live_check.py` | 13 conversations through the evaluator API against the real TMS sandbox, checked in the TMS | 13 of 13 on the live URL with keys from each official sandbox address, 27 Dec 2026 |
 | `python scripts/run_eval.py --ndr … --conversations …` | All 300 pilot-pack conversations with 10% failed calls and 10% lost responses, on the local stand-in | 300 of 300, no double booking |
-| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 17 right, 27 Dec 2026 |
+| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 17 to 18 right, 27 Dec 2026 |
 | `python scripts/desk_check.py` | Signs in to the live desk: numbers, filters, timeline, takeover, incident drill. Pilot shipments are only read | 13 of 13 on the live URL, 27 Dec 2026 |
 | `python scripts/evaluate.py set6.jsonl --model` | 160 new conversations by a separate AI tester that had not seen the code. 971 in six sets | First run 132 of 160 (83%), no wrong change, 28 asked again or left to the desk. Fixed since, so now a regression test. [All sets](docs/EVALUATION_MATRIX.md#conversations-the-agent-had-never-seen) |
 | Agent Lab, "Run all cases" | 79 hard cases: negation, unclear consent, disputes, abuse, prompt injection, TMS faults | 79 of 79, rules only. The first version passes 46 |
