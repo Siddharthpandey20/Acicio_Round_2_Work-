@@ -2143,6 +2143,29 @@ def for_llm(text: str, known: list[str] = (), u: Understanding | None = None) ->
     return "".join(keep("".join(run)) if letters else "".join(run) for letters, run in runs)
 
 
+def for_last_look(text: str, known: list[str], u: Understanding, about_address: bool) -> str:
+    """`for_llm`, and stricter for a message with an address: only days, times and a few answers are left of it."""
+    if not about_address:
+        return for_llm(text, known, u)
+    hours: list[str] = []
+
+    def hour(m: re.Match) -> str:
+        hours.append(m.group())
+        return f" \x00{len(hours) - 1}\x00 "
+
+    bare = HOUR.sub(hour, fold(text))
+    left = [
+        hours[int(w[1:-1])] if w[0] == "\x00" else w
+        for w in re.findall(r"\x00\d+\x00|[^\W\d_][\w\u0900-\u0963\u0b80-\u0bff']*", bare)
+        if w[0] == "\x00" or KNOWN_TERMS.search(w) or w in _LINKS
+    ]
+    return " ".join(["[ADDRESS]", *left])
+
+
+_LINKS = set(
+    "not but and also after before between sorry nahi mat par lekin aur baad pehle नहीं पर लेकिन और बाद पहले இல்ல ஆனா பிறகு முன்".split()
+)
+
 # Single words the rules already know: days, slots, and the intents we ask the model about.
 KNOWN_TERMS = re.compile(
     "|".join(

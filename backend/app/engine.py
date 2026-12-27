@@ -11,7 +11,7 @@ import secrets
 import time
 from datetime import date, timedelta
 
-from . import actions, cases, disputes, nlu, reader, rollout, schedule, version
+from . import actions, cases, disputes, lastlook, nlu, reader, rollout, schedule, version
 from .cases import (
     ACTION_PENDING,
     CLOSED,
@@ -466,37 +466,34 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
             reading.date, reading.intents, reading.confidence = offered[0].isoformat(), ["reattempt"], 0.9
             reading.other_day = True
 
-    status = None
+    status, rules = None, reading
+    private = cases.private(case)
+    address = private.get("address") or {}
+    known = [private.get("name", ""), address.get("line1", ""), address.get("landmark", "")]
+    looking_for = expecting or ("address" if draft else None)
     if ask_model:
-        known = cases.private(case)
-        address = known.get("address") or {}
         reading, opinion = reader.read(
             text,
             reading,
             today,
-            expecting or ("address" if draft else None),
+            looking_for,
             _asked(case),
             _question(case, details=False),
             case["reason"],
-            [known.get("name", ""), address.get("line1", ""), address.get("landmark", "")],
+            known,
         )
         if opinion and opinion.status != "off":
             status = {"status": opinion.status, "ms": opinion.ms}
-            if opinion.usage.input_tokens:
-                status |= {"name": opinion.usage.model, "tokens": [opinion.usage.input_tokens, opinion.usage.output_tokens]}  # fmt: skip
-                case["llm_tokens"] = [
-                    a + b for a, b in zip(case.get("llm_tokens") or [0, 0], status["tokens"], strict=True)
-                ]
+            status |= _count_model(case, opinion)
             if opinion.reading:
                 status["sure"] = opinion.reading.confidence
-                case["llm_ms"] = [*(case.get("llm_ms") or []), opinion.ms][-20:]
-            if opinion.status != "paused":
-                case["llm_calls"] += 1
-                case["llm_cost_inr"] = round(case["llm_cost_inr"] + opinion.usage.cost_inr, 6)
-            if opinion.status != "ok":
-                case["llm_failed"] = case.get("llm_failed", 0) + 1
             if opinion.reading:
                 _record_refused_yes(case, opinion.reading, reading)
+
+    shown = "; ".join(_change_lines(case)) if case["state"] == CONFIRMING else ""
+    asked = f"We read back: {shown}. Is this correct?" if shown else _question(case, details=False)
+    strict = reader.may_hold_address(text, rules, looking_for)
+    lastlook.note(case, text, rules, asked, nlu.for_last_look(text, known, rules, strict))
 
     # "B-204 Silver Oak", then "Andheri West": a bare name while we collect the address belongs to it.
     if case["state"] == COLLECTING_ADDRESS and draft and not (reading.intents or reading.has_address):
@@ -538,6 +535,23 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
         case["language_confirmed"] = True
     cases.event(case, "agent", "understood", _describe(reading), model=status, **reading.public())
     return reading
+
+
+def _count_model(case: dict, opinion) -> dict:
+    """Add one model answer to what this conversation used, and say which version gave it."""
+    seen = {}
+    if opinion.usage.input_tokens:
+        used = [opinion.usage.input_tokens, opinion.usage.output_tokens]
+        seen = {"name": opinion.usage.model, "tokens": used}
+        case["llm_tokens"] = [a + b for a, b in zip(case.get("llm_tokens") or [0, 0], used, strict=True)]
+    if opinion.reading:
+        case["llm_ms"] = [*(case.get("llm_ms") or []), opinion.ms][-20:]
+    if opinion.status not in ("paused", "off"):
+        case["llm_calls"] += 1
+        case["llm_cost_inr"] = round(case["llm_cost_inr"] + opinion.usage.cost_inr, 6)
+    if opinion.status not in ("ok", "off"):
+        case["llm_failed"] = case.get("llm_failed", 0) + 1
+    return seen
 
 
 def _record_refused_yes(case: dict, model, agreed: nlu.Understanding) -> None:
@@ -1357,6 +1371,8 @@ def _confirmed(case: dict) -> list[str]:
             return _advance(case)
         if asks := _wishes(case):
             want["note"] = f"Customer confirmed this slot. Please {asks}."
+    if asked := _look_again(case):
+        return asked
     if not case.get("approval"):
         cases.event(
             case,
@@ -1368,6 +1384,55 @@ def _confirmed(case: dict) -> list[str]:
     if not case.get("approval") and (mode := rollout.mode_for(case)) != "automated":
         return _propose(case, mode)
     return _execute(case)
+
+
+def _look_again(case: dict) -> list[str] | None:
+    """Compare the change with the whole conversation. An objection has the customer asked once more, never twice
+    for the same change."""
+    change = _change_lines(case)
+    if case.get("approval") or case["flags"].get("looked") == change:
+        return None
+    lang, pending = case["language"], case["pending"] or {}
+    if pending.get("address"):
+        chat = cases.unseal(case.get("chat")).get("lines", [])
+        if left_out := lastlook.missing_numbers(chat, cases.unseal(pending["address"])):
+            case["flags"]["looked"] = change
+            title = "A number the customer gave is not in the address. Asked once more"
+            cases.event(case, "system", "last_look", title, ok=False)
+            return _ask(
+                case, CONFIRMING, say("look_number", lang, number=left_out[-1]) + "\n\n" + _summary(case)
+            )
+    opinion = lastlook.ask_model(case, change)
+    if opinion.status == "off":
+        return None
+    status = {"status": opinion.status, "ms": opinion.ms} | _count_model(case, opinion)
+    if not lastlook.objects(opinion):
+        if opinion.reading:
+            title = "The change fits the whole conversation"
+            cases.event(case, "system", "last_look", title, ok=True, model=status)
+        return None
+    case["flags"]["looked"] = change
+    cases.event(
+        case, "system", "last_look", "Held back: the conversation may say something else. Asked once more",
+        ok=False, detail=reader.tidy_note(opinion.reading.wish), model=status,
+    )  # fmt: skip
+    question = say("confirm_rto", lang) if pending.get("rto") else _summary(case)
+    return _ask(case, CONFIRMING, f"{say('look_again', lang)}\n\n{question}")
+
+
+def _change_lines(case: dict) -> list[str]:
+    """The pending change in English for the last look, without any part of the address."""
+    pending, lines = case["pending"] or {}, []
+    if pending.get("rto"):
+        lines.append("Send the parcel back to the seller for good")
+    if pending.get("address"):
+        lines.append("Save the corrected address")
+    if pending.get("prepaid"):
+        lines.append("Switch the order from cash on delivery to online payment")
+    if want := pending.get("reattempt"):
+        day = date.fromisoformat(want["date"])
+        lines.append(f"Deliver on {day:%A} {day.isoformat()} in the {want['slot']}")
+    return lines
 
 
 def _wishes(case: dict) -> str:

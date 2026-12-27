@@ -4,7 +4,7 @@ import re
 
 from . import actions, cases
 
-CHECKS = {"slot_checked", "address_checked", "guardrail", "action_conflict"}
+CHECKS = {"slot_checked", "address_checked", "guardrail", "action_conflict", "last_look"}
 
 
 def decisions(case: dict, events: list[dict]) -> list[dict]:

@@ -56,6 +56,13 @@ def _only_yes(rules: Understanding, asked: dict) -> bool:
     return rules.has("yes") and same and set(rules.intents) <= PLAIN | KEEPS and not rules.has_address
 
 
+def may_hold_address(text: str, u: Understanding, expecting: str | None) -> bool:
+    folded = fold(text)
+    return u.has_address or bool(
+        expecting and (re.search(r"\d", folded) or ADDRESS_WORDS.search(folded) or PLACE_WORDS.search(folded))
+    )
+
+
 def worth_asking(text: str, u: Understanding, expecting: str | None, unusual_yes: bool = False) -> bool:
     """Skip the model for STOP, for short plain answers, and for anything that may hold an address."""
     if u.has("opt_out") or u.has_address:
@@ -63,7 +70,7 @@ def worth_asking(text: str, u: Understanding, expecting: str | None, unusual_yes
     if unusual_yes:
         return True
     folded = fold(text)
-    if expecting and (re.search(r"\d", folded) or ADDRESS_WORDS.search(folded) or PLACE_WORDS.search(folded)):
+    if may_hold_address(text, u, expecting):
         return False
     return not (u.confidence >= 0.8 and len(folded.split()) <= 3 and set(u.intents) <= SHORT)
 

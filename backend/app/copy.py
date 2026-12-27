@@ -252,6 +252,18 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Kya yeh sahi hai?",
         "ta": "இது சரியா?",
     },
+    "look_again": {
+        "en": "I want to be sure I understood you before I change anything. If this is not right, just tell me what you want instead.",
+        "hi": "कुछ भी बदलने से पहले मैं पक्का करना चाहता हूँ कि मैंने आपकी बात ठीक समझी। अगर यह सही नहीं है, तो बताइए कि आप क्या चाहते हैं।",
+        "hinglish": "Kuch bhi badalne se pehle main pakka karna chahta hoon ki maine aapki baat theek samjhi. Agar yeh sahi nahi hai, to bataiye aap kya chahte hain.",
+        "ta": "எதையும் மாற்றும் முன், நீங்கள் சொன்னதை சரியாகப் புரிந்துகொண்டேனா என்று உறுதி செய்துகொள்கிறேன். இது சரியில்லை என்றால், உங்களுக்கு என்ன வேண்டும் என்று சொல்லுங்கள்.",
+    },
+    "look_number": {
+        "en": "You also wrote {number}. I do not see it in this address. If something is missing, please send the full address again.",
+        "hi": "आपने {number} भी लिखा था, जो इस पते में नहीं है। अगर कुछ छूट गया है, तो पूरा पता फिर से भेज दीजिए।",
+        "hinglish": "Aapne {number} bhi likha tha, jo is address mein nahi hai. Agar kuch reh gaya hai, to poora address phir se bhej dijiye.",
+        "ta": "நீங்கள் {number} என்றும் எழுதியிருந்தீர்கள். அது இந்த முகவரியில் இல்லை. ஏதாவது விடுபட்டிருந்தால், முழு முகவரியையும் மீண்டும் அனுப்புங்கள்.",
+    },
     "confirm_rto": {
         "en": "Understood. If you say yes, we will cancel the delivery and send the parcel back to the seller. This cannot be undone. Shall I go ahead?",
         "hi": "ठीक है। आपके हाँ कहने पर हम डिलीवरी रद्द करके पार्सल विक्रेता को वापस भेज देंगे। उसके बाद यह फ़ैसला बदला नहीं जा सकता। क्या वापस भेज दें?",

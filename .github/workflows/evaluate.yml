@@ -6,6 +6,7 @@ on:
     inputs:
       sets: { description: "Conversation sets, separated by spaces", default: "set3.jsonl set4.jsonl set5.jsonl set6.jsonl set7.jsonl" }
       baseline: { description: "Also play the same sets through the code of this commit", default: "" }
+      tamper: { description: "Also swap changes for wrong ones in these sets, to test the last look", default: "" }
 permissions:
   contents: read
 concurrency: { group: evaluate, cancel-in-progress: true }
@@ -25,6 +26,10 @@ jobs:
       - name: Rules and Gemini
         env: { SETS: "${{ inputs.sets }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
         run: python scripts/evaluate.py $SETS --model --record answers.json --print-record
+      - name: Wrong changes put in on purpose
+        if: inputs.tamper != ''
+        env: { SETS: "${{ inputs.tamper }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: python scripts/tamper.py $SETS --record answers.json
       - name: The same sets, code of the baseline commit
         if: inputs.baseline != ''
         env: { SETS: "${{ inputs.sets }}", BASELINE: "${{ inputs.baseline }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
