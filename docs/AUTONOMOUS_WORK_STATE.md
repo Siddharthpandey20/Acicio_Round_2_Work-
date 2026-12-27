@@ -4,8 +4,9 @@ A short log, so that work can continue from the last verified point. Newest firs
 
 | Time (UTC) | Verified point |
 |---|---|
+| 27 Dec 05:44 | `9bab9ae` live and verified: 13 of 13 on both sandbox addresses, signed-in desk check, call rehearsal. 1,384 tests. Set 12 again with fresh Gemini answers: 96 of 96. **Rollback point** |
 | 27 Dec 05:35 | Set 12, 96 long conversations, opened after one sealed run on the live code. Fixed: house number kept when the area comes on its own, landmark given early, "return it" after a refused discount, back to the old address |
-| 27 Dec 05:31 | `52ce236` live and verified on both sandbox addresses, 135 of 135 requests with 25 at once. **Rollback point** |
+| 27 Dec 05:31 | `52ce236` live and verified on both sandbox addresses, 135 of 135 requests with 25 at once. Older rollback point |
 | 27 Dec 05:27 | Fresh Gemini run on sets 3 to 11, code of `54d27fc`: 1,549 of 1,560, no wrong change, 11 missed. 300 of 300 pilot conversations, 79 of 79 hard cases |
 | 27 Dec 05:19 | Set 11 opened after one sealed run on the live code. Fixed: hours in words, how long someone is home, and a time no longer goes through while an address change is open. 1,359 tests |
 | 27 Dec 05:12 | `7258075` live and verified on both sandbox addresses, call rehearsal included. Older rollback point |
