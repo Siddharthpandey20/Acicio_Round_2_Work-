@@ -38,6 +38,7 @@ export function useActions(awb: string) {
 
 /** The feed's own report first, then the status in the latest answer to a change of ours. */
 export function tmsStatus(s: Shipment) {
+  if (s.tms_status?.toUpperCase() === 'CLOSED' && s.booking) return 'NDR closed, re-attempt booked'
   const status = s.tms_status ?? s.receipts.find((r) => r.tms?.status)?.tms?.status ?? 'NDR'
   return TMS_STATUS[status.toUpperCase()] ?? status[0].toUpperCase() + status.slice(1).toLowerCase().replaceAll('_', ' ')
 }

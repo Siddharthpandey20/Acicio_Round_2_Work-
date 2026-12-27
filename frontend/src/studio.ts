@@ -12,6 +12,7 @@ export interface Dispute {
   status: 'open' | 'decided'
   at: string
   claims: { key: string; text: string }[]
+  message_id: string | null
   carrier: { reason: string; remark: string; attempt_no: number; attempted_at: string | null }
   decision: { verdict: Verdict; by: string; at: string; note: string } | null
 }
@@ -52,6 +53,7 @@ export interface Ledger {
   rate_inr: [number, number]
   unresolved: { count: number; return_cost: [number, number] }
   accepted: { count: number }
+  resolved: number
   delivered: number
   returned: number
   delivery_known: number

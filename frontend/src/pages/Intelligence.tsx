@@ -9,12 +9,12 @@ import { ScopePicker } from '../parts'
 import { VERDICT, range, type Dispute, type Insight, type Intelligence as Data } from '../studio'
 import { Empty, Failed, Hint, More, PageHead, Panel, Segmented, Skeleton, Status, Synthetic, cx } from '../ui'
 
-const TONE: Record<string, Fill> = { delivered: 'ok', awaiting: 'info', changed: 'ink', returned: 'bad', stopped: 'neutral', desk: 'warn', open: 'soft', new: 'soft' }
+const TONE: Record<string, Fill> = { delivered: 'ok', booked: 'info', changed: 'ink', unconfirmed: 'warn', returned: 'bad', stopped: 'neutral', desk: 'warn', open: 'soft', new: 'soft' }
 
 /** What is at stake, and where each parcel stands. */
 function Exposure({ d, s }: { d: Data; s: string }) {
   const l = d.ledger
-  const view: Record<string, string> = { delivered: 'view=delivered', awaiting: 'view=booked', returned: 'view=returned', desk: 'view=desk', open: 'view=waiting', new: 'view=open&state=NEW' }
+  const view: Record<string, string> = { delivered: 'view=delivered', booked: 'view=resolved', changed: 'view=waiting&state=changed', unconfirmed: 'view=tms', returned: 'view=returned', stopped: 'view=closed', desk: 'view=desk', open: 'view=waiting&state=talking,no_reply', new: 'view=waiting&state=new' }
   return (
     <section className="mx-4 mt-4 grid items-start gap-4 sm:mx-6 sm:mt-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
       <div className="bg-card border-line border-t-sign h-full rounded-lg border border-t-4 p-5">
@@ -22,7 +22,7 @@ function Exposure({ d, s }: { d: Data; s: string }) {
         <p className="sign text-ink mt-2 text-[2rem] leading-9">{range(l.unresolved.return_cost)}</p>
         <p className="text-muted mt-1 text-sm">{num(l.unresolved.count)} open parcels at {inr(l.rate_inr[0])} to {inr(l.rate_inr[1])} each (client figure)</p>
         <dl className="border-line mt-5 grid grid-cols-3 gap-3 border-t pt-4">
-          {([['Accepted', l.accepted.count], ['Delivered', l.delivered], ['Returning', l.returned]] as const).map(([k, v]) => <div key={k}><dt className="text-muted text-xs">{k}</dt><dd className="sign text-ink text-xl">{num(v)}</dd></div>)}
+          {([['Resolved', l.resolved], ['Delivered', l.delivered], ['Returning', l.returned]] as const).map(([k, v]) => <div key={k}><dt className="text-muted text-xs">{k}</dt><dd className="sign text-ink text-xl">{num(v)}</dd></div>)}
         </dl>
       </div>
       <Panel className="h-full" title="Where every parcel stands" note={`${num(l.total)} parcels, each counted once`}>

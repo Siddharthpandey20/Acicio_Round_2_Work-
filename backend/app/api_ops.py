@@ -56,6 +56,12 @@ def overview(scope: Literal["pilot", "eval", "demo", "all"] = "pilot"):
     return metrics.overview(scope)
 
 
+def _steps(c: dict) -> set[str]:
+    """What the step filter matches. A parcel nobody has answered for is "no reply yet", whatever we asked."""
+    now = cases.status(c)
+    return {now} if now == "no_reply" else {now, c["state"]}
+
+
 VIEWS = {
     "all": lambda c: True,
     # Every shipment is in exactly one of these six, so they add up to "all".
@@ -104,7 +110,7 @@ def shipments(
         and (not reason or c["reason"] == reason)
         and (not language or c["language"] == language)
         and (not brand or c["brand"] == brand)
-        and (not state or c["state"] == state)
+        and (not state or bool(_steps(c) & set(state.split(","))))
         and (replied is None or bool(c["last_customer_at"]) == replied)
         and (not owner or (c["takeover"] or {}).get("by") == whose)
     ]

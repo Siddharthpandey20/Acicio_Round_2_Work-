@@ -5,9 +5,9 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError, api, useSession, useShipment, type Decision, type Message, type Shipment, type TimelineEvent } from '../api'
 import { tmsStatus, useActions, type Run } from '../actions'
 import { Decisions, Receipts, extracted, intents, readBy } from '../insight'
-import { ACTION, HTML_LANG, LANG, OUTCOME, REASON, SLOT, clock, dateTime, day, inr, since, type Tone } from '../labels'
+import { ACTION, HTML_LANG, LANG, OUTCOME, REASON, SLOT, clock, dateTime, day, exact, inr, since, type Tone } from '../labels'
 import { queuePlace } from '../nav'
-import { StateOf, slotText } from '../parts'
+import { StateOf, TakeOver, slotText } from '../parts'
 import { Why } from '../Peek'
 import { VERDICT, type Dispute, type Evidence, type Verdict } from '../studio'
 import { Said } from '../trace'
@@ -20,17 +20,56 @@ function Reading({ e }: { e: TimelineEvent }) {
   return <p className="text-info mt-1 max-w-[85%] text-xs">Read as {parts.length ? [...new Set(parts)].join(', ') : 'not understood'}</p>
 }
 
+/** Ends an operator's turn. A request that nobody answered goes back to the desk, unless a note says how it was handled. */
 function ResumeDialog({ s, run, busy, onClose }: { s: Shipment; run: Run; busy: boolean; onClose: () => void }) {
-  const resume = (ask: boolean) => run('release', { ask }, ask ? 'The agent asked the customer again' : 'The agent will answer the next message').then(onClose, () => {})
+  const [closing, setClosing] = useState(false)
+  const name = s.name_masked.split(' ')[0]
+  const back = (body: object, done: string) => run('release', body, done).then(onClose, () => {})
+  const queue = (primary?: boolean) => <Button variant={primary ? 'primary' : undefined} busy={busy} className="w-full" onClick={() => back({ desk: true }, 'Back in the desk queue')}>Return to the desk queue</Button>
+  if (s.needs_human)
+    return (
+      <Dialog title="Hand back" onClose={onClose}>
+        <p className="text-ink font-medium">{s.needs_human.reason}. {s.needs_human.silent ? `You have not written to ${name}.` : 'Nobody has replied yet.'}</p>
+        <p className="mt-1">In the queue a colleague can take it. The agent keeps everything agreed so far.</p>
+        <div className="mt-4 space-y-2">
+          {queue(!closing)}
+          {!closing ? <Button className="w-full" onClick={() => setClosing(true)}>Mark as handled</Button> : (
+            <form className="border-line space-y-3 border-t pt-4" onSubmit={(e) => { e.preventDefault(); back({ handled: true, note: new FormData(e.currentTarget).get('note') }, 'Marked as handled') }}>
+              <label className="block"><span className="text-ink mb-1 block font-medium">How was it handled?</span><input name="note" autoFocus required minLength={3} maxLength={300} className="field" placeholder="Called, wants no change" /></label>
+              <Button type="submit" variant="primary" busy={busy} className="w-full">Mark as handled</Button>
+            </form>
+          )}
+        </div>
+      </Dialog>
+    )
+  const missed = s.unread > 0
+  const ask = !s.booking && !s.outcomes.includes('RTO_CONFIRMED')
   return (
     <Dialog title="Hand back to the agent" onClose={onClose}>
-      <p>The agent keeps everything agreed so far. It will not act on an old summary: it asks for a new yes before any change.</p>
+      {missed && <p className="text-ink mb-2 font-medium">{name} wrote {since(s.last_customer_at)} and nobody has answered that message.</p>}
+      <p>The agent keeps everything agreed so far. It asks for a new yes before any change.</p>
       <div className="mt-4 space-y-2">
-        {!s.booking && !s.outcomes.includes('RTO_CONFIRMED') && <Button variant="primary" busy={busy} className="w-full" onClick={() => resume(true)}>Ask the open question now</Button>}
-        <Button busy={busy} className="w-full" onClick={() => resume(false)}>Wait for the customer to write</Button>
+        {missed && queue(true)}
+        {ask && <Button variant={missed ? undefined : 'primary'} busy={busy} className="w-full" onClick={() => back({ ask: true }, 'The agent asked the customer again')}>Ask the open question now</Button>}
+        {(!missed || s.takeover?.acted) && <Button busy={busy} className="w-full" onClick={() => back({}, 'The agent will answer the next message')}>Wait for the customer to write</Button>}
+        {!missed && queue()}
       </div>
     </Dialog>
   )
+}
+
+/** Who answers the customer now, in one line under the chat. */
+function answering(s: Shipment): string {
+  if (s.takeover) return `${s.takeover.by} has this conversation. The agent is paused.`
+  if (s.mode === 'paused') return 'The agent is stopped. Take over to reply.'
+  if (s.needs_human) return 'Waiting for the desk. Take over to reply. Until then the agent still answers simple questions.'
+  if (s.status === 'returned') return 'Return confirmed. Nothing left to send.'
+  if (s.status === 'delivered') return 'Delivered, as reported by the TMS.'
+  if (s.status === 'booked') return 'Booked. The agent answers if the customer writes again.'
+  if (s.status === 'closed') return 'Closed. The agent answers if the customer writes again.'
+  if (s.status === 'unconfirmed') return 'Waiting for the TMS. The agent tells the customer once it is confirmed.'
+  if (s.status === 'new') return 'The agent will write first.'
+  return 'The agent answers this customer. Take over to write yourself.'
 }
 
 function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }) {
@@ -59,11 +98,8 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
         <h2 className="sign text-lg">Conversation <span className="text-muted ml-1 font-sans text-sm font-normal">{LANG[s.language]}{!s.last_customer_at && ' (assumed)'}</span></h2>
         <div className="flex gap-2">
           <a href={`/chat/${s.conversation_id}`} target="_blank" rel="noreferrer" className="text-muted hover:text-ink inline-flex h-8 items-center gap-1.5 px-1 text-sm">Customer view <ExternalLink size={13} /></a>
-          {s.takeover ? (
-            mine && <Button small busy={busy} onClick={() => setResuming(true)}><Play size={14} /> Hand back to agent</Button>
-          ) : s.opted_out ? null : (
-            <Button small variant="primary" busy={busy} onClick={() => run('takeover', {}, 'You have this conversation. The agent is paused.').catch(() => {})}><Hand size={14} /> Take over</Button>
-          )}
+          {mine ? <Button small busy={busy} onClick={() => setResuming(true)}><Play size={14} /> Hand back</Button>
+            : !s.opted_out && <TakeOver small s={s} run={run} busy={busy} variant={s.needs_human && !s.takeover ? 'primary' : undefined}>{s.done ? 'Reopen conversation' : 'Take over'}</TakeOver>}
         </div>
       </header>
 
@@ -105,7 +141,7 @@ function Conversation({ s, run, busy }: { s: Shipment; run: Run; busy: boolean }
           </>
         ) : (
           <p className="text-muted flex items-center gap-2 px-1 py-1.5">
-            {s.takeover ? <><User size={15} /> {s.takeover.by} has this conversation. The agent is paused.</> : <><Bot size={15} /> The agent answers this customer. Take over to write yourself.</>}
+            {s.takeover || s.needs_human ? <User size={15} className="shrink-0" aria-hidden="true" /> : <Bot size={15} className="shrink-0" aria-hidden="true" />} {answering(s)}
           </p>
         )}
       </footer>
@@ -121,10 +157,45 @@ const ACTOR = {
   system: { icon: ShieldCheck, label: 'System', color: 'text-muted bg-canvas-2' },
 }
 
-function Timeline({ events }: { events: TimelineEvent[] }) {
+/** Old and new entries in one spelling, dates as people say them. */
+const words = (text: string) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => day(d)).replace(/\bReattempt\b/g, 'Re-attempt').replace(/\breattempt\b/g, 're-attempt')
+
+const BAD = ['tms_rejected', 'tms_no_answer', 'action_conflict', 'action_rejected']
+/** These stand on their own. Everything else the agent and the TMS did belongs to the customer message before it. */
+const ALONE = ['ndr_received', 'contacted', 'reminder', 'tms_closed', 'opted_out']
+
+function Entry({ e, line }: { e: TimelineEvent; line: boolean }) {
+  const a = ACTOR[e.actor]
+  const d = e.data as { detail?: string; attempts?: number }
+  const found = e.type === 'understood' ? extracted(e.data as Decision['read']) : []
+  return (
+    <li className="relative flex gap-3 pb-3.5 last:pb-0">
+      {line && <span aria-hidden="true" className="bg-line absolute top-6 bottom-0 left-[0.6875rem] w-px" />}
+      <span className={cx('z-10 grid size-6 shrink-0 place-items-center rounded-full', BAD.includes(e.type) ? 'bg-bad-soft text-bad' : a.color)}><a.icon size={13} aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-ink leading-6"><span className="sr-only">{a.label}: </span>{words(e.title)}</p>
+        {!!found.length && <p className="text-muted text-sm">Found: {found.join(', ')}</p>}
+        {d.detail && <p className="text-muted text-sm break-words">{words(d.detail)}</p>}
+        <p className="text-faint text-xs">{a.label} · <time title={exact(e.at)}>{dateTime(e.at)}</time>{(d.attempts ?? 1) > 1 && ` · ${d.attempts} tries`}</p>
+      </div>
+    </li>
+  )
+}
+
+/** Newest first. One customer message is one entry: the quote, what came of it, and the steps on request. */
+function Timeline({ s }: { s: Shipment }) {
   const [who, setWho] = useState<'all' | keyof typeof ACTOR>('all')
-  // Internal state changes are bookkeeping: shown under Agent, left out of the overall story.
-  const shown = events.filter((e) => (who === 'all' ? e.type !== 'state' : e.actor === who))
+  const groups: { e: TimelineEvent; steps: TimelineEvent[] }[] = []
+  let turn: { e: TimelineEvent; steps: TimelineEvent[] } | null = null
+  for (const e of s.timeline) {
+    if (e.type === 'state') continue  // bookkeeping: shown under Agent, left out of the overall story
+    if (e.type === 'customer_replied') groups.push((turn = { e, steps: [] }))
+    else if (turn && e.actor !== 'human' && !ALONE.includes(e.type)) turn.steps.push(e)
+    else { groups.push({ e, steps: [] }); if (e.actor === 'human' || e.type === 'ndr_received') turn = null }
+  }
+  const flat = s.timeline.filter((e) => e.actor === who).reverse()
+  const quote = (e: TimelineEvent) => s.messages.filter((m) => m.sender === 'customer' && m.id < e.id).at(-1)?.text
+  const result = (e: TimelineEvent) => s.decisions.find((d) => d.at === e.at)?.decided
   return (
     <>
       <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter timeline">
@@ -134,29 +205,38 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
           </button>
         ))}
       </div>
-      {!shown.length && <p className="text-muted py-6 text-center">Nothing recorded yet.</p>}
-      <ol className="relative">
-        {shown.map((e, i) => {
-          const a = ACTOR[e.actor]
-          const bad = ['tms_rejected', 'tms_no_answer', 'action_conflict', 'action_rejected'].includes(e.type)
-          const d = e.data as { detail?: string; attempts?: number }
-          const found = e.type === 'understood' ? extracted(e.data as Decision['read']) : []
-          return (
-            <li key={e.id} className="relative flex gap-3 pb-3.5 last:pb-0">
-              {i < shown.length - 1 && <span aria-hidden="true" className="bg-line absolute top-6 bottom-0 left-[0.6875rem] w-px" />}
-              <span className={cx('z-10 grid size-6 shrink-0 place-items-center rounded-full', bad ? 'bg-bad-soft text-bad' : a.color)}><a.icon size={13} aria-hidden="true" /></span>
-              <div className="min-w-0 flex-1">
-                <p className="text-ink leading-6"><span className="sr-only">{a.label}: </span>{e.title}</p>
-                {!!found.length && <p className="text-muted text-sm">Found: {found.join(', ')}</p>}
-                {d.detail && <p className="text-muted text-sm break-words">{d.detail}</p>}
-                <p className="text-faint text-xs">{a.label} · {dateTime(e.at)}{(d.attempts ?? 1) > 1 && ` · ${d.attempts} tries`}</p>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
+      {!(who === 'all' ? groups : flat).length && <p className="text-muted py-6 text-center">Nothing recorded yet.</p>}
+      {who !== 'all' ? <ol>{flat.map((e, i) => <Entry key={e.id} e={e} line={i < flat.length - 1} />)}</ol> : (
+        <ol>
+          {[...groups].reverse().map((g, i) => {
+            const line = i < groups.length - 1
+            const text = g.e.type === 'customer_replied' ? quote(g.e) : undefined
+            if (!text) return <Entry key={g.e.id} e={g.e} line={line} />
+            const bad = g.steps.some((x) => BAD.includes(x.type))
+            return (
+              <li key={g.e.id} className="relative flex gap-3 pb-3.5 last:pb-0">
+                {line && <span aria-hidden="true" className="bg-line absolute top-6 bottom-0 left-[0.6875rem] w-px" />}
+                <span className={cx('z-10 grid size-6 shrink-0 place-items-center rounded-full', ACTOR.customer.color)}><UserRound size={13} aria-hidden="true" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-ink line-clamp-3 leading-6 break-words" lang={HTML_LANG[s.language]}><span className="sr-only">Customer: </span>“{text}”</p>
+                  <p className="text-body text-sm">{result(g.e) ?? 'Kept for the person who has the conversation'}</p>
+                  <p className="text-faint text-xs">Customer · <time title={exact(g.e.at)}>{dateTime(g.e.at)}</time></p>
+                  {g.steps.length > 0 && <More className="mt-1" label={<>{g.steps.length} {g.steps.length === 1 ? 'step' : 'steps'}{bad && <span className="text-bad font-normal">, one did not go through</span>}</>}><ol>{g.steps.map((x, j) => <Entry key={x.id} e={x} line={j < g.steps.length - 1} />)}</ol></More>}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
     </>
   )
+}
+
+/** Only what the TMS answered, with the time it answered. */
+function Pincode({ s }: { s: Shipment }) {
+  const p = s.pincode_check
+  if (!p) return <span className="text-muted">Not checked with the TMS yet</span>
+  return <><span className={cx('font-medium', toneText(p.serviceable ? 'ok' : 'bad'))}>Pincode {p.pincode}: TMS says {p.serviceable ? 'serviceable' : 'not serviceable'}</span><span className="text-muted block text-sm">Checked {dateTime(p.at)}</span></>
 }
 
 function ActionDialog({ kind, s, run, busy, onClose }: { kind: 'reattempt' | 'address' | 'prepaid' | 'rto'; s: Shipment; run: Run; busy: boolean; onClose: () => void }) {
@@ -234,6 +314,7 @@ function Summary({ s }: { s: Shipment }) {
   const facts: [string, ReactNode][] = [
     ['Customer', <>{s.name_masked}<span className="text-muted"> · {s.phone_masked}</span></>],
     ['Address', [s.address?.line1, s.address?.landmark && `near ${s.address.landmark}`, s.address?.city, s.address?.pincode].filter(Boolean).join(', ')],
+    ['Pincode', <Pincode key="pin" s={s} />],
     ['Order', <>{s.item}<span className="text-muted"> · {s.brand}</span></>],
     ['Payment', <>{inr(s.amount)}, {s.payment_mode === 'COD' ? 'cash on delivery' : s.outcomes.includes('PREPAID_REQUESTED') ? 'online. Link sent by the TMS, payment not confirmed' : 'prepaid order'}</>],
     ['Courier said', s.remark || 'Nothing recorded'],
@@ -323,7 +404,11 @@ function Journey({ s, open }: { s: Shipment; open: (t: Tab) => void }) {
   const wish = bareYes ? s.decisions.find((d) => d.at < own.at && says(d).some((i) => i !== 'yes')) : undefined
   const read = wish ?? own
   const parts = read ? says(read) : []
-  const quote = wish ? (s.messages.filter((m) => m.sender === 'customer' && m.at <= wish.at).at(-1) ?? last) : last
+  const heard = wish ? (s.messages.filter((m) => m.sender === 'customer' && m.at <= wish.at).at(-1) ?? last) : last
+  // An open complaint stays in front until someone decides it, even when a slot is booked.
+  const complaint = s.dispute?.status === 'open' ? s.dispute : null
+  const quote = (complaint && s.messages.find((m) => m.id === complaint.message_id)) || heard
+  const complained = !!complaint && quote?.id === complaint.message_id
   const r = s.receipts[0]
   const tms: [string, string, Tone | null] = !r
     ? ['Nothing sent yet', s.proposal?.status === 'open' ? 'Waiting for a person to decide' : s.state === 'CONFIRMING_ACTION' ? 'Waiting for a yes' : 'No change without a clear yes', null]
@@ -335,10 +420,10 @@ function Journey({ s, open }: { s: Shipment; open: (t: Tab) => void }) {
   const agreed = s.booking ? slotText(s.booking) : s.pending ? pendingText(s.pending).join('; ') : ''
   const stops: { q: string; a: ReactNode; note: ReactNode; tone: Tone | null; soft?: boolean; tab: Tab }[] = [
     { q: 'Failed', a: REASON[s.reason] ?? s.reason, note: `Attempt ${s.attempt_no}, ${since(s.attempted_at)}`, tone: 'neutral', tab: 'overview' },
-    { q: 'Customer', a: last ? <span lang={HTML_LANG[s.language]}>“{quote!.text}”</span> : 'No reply yet', note: last ? `${LANG[s.language]}, ${since(quote!.at)}${wish ? ', then yes' : ''}` : s.contacted_at ? `First message ${since(s.contacted_at)}` : 'Not contacted yet', tone: last ? 'info' : null, soft: !last, tab: 'timeline' },
+    { q: 'Customer', a: last ? <span lang={HTML_LANG[s.language]}>“{quote!.text}”</span> : 'No reply yet', note: complained ? (s.booking ? `Then agreed ${slotText(s.booking)}` : `Disputes the courier, ${since(quote!.at)}`) : last ? `${LANG[s.language]}, ${since(quote!.at)}${wish ? ', then yes' : ''}` : s.contacted_at ? `First message ${since(s.contacted_at)}` : 'Not contacted yet', tone: complained ? 'warn' : last ? 'info' : null, soft: !last, tab: complained ? 'dispute' : 'timeline' },
     { q: 'Understood', a: parts.length ? parts[0][0].toUpperCase() + parts.join(', ').slice(1) : read ? 'Not understood' : s.opted_out ? 'Stop all messages' : last ? 'Not read by the agent' : 'Nothing to read yet', note: read ? readBy(read.read) : s.opted_out ? 'Final. No one can message again' : last && s.takeover ? `${other ?? 'You'} ${other ? 'has' : 'have'} this conversation` : 'Read when the customer writes', tone: read ? 'info' : null, soft: !read, tab: 'decisions' },
     { q: 'TMS', a: tms[0], note: tms[1], tone: tms[2], soft: !r, tab: 'receipts' },
-    { q: 'Next', a: other ? `With ${other}` : (s.needs_human?.action ?? s.next_action), note: other ? 'Only they can reply' : (s.needs_human?.reason ?? (agreed || (s.takeover ? 'You have this conversation' : 'Nothing for the desk'))), tone: s.needs_human && !other ? 'warn' : null, tab: 'overview' },
+    { q: 'Next', a: s.next_action, note: other ? `With ${other}` : (s.needs_human?.reason ?? (agreed || (s.takeover ? 'You have this conversation' : 'Nothing for the desk'))), tone: s.needs_human || (s.done && complaint) ? 'warn' : null, tab: s.done && complaint ? 'dispute' : 'overview' },
   ]
   const fill: Record<Tone, string> = { neutral: 'border-ink-3 bg-ink-3', info: 'border-info-mark bg-info-mark', ok: 'border-ok-mark bg-ok-mark', warn: 'border-warn-mark bg-warn-mark', bad: 'border-bad-mark bg-bad-mark' }
   return (
@@ -365,6 +450,7 @@ export function Workspace() {
   const { data: s, error, isPending, refetch } = useShipment(awb)
   const { run, busy } = useActions(awb)
   const me = useSession().data?.name
+  const other = s?.takeover && s.takeover.by !== me ? s.takeover.by : null
   const [params] = useSearchParams()
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'overview')
   const panel = useRef<HTMLElement>(null)
@@ -392,8 +478,8 @@ export function Workspace() {
           <span className="text-muted text-sm sm:ml-auto">{s.name_masked}, {s.city} · {s.brand} · {inr(s.amount)} {s.payment_mode === 'COD' ? 'COD' : s.outcomes.includes('PREPAID_REQUESTED') ? 'online' : 'prepaid'}</span>
         </>,
       )}
-      {s.proposal?.status === 'open' && !(s.takeover && s.takeover.by !== me) ? <ProposalBar s={s} run={run} busy={busy} /> : s.needs_human && (!s.takeover || s.takeover.by === me) && (
-        <p role="status" className="bg-warn-soft text-ink flex items-center gap-2 px-4 py-2 sm:px-6"><CircleAlert size={16} className="text-warn shrink-0" aria-hidden="true" /><span><span className="font-semibold">{s.needs_human.reason}.</span> {s.needs_human.action}.</span></p>
+      {s.proposal?.status === 'open' && !(s.takeover && s.takeover.by !== me) ? <ProposalBar s={s} run={run} busy={busy} /> : s.needs_human && (
+        <p role="status" className="bg-warn-soft text-ink flex items-center gap-2 px-4 py-2 sm:px-6"><CircleAlert size={16} className="text-warn shrink-0" aria-hidden="true" /><span><span className="font-semibold">{s.needs_human.reason}.</span> {s.needs_human.action}.{other && ` ${other} has it.`}</span></p>
       )}
       <Journey s={s} open={open} />
       <div className="grid min-h-0 flex-1 xl:grid-cols-[minmax(0,1fr)_27rem]">
@@ -403,7 +489,7 @@ export function Workspace() {
             <Tabs label="Record" value={tab} onChange={setTab} items={[{ key: 'overview', label: 'Overview' }, { key: 'decisions', label: 'Decisions', count: s.decisions.length }, { key: 'receipts', label: 'Receipts', count: s.receipts.length }, { key: 'timeline', label: 'Timeline' }, ...(s.dispute ? [{ key: 'dispute' as const, label: s.dispute.status === 'open' ? 'Dispute' : 'Dispute, decided' }] : [])]} />
           </div>
           <div className="p-5">
-            {tab === 'decisions' ? <Decisions items={s.decisions} /> : tab === 'receipts' ? <Receipts items={s.receipts} /> : tab === 'dispute' && s.dispute ? <DisputePanel s={s} run={run} busy={busy} /> : tab === 'timeline' ? <Timeline events={[...s.timeline].reverse()} /> : <Summary s={s} />}
+            {tab === 'decisions' ? <Decisions items={s.decisions} /> : tab === 'receipts' ? <Receipts items={s.receipts} /> : tab === 'dispute' && s.dispute ? <DisputePanel s={s} run={run} busy={busy} /> : tab === 'timeline' ? <Timeline s={s} /> : <Summary s={s} />}
           </div>
         </section>
       </div>

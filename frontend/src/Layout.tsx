@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, ChartColumn, FlaskConical, Gauge, LayoutList, LogOut, PanelLeftClose, PanelLeftOpen, Search, SlidersHorizontal, TowerControl, TrendingUp } from 'lucide-react'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { ApiError, api, useOverview, useSession, useSystem } from './api'
 import { Command } from './Command'
@@ -28,6 +28,10 @@ export function useHealth(): { key: string; label: string; tone: Tone; text: str
 const REMEMBER = 'rescue-menu'
 const remembered = () => { try { return localStorage.getItem(REMEMBER) === 'small' } catch { return false } }
 
+/** A laptop where the queue and its side panel only fit beside a narrow menu. */
+const tight = matchMedia('(min-width: 80rem) and (max-width: 89.99rem)')
+const watchTight = (f: () => void) => { tight.addEventListener('change', f); return () => tight.removeEventListener('change', f) }
+
 export function Layout() {
   const queries = useQueryClient()
   const { data, error, isPending, refetch } = useSession()
@@ -39,12 +43,17 @@ export function Layout() {
 
 function Desk({ name }: { name: string }) {
   const queries = useQueryClient()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const nav = useRef<HTMLElement>(null)
   const [find, setFind] = useState(false)
-  const [small, setSmall] = useState(remembered)
+  const [chosen, setSmall] = useState(remembered)
+  // The menu steps aside for the side panel. Opening it by hand wins until the panel is closed.
+  const squeezed = useSyncExternalStore(watchTight, () => tight.matches) && pathname === '/queue' && new URLSearchParams(search).has('peek')
+  const [anyway, setAnyway] = useState(false)
+  if (!squeezed && anyway) setAnyway(false)
+  const small = chosen || (squeezed && !anyway)
   const [tip, setTip] = useState<{ text: string; top: number } | null>(null)
-  const toggle = () => { setSmall((v) => { try { localStorage.setItem(REMEMBER, v ? 'wide' : 'small') } catch { /* private window */ } return !v }); setTip(null) }
+  const toggle = () => { setTip(null); if (squeezed && !chosen) return setAnyway((v) => !v); setSmall((v) => { try { localStorage.setItem(REMEMBER, v ? 'wide' : 'small') } catch { /* private window */ } return !v }) }
   const health = useHealth()
   const { data } = useOverview('pilot')
   // On a phone the menu is one row that scrolls: keep the current page in it.
@@ -57,7 +66,7 @@ function Desk({ name }: { name: string }) {
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [])
+  })
   const page = ALL.find((n) => pathname.startsWith(n.to))?.label ?? (pathname.startsWith('/shipments/') ? pathname.split('/')[2] : 'Rescue Desk')
   useEffect(() => { document.title = `${page} · Rescue Desk` }, [page])
   // With only icons left, the name of the one under the pointer or the focus appears beside it.
