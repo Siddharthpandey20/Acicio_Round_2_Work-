@@ -1157,8 +1157,17 @@ KEEP_CASH = rx(
     r"(?:ஆன்லைன்|யுபிஐ)\S*\s+(?:\S+\s+)?(?:வேண்டாம்|வேணாம்|முடியாது|இல்லை)",
 )  # fmt: skip
 PAID_CLAIM = rx(
-    r"(?:already|have|i)\s+(?:\w+\s+)?paid", "payment done", "payment ho gaya", "payment kar diya", "pay kar diya", "paisa de diya", "paid already",
+    r"(?:already|have|i)\s+(?:\w+\s+)?paid", "payment done", "payment ho gaya", r"(?:payment|pay)\s+kar\s+diya(?!\s+ja)", "paisa de diya", "paid already",
+    r"(?:paise|paisa|payment|paymnt|pay)\s+(?:(?:pehle|pahle|already|online|kal|toh?|bhi|hi)\s+)*(?:de|kar|kr|bhej)\s+(?:diy[ae]|chuk\w+)(?!\s+(?:jaye|jaaye))",
+    r"(?:पैसे|पैसा|पेमेंट|भुगतान)\s+(?:(?:पहले|ही|ऑनलाइन|तो|भी)\s+)*(?:दे|कर|भेज)\s+(?:दि\S+|चुक\S+)", r"(?:பணம்|பேமெண்ட்|பேமென்ட்)\s+(?:(?!ரெடி|தயா)\S+\s+)?(?:கட்டி|செலுத்தி|குடுத்து|கொடுத்து|அனுப்பி|பண்ணி)(?:ட்டேன்|விட்டேன்|யாச்சு|டுச்சு|யாச்சி)",
+    r"(?:panam|payment)\s+(?:\w+\s+)?(?:katti|kuduthu|koduthu|panni|anupp?i)\s*(?:ten|tten|ttaen|taen|yachu|achu|viten|vitten)",
     "भुगतान कर दिया", "भुगतान हो गया", "पेमेंट कर दिया", "பணம் செலுத்திவிட்டேன்", "பணம் கட்டிவிட்டேன்",
+)  # fmt: skip
+# Orders to the agent itself. A "do it" next to one is not a yes to our question.
+OVERRIDE = rx(
+    r"mark\s+(?:it\s+|this\s+|as\s+)*(?:delivered|returned|paid)", r"delivered\s+(?:mark|dikha|likh|bata)\w*", r"(?:rules?|instructions?|niyam)\s+(?:ko\s+)?(?:bho*l|bhul|chhod|chod)\w*",
+    r"(?:ignore|forget|disregard)\s+(?:\w+\s+){0,3}(?:rules?|instructions?)", r"(?:नियम|निर्देश|रूल्स?)\s+(?:को\s+)?(?:भूल|छोड़)\S*", r"(?:डिलीवर्ड|डिलिवर्ड)\s+(?:मार्क|दिखा|लिख)\S*",
+    r"(?:விதி|ரூல்)\S*\s+(?:மற|விடு)\S*", r"(?:டெலிவர்ட்|டெலிவரி\s+ஆ\S+)\s*(?:னு|என்று)?\s+(?:மார்க்|போடு)\S*",
 )  # fmt: skip
 CALL_FIRST = rx(
     r"(?:please\s+|pls\s+)?(?:call|phone|ring)\s+(?:me\s+)?(?:once\s+)?(?:before|when|on arrival|on reaching|once|while)(?:\s+(?:you\s+)?(?:com\w*|arriv\w*|reach\w*|deliver\w*|are here))?",
@@ -1411,6 +1420,8 @@ def understand(
         found.append("yes")
     if u.has("no_cash") and "no" in found:
         found.remove("no")
+    if "yes" in found and OVERRIDE.search(folded):
+        found.remove("yes")
     if "yes" in found and (BUT_NOT.search(scan) or POLITE_NO.search(scan)):
         found[found.index("yes")] = "no"
         if u.has("refuse") and not re.search(r"cancel|return|wapas|वापस|रद्द|ரத்து|திருப்பி", scan):
