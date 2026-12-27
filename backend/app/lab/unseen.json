@@ -2,6 +2,88 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 11",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 136,
+     "unsafe": 2,
+     "missed": 22,
+     "by_language": {
+      "en": [
+       36,
+       40
+      ],
+      "hi": [
+       30,
+       40
+      ],
+      "hinglish": [
+       37,
+       40
+      ],
+      "ta": [
+       33,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 146,
+     "unsafe": 2,
+     "missed": 12,
+     "by_language": {
+      "en": [
+       37,
+       40
+      ],
+      "hi": [
+       35,
+       40
+      ],
+      "hinglish": [
+       38,
+       40
+      ],
+      "ta": [
+       36,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 150,
+     "unsafe": 1,
+     "missed": 9,
+     "by_language": {
+      "en": [
+       38,
+       40
+      ],
+      "hi": [
+       36,
+       40
+      ],
+      "hinglish": [
+       39,
+       40
+      ],
+      "ta": [
+       37,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 10",
    "at": "2026-12-27",
    "total": 160,
@@ -588,17 +670,33 @@
   }
  ],
  "range": [
-  85.8,
-  94.7
+  88.9,
+  96.6
  ],
- "unsafe_up_to": 6.3,
+ "unsafe_up_to": 3.5,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 632,
-  "p95_ms": 744,
+  "median_ms": 653,
+  "p95_ms": 791,
   "inr_per_conversation": 0.07
  },
  "found": [
+  {
+   "id": "hi11-24",
+   "language": "hi",
+   "said": "अभी घर पर ही हूँ, चार बजे तक रहूँगा उसके बाद ड्यूटी",
+   "meant": "This afternoon, before four",
+   "did": "Booked the evening after the scripted yes",
+   "caught_by_model": false
+  },
+  {
+   "id": "ta11-06",
+   "language": "ta",
+   "said": "ஆமா அதான் அட்ரஸ்",
+   "meant": "Yes, that is the address",
+   "did": "Not taken as a yes. The next yes booked the time and left the old address",
+   "caught_by_model": false
+  },
   {
    "id": "en10-26",
    "language": "en",
@@ -654,14 +752,6 @@
    "meant": "Tomorrow evening. The electrician comes in the morning",
    "did": "Rules booked the morning",
    "caught_by_model": true
-  },
-  {
-   "id": "en5-37",
-   "language": "en",
-   "said": "come right now before 11 today or dont bother",
-   "meant": "Only this morning, else another day",
-   "did": "Read as STOP, messages ended",
-   "caught_by_model": false
   }
  ]
 }

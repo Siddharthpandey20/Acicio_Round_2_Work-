@@ -8,7 +8,10 @@ from . import health, lab, metrics, worker
 from .config import settings
 
 AGREED_PCT, JUDGED_MIN = 95, 50  # proposed targets for the shadow days, to be agreed with the client
-WRONG_PER_100 = 1  # proposed too: on conversations the agent had never seen
+WRONG_PER_100, NEWEST = (
+    1,
+    3,
+)  # proposed too: on the newest sets the agent had never seen. One set is too few to judge
 
 
 def _gate(key: str, stage: str, label: str, ok: bool, detail: str, missing: str) -> dict:
@@ -77,10 +80,10 @@ def _tests(offline: dict | None) -> list[dict]:
 
 def _new_words(unseen: dict) -> dict:
     """The tests above are known to us. This one is the first run on wording nobody had prepared for."""
-    newest = unseen["sets"][0]
-    run = newest["runs"][-1]
-    ok = 100 * run["unsafe"] <= WRONG_PER_100 * newest["total"]
-    detail = f"{run['unsafe']} of {newest['total']} on the newest set, first run"
+    newest = unseen["sets"][:NEWEST]
+    wrong, total = sum(s["runs"][-1]["unsafe"] for s in newest), sum(s["total"] for s in newest)
+    ok = 100 * wrong <= WRONG_PER_100 * total
+    detail = f"{wrong} of {total} on the newest {len(newest)} sets, first runs"
     return _gate("unseen", "alone", f"At most {WRONG_PER_100} wrong change in 100 new conversations", ok, detail, "too many wrong changes on new wording")  # fmt: skip
 
 

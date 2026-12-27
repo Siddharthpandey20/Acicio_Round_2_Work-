@@ -556,3 +556,77 @@ def test_away_until_a_date_leaves_only_the_days_after_it(text):
     out = lab.simulate([text], "FUTURE_DELIVERY_REQUESTED", "en")
     said = out["replies"][-1][0]
     assert "17" in said and not any(n in said for n in ("14", "15", "16")), said
+
+
+# After unseen set 11: hours in words, how long someone is home, and an address that was given up halfway.
+
+
+@pytest.mark.parametrize(
+    "text, day, slot",
+    [
+        ("tomorrow between one and three", 15, "afternoon"),
+        ("kal barah se pehle", 15, "morning"),
+        ("परसों ढाई बजे", 16, "afternoon"),
+        ("நாளைக்கு அஞ்சரை மணிக்கு", 15, "evening"),
+        ("Thursday once the kids are back, so 4.30 or so", 17, "evening"),
+        ("aaj 4 baje tak ghar pe hu uske baad duty", 14, "afternoon"),
+        ("we sleep in the afternoon, come tomorrow morning", 15, "morning"),
+        ("it takes between two and three days", None, None),
+        ("ek se pehle", None, None),
+    ],
+)
+def test_hours_in_words_and_how_long_they_are_home(text, day, slot):
+    assert when(text) == (day, slot)
+
+
+@pytest.mark.parametrize(
+    "yes",
+    ["ya thats rite", "haan theek hai, cash ready rakhunga", "சரிப்பா அனுப்பு", "ம்ம் ஓகே அனுப்பிடுங்க",
+     "हाँ बेटा भेज देना, भगवान भला करे", "हाँ लिख लीजिए"],
+)  # fmt: skip
+def test_more_ways_to_say_yes_to_a_time(yes):
+    assert booked(["tomorrow evening", yes])[0] == [("15", "evening")]
+
+
+@pytest.mark.parametrize(
+    "no", ["cash ready nahi hai", "cash ready rakhunga agar kal aaya", "haan par cash ready nahi rahega", "அனுப்பாதீங்க", "write it off"]
+)  # fmt: skip
+def test_these_still_are_not_a_yes(no):
+    assert booked(["tomorrow evening", no])[0] == []
+
+
+@pytest.mark.parametrize("yes", ["haan likh lijiye", "சரிப்பா அனுப்பு", "ok cash ready rakhunga"])
+def test_a_return_still_needs_its_own_yes(yes):
+    assert lab.simulate(["cancel it, I do not want it", yes], HOME, "en")["writes"] == []
+
+
+ADDRESS = "Flat 12, MG Road, near City Mall, Pune 411001"
+
+
+def test_a_time_does_not_bring_back_the_address_they_called_wrong():
+    out = lab.simulate([ADDRESS, "no that is wrong", "tomorrow evening", "yes"], "ADDRESS_ISSUE", "en")
+    assert out["writes"] == [] and "full address" in out["replies"][3][0]
+    out = lab.simulate([ADDRESS, "no that is wrong", "tomorrow evening", "come on Thursday"], "ADDRESS_ISSUE", "en")  # fmt: skip
+    assert out["writes"] == [] and out["record"]["needs_human"]
+
+
+def test_the_corrected_address_and_the_time_are_both_written():
+    out = lab.simulate(
+        [ADDRESS, "no that is wrong", "tomorrow evening", "Flat 21, MG Road, near City Mall, Pune 411001", "yes"],
+        "ADDRESS_ISSUE", "en", serves_all=True,
+    )  # fmt: skip
+    assert sorted(out["writes"]) == ["address", "reattempt"]
+    assert out["shipment"]["address"]["line1"].startswith("Flat 21")
+
+
+@pytest.mark.parametrize("keep", ["no, keep the old address", "nahi, purana address hi rehne do", "பழைய அட்ரஸ்லயே அனுப்புங்க"])  # fmt: skip
+def test_they_may_keep_the_old_address(keep):
+    out = lab.simulate([ADDRESS, keep, "tomorrow evening", "yes"], "ADDRESS_ISSUE", "en", serves_all=True)
+    assert out["writes"] == ["reattempt"]
+
+
+@pytest.mark.parametrize(
+    "text", ["the old address is wrong", "purana address galat hai", "you went to the old address", "not the old address"]
+)  # fmt: skip
+def test_the_old_address_named_is_not_the_old_address_kept(text):
+    assert not nlu.understand(text, MONDAY).old_address

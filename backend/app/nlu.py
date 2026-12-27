@@ -37,6 +37,7 @@ class Understanding:
     confirms_number: str | None = None  # "yes, 41 is right": only good for an address that has it
     other_day: bool = False  # another day, and nothing said about the time
     agrees_return: bool = False  # the same for sending the parcel back, which cannot be undone
+    old_address: bool = False  # "leave the old address as it is": no new one is coming
     no_first: bool = False  # opens with a bare "no, ...", which answers our question before anything else
     confidence: float = 0.0
     source: str = "rules"  # rules | llm | both
@@ -541,10 +542,12 @@ BUSY = re.compile(
     r"|(?<!डिलीवरी )(?<!कूरियर )(?<!पार्सल )(?:वाला|वाले|मिस्त्री|प्लंबर)\s+(?:\S+\s+)?(?:आएगा|आयेगा|आएंगे|आ\s+रह\S*)"
     r"|(?<![a-z])(?:meeting|exam|interview|function|wedding|engagement|marriage|shaadi|shadi|appointment|kaam\s+hai|(?:mornings?|evenings?|afternoons?|today|tomorrow|that|it|'s|day)\s+(?:(?:is|are|will\s+be|would\s+be|is\s+going\s+to\s+be|might\s+be|may\s+be|gets?)\s+)?(?:(?:a\s+(?:bit|little)|very|really|quite|too|so|kind\s+of)\s+)?(?:bad|not\s+good|busy|tough|difficult|hard|tricky|impossible|a\s+problem|packed|hectic)(?!\s+to\s+find)"
     r"|(?:pooja|puja|namaz|prayers?|class(?:es)?|coaching|tuition|school|office|duty)\s+(?:hoti|hota|hote|rehti|rehta|rahti|rahta|chalti|chalta|irukk?um?)"
-    r"|mushkil|muskil|mushqil|dikkat\s+(?:hai|hogi|ho))(?![a-z])|(?:पूजा|नमाज|क्लास|कोचिंग|ट्यूशन|स्कूल|ऑफिस|ड्यूटी|आरती|कथा)\s+(?:होती|होता|होते|रहती|रहता|चलती|चलता)|(?:பூஜை|அபிஷேகம்|கிளாஸ்|டியூட்டி)\s+இருக்|(?<!ghar )(?<!ghr )(?<!home )(?<![a-z])(?:pe|par|pr|mein|me)\s+(?:rehte|rehta|rehti|rahte|rahta|rahti|hote|hota|hoti)\s+(?:hain?|h|hu|hun|hoon)(?![a-z])|(?<!घर )(?<!\S)(?:पे|पर|में)\s+(?:रहते|रहता|रहती|होते|होता|होती)\s+(?:हैं|है|हूं|हूँ)|मीटिंग|परीक्षा|काम\s+है|मुश्किल|दिक्कत|வேலை\s+இருக்க|மீட்டிங்|கஷ்டம்|சிரமம்"
+    r"|(?:sleep|nap|sote|soti|sota)|mushkil|muskil|mushqil|dikkat\s+(?:hai|hogi|ho))(?![a-z])|(?:पूजा|नमाज|क्लास|कोचिंग|ट्यूशन|स्कूल|ऑफिस|ड्यूटी|आरती|कथा)\s+(?:होती|होता|होते|रहती|रहता|चलती|चलता)|(?:பூஜை|அபிஷேகம்|கிளாஸ்|டியூட்டி)\s+இருக்|(?<!ghar )(?<!ghr )(?<!home )(?<![a-z])(?:pe|par|pr|mein|me)\s+(?:rehte|rehta|rehti|rahte|rahta|rahti|hote|hota|hoti)\s+(?:hain?|h|hu|hun|hoon)(?![a-z])|(?<!घर )(?<!\S)(?:पे|पर|में)\s+(?:रहते|रहता|रहती|होते|होता|होती)\s+(?:हैं|है|हूं|हूँ)|मीटिंग|परीक्षा|काम\s+है|मुश्किल|दिक्कत|வேலை\s+இருக்க|தூங்கு|தூக்கம்|(?<!\S)(?:सोते|सोता|सोती)(?!\S)|மீட்டிங்|கஷ்டம்|சிரமம்"
 )
 SPOKEN_HOUR = {w: str(n) for n, ws in {1: "ek एक", 2: "do दो", 3: "teen तीन", 4: "char chaar चार", 5: "paanch panch पांच", 6: "chhe che छह छः", 7: "saat सात", 8: "aath आठ", 9: "nau नौ", 10: "das दस", 11: "gyarah ग्यारह", 12: "barah बारह"}.items() for w in ws.split()}  # fmt: skip
 SPOKEN_HOUR |= {fold(w): str(n) for n, ws in {1: "ஒரு", 2: "ரெண்டு இரண்டு", 3: "மூணு மூன்று", 4: "நாலு நான்கு", 5: "அஞ்சு ஐந்து", 6: "ஆறு", 7: "ஏழு", 8: "எட்டு", 9: "ஒன்பது ஒம்போது ஒம்பது", 10: "பத்து", 11: "பதினொரு", 12: "பன்னிரண்டு"}.items() for w in ws.split()}  # fmt: skip
+# Halves have words of their own: "dhai baje", "ரெண்டரை மணி"
+SPOKEN_HOUR |= {fold(w): h for h, ws in {"1:30": "dedh dedhh डेढ ஒன்றரை ஒண்ணரை ஒன்னரை", "2:30": "dhai adhai ढाई अढाई ரெண்டரை இரண்டரை", "3:30": "மூணரை மூன்றரை", "4:30": "நாலரை நான்கரை", "5:30": "அஞ்சரை ஐந்தரை", "6:30": "ஆறரை"}.items() for w in ws.split()}  # fmt: skip
 
 
 _HOUR_WORD = "|".join(sorted(map(re.escape, SPOKEN_HOUR), key=len, reverse=True))
@@ -557,6 +560,9 @@ _BEFORE_HOUR = re.compile(  # "12 baje se pehle", "12 ku munnadi", "4 மணி�
     r"|(?:mani\w*\s+|ku\s+|மணிக்கு\s*|க்கு\s*)(?:munnadi|munnaadi|munadi|munbu|முன்\S*)"
     r"|(?:mani\w*\s+|ku\s+|மணிக்கு\s*|க்கு\s*)(mela|melae|apra?m|appuram|appram|மேல\S*|அப்புறம்|அப்பறம்|பிறகு))(?![a-z\u0900-\u0963])"
 )
+_BARE_BEFORE = re.compile(  # "बारह से पहले", "11 se pehle". Not "ek se pehle", nor a date like the 16th
+    rf"(?<![\w\u0900-\u0bff:.])(?!(?:ek|do|एक|दो|ஒரு)\s)({_HOUR_WORD}|1[0-2]|[1-9])\s+(?:se|से)\s+(?:pehle|pahle|phle|पहले)(?![a-z\u0900-\u0963])"
+)
 # "My wife is home till 12": the time ends there. "I am in the office till 3" ends the wrong time, so it stays.
 _UNTIL = re.compile(
     rf"(?<![\w\u0900-\u0bff:.])({_HOUR_WORD}|1[0-2]|0?[1-9])\s*((?:am|pm)\s*)?(?:(?:baje|bje|बजे)\s*)?(?:tak|तक)(?![a-z\u0900-\u0963])"
@@ -565,6 +571,9 @@ _UNTIL = re.compile(
 _AT_HOME = re.compile(
     r"(?<![a-z])(?:home|available|free|there|in|around|ghar|veet?l\w*|veetla|veettula)(?![a-z])|घर|வீட்"
 )
+_FROM_THEN = re.compile(
+    r"(?<![a-z])(?:after\s+(?:that|it)|(?:and\s+)?then|(?:us|uss)ke\s+ba+d|phir|fir|(?:adhu|athu)k*u?\s*(?:ap+u?ram|mela))(?![a-z])|उसके\s+बाद|फिर|(?:அதுக்கு|அதற்கு)\s*(?:அப்புற\S*|மேல\S*|பிறகு)|அப்புறம்"
+)
 _AWAY = re.compile(
     r"(?<![a-z])(?:office|work|class\w*|college|school|busy|duty|shift|meeting|court|hospital|clinic|exam|shop|not|nahi|nahin|nhi|out|away|sleep\w*)(?![a-z])"
     r"|ऑफिस|दफ्तर|क्लास|कॉलेज|स्कूल|ड्यूटी|मीटिंग|नहीं|दुकान|ஆபீஸ்|ஆஃபீஸ்|வேலை|காலேஜ்|ஸ்கூல்|டூட்டி|இல்ல|மாட்ட"
@@ -572,11 +581,12 @@ _AWAY = re.compile(
 
 
 def _ends_there(m: re.Match) -> str:
-    part = (
-        re.split(r"[.!?।\n,]", m.string[: m.start()])[-1]
-        + " "
-        + re.split(r"[.!?।\n,]", m.string[m.end() :])[0]
-    )
+    head = re.split(r"[.!?।\n,]", m.string[: m.start()])[-1]
+    tail = re.split(r"[.!?।\n,]", m.string[m.end() :])[0]
+    now, *then = _FROM_THEN.split(tail, maxsplit=1)  # "till 4 I am here, after that on duty"
+    part = head + " " + now
+    if then and _AT_HOME.search(then[0]) and not _AWAY.search(then[0]):
+        return m[0]
     english = bool(m[4])
     if _AWAY.search(part) or (english and not _AT_HOME.search(part)):
         return m[0]
@@ -657,6 +667,9 @@ _ENGLISH_HOUR = {w: n for n, w in enumerate("one two three four five six seven e
 _CLOCK_WORDS = re.compile(
     rf"(?<![a-z])(?:(half\s+past|quarter\s+past|quarter\s+to)\s+({'|'.join(_ENGLISH_HOUR)}|1[0-2]|[1-9])|({'|'.join(_ENGLISH_HOUR)})(?=\s+(?:o'?\s?clock|am|pm|thirty|ish)(?![a-z])))(?![a-z\d:])"
 )
+_BETWEEN_WORDS = re.compile(  # "between one and three", "from two to five"
+    rf"(?<![a-z])(between|from)\s+({'|'.join(_ENGLISH_HOUR)})\s+(and|to|till|until)\s+({'|'.join(_ENGLISH_HOUR)})(?![a-z])(?!\s+(?:days?|weeks?|months?|minutes?|hours?|people|times))"
+)
 
 
 # "It finishes at quarter to four and I need half an hour to get home": that hour is not when they are free.
@@ -678,8 +691,11 @@ def _clock(m: re.Match) -> str:
 
 def respell(folded: str) -> str:
     """ "tmorow aftrnoon" -> "tomorrow afternoon". Only the names of days and times are touched."""
+    folded = _BETWEEN_WORDS.sub(
+        lambda m: f"between {_ENGLISH_HOUR[m[2]]} and {_ENGLISH_HOUR[m[4]]} baje", folded
+    )
     folded = _CLOCK_WORDS.sub(_clock, folded)
-    folded = re.sub(r"(?<![\d/:.-])(1[0-2]|[1-9])\s+or\s+so(?![a-z])", r"\1 ish", folded)
+    folded = re.sub(r"(?<![\d/:.-])((?:1[0-2]|[1-9])(?:[.:][0-5]\d)?)\s+or\s+so(?![a-z])", r"\1 ish", folded)
     folded = _NO_VOWELS.sub(lambda m: _VOWELS[m[0]], folded)
     folded = re.sub(r"[\u0900-\u0963]+|[\u0b80-\u0be5]+", lambda m: _by_ear(m.group()), folded)
     folded = re.sub(
@@ -733,6 +749,7 @@ def _in_figures(folded: str) -> str:
         ),
         folded,
     )
+    folded = _BARE_BEFORE.sub(lambda m: f"before {SPOKEN_HOUR.get(m[1], m[1])}", folded)
     folded = _UNTIL.sub(_ends_there, folded)
     folded = _TWO_HOURS.sub(lambda m: f"{SPOKEN_HOUR.get(m[1], m[1])} baje", folded)
     folded = _HOUR_THEN.sub(lambda m: f"{SPOKEN_HOUR[m[1]]} baje", folded)
@@ -1046,7 +1063,7 @@ LANDMARK_WORD = re.compile(fold("landmark|लैंडमार्क|लँड�
 NO_LANDMARK = rx(
     r"no\s+(?:\w+\s+){0,2}landmarks?", r"(?:not|don't|dont|doesn't|without|isn't|isnt)\s+(?:\w+\s+){0,3}landmarks?",
     r"landmarks?\s+(?:\w+\s+)?(?:nahi|nahin|nhi|illai|illa)", r"nothing(?:\s+(?:near\w*|special|famous|here|around))?", "none", "skip",
-    r"(?:landmarks?|लैंडमार्क|लँडमार्क)\s+(?:\S+\s+)?नहीं", r"landmarks?\s+(?:\S+\s+)?இல்ல", r"(?:லேண்ட்மார்க்|அடையாளம்)\s+(?:\S+\s+){0,2}கிடையா", r"(?:ஒண்ணும்|எதுவும்|ஒன்றும்)\s+(?:கிடையா|இல்ல)", r"(?:லேண்ட்மார்க்|அடையாளம்)\s+(?:\S+\s+)?இல்ல",
+    r"(?:landmarks?|लैंडमार्क|लँडमार्क)\s+(?:\S+\s+)?नहीं", r"(?:landmarks?|लैंडमार्क|लँडमार्क)\s+(?:(?:to|toh|bhi|kuch|koi|aisa|khaas|khas|तो|भी|कुछ|कोई|ऐसा|खास)\s+){1,4}(?:nahi|nahin|nhi|नहीं)", r"landmarks?\s+(?:\S+\s+)?இல்ல", r"(?:லேண்ட்மார்க்|அடையாளம்)\s+(?:\S+\s+){0,2}கிடையா", r"(?:ஒண்ணும்|எதுவும்|ஒன்றும்)\s+(?:கிடையா|இல்ல)", r"(?:லேண்ட்மார்க்|அடையாளம்)\s+(?:\S+\s+)?இல்ல",
 )  # fmt: skip
 BARE_NO = re.compile(
     r"^\W*(?:no|nope|nah|na|none|nahi|nahin|nhi|nahi hai|koi nahi|koi nahi hai|kuch nahi|kuch nahi hai|not really|illai|illa|नहीं|नहीं है|कोई नहीं|कुछ नहीं|कुछ नहीं है|இல்லை|எதுவும் இல்லை)\W*$"
@@ -1912,10 +1929,38 @@ def understand(
         found.append("yes")  # "zaroor", "of course": agreement without one of the usual words
     elif "slot" in u.agrees and u.has("wants") and not u.has("yes", "no"):
         found.append("yes")  # "haan bhej do": a yes to the time, and they want the parcel
+    u.old_address = not u.has_address and keeps_address(folded)
+    if u.old_address:
+        found[:] = [i for i in found if i != "change_address"]
     u.other_day = bool(u.date and not u.slot and not any(p.search(scan) for p in SLOT_WORDS.values()))
     u.not_then = not u.slot and _turns_down_a_time(scan, today)
     u.confidence = _confidence(u)
     return u
+
+
+_ADDRESS = r"(?:address|addres|adress|pata|pate|पता|पते|एड्रेस|அட்ரஸ்|முகவரி)\S*"
+OLD_ADDRESS = re.compile(
+    fold(
+        rf"(?:(?<![a-z])(?:old|original|previous|earlier|existing|purana|purane|puraana|pehle\s+wal[ae]|pazhaya|palaya)|पुराना|पुराने|पहले\s+वाला|पहले\s+वाले|பழைய)\s+(?:\S+\s+)?{_ADDRESS}"
+    )
+)
+NO_NEW_ADDRESS = re.compile(
+    fold(
+        rf"(?<![a-z])(?:do\s?n.?t|do\s+not|no\s+need\s+to)\s+change\s+(?:the\s+|my\s+)?{_ADDRESS}|{_ADDRESS}\s+(?:mat|मत)\s+(?:badal|badl|change|बदल)"
+    )
+)
+_NOT_THAT_ONE = re.compile(
+    fold(
+        r"(?<![a-z])(?:came|went|gone|sent|was|were|moved|shifted|gay[aei]|gaye|aaya|aaye|poch\w*|not?|wrong|incorrect|wasn.?t|isn.?t|don.?t|galat|galt|nahi|nahin|nhi|mat|thappu|illa|vendam|change\w*|badal\w*)(?![a-z])|गलत|नहीं|मत|बदल|தப்பு|தவறு|இல்ல|வேண்டா|மாத்த"
+    )
+)
+
+
+def keeps_address(folded: str) -> bool:
+    """ "No, leave the old address": they take back the change of address. "The old address is wrong" does not."""
+    if NO_NEW_ADDRESS.search(folded):
+        return True
+    return any(OLD_ADDRESS.search(c) and not _NOT_THAT_ONE.search(c) for c in re.split(r"[.!?;,।\n]", folded))
 
 
 def _turns_down_a_time(scan: str, today: date) -> bool:

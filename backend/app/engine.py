@@ -669,6 +669,18 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("paid_claim"):
         return _escalate(case, "Customer says they have paid", "Check payment", "paid_claim")
 
+    # "No, leave the old address": the new one is dropped, whatever we asked last.
+    changing = (
+        pending.get("address") or case["flags"].get("address_open") or case["state"] == COLLECTING_ADDRESS
+    )
+    if u.old_address and changing and not pending.get("rto") and not case["booking"] and not u.has("yes"):
+        case["flags"].pop("address_open", None)
+        pending = case["pending"] = {k: v for k, v in pending.items() if k != "address"} or None
+        cases.event(case, "agent", "understood", "The customer keeps the address on file")
+        if not new_info:
+            return _ask_when(case)
+        pending = pending or {}
+
     # "Tomorrow evening will be difficult": that time is off the table, so ask for another.
     if u.not_then and not u.has_address and set(u.intents) <= {"reattempt", "no", "hesitate", "wants"}:
         if (
@@ -793,6 +805,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     ):
         return _ask(case, WAITING, say("q_cod", lang))
     if u.has("change_address"):
+        case["flags"]["address_open"] = 1
         return _ask(case, COLLECTING_ADDRESS, say("ask_address", lang))
     if u.has("charge"):
         rest = _booked_text(case) if case["booking"] else _aside(case)
@@ -916,6 +929,7 @@ def _merge_address(case: dict, u: nlu.Understanding) -> None:
     elif u.bad_pincode:
         draft["bad"] = u.bad_pincode
         draft.pop("pincode", None)
+    case["flags"].pop("address_open", None)
     _merge(case, address=cases.seal(draft))
 
 
@@ -969,6 +983,8 @@ def _change_mind(case: dict, u: nlu.Understanding) -> list[str]:
         case["flags"].pop("denied_order", None)
         return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang, off=case.get("days_off"))))
     state = COLLECTING_ADDRESS if pending.get("address") or u.has("change_address") else COLLECTING_SLOT
+    if state == COLLECTING_ADDRESS:
+        case["flags"]["address_open"] = 1
     question = (
         say("ask_address", lang)
         if state == COLLECTING_ADDRESS
@@ -1146,6 +1162,12 @@ def _advance(case: dict) -> list[str]:
                 ok=True,
                 detail=f"{want['date']}, {slot}",
             )
+        if (asked := case["flags"].get("address_open")) and not pending.get("address"):
+            # They said the address is not right and then only named a time. Never book to the old one quietly.
+            if asked > 1:
+                return _escalate(case, "The address is wrong and the new one is missing", "Call customer")
+            case["flags"]["address_open"] = 2
+            return _ask(case, COLLECTING_ADDRESS, say("ask_address", lang))
 
     return _ask(case, CONFIRMING, f"{note}\n\n{_summary(case)}".strip())
 

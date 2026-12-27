@@ -29,7 +29,9 @@ def proven(source="ops") -> list[dict]:
 
 
 def new_words(wrong: int) -> dict:
-    return {"sets": [{"total": 160, "runs": [{"unsafe": 9}, {"unsafe": wrong}]}]}
+    """The newest set went well. The two before it count as much, older ones do not."""
+    sets = [{"total": 160, "runs": [{"unsafe": 9}, {"unsafe": n}]} for n in (0, wrong, 1, 50)]
+    return {"sets": sets}
 
 
 def missing(offline=PASSED, checks=CHECKS, rows=None, sync=READ, unseen=new_words(1)) -> tuple:  # noqa: B008
@@ -55,7 +57,8 @@ def test_one_wrong_return_or_low_agreement_blocks_it():
 
 
 def test_wrong_changes_on_new_wording_block_it():
-    assert missing(unseen=new_words(2)) == ("shadow", ["too many wrong changes on new wording"])
+    assert missing(unseen=new_words(3))[0] == "alone"
+    assert missing(unseen=new_words(4)) == ("shadow", ["too many wrong changes on new wording"])
 
 
 def test_demo_replies_prove_nothing():

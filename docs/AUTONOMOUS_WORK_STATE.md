@@ -4,10 +4,12 @@ A short log, so that work can continue from the last verified point. Newest firs
 
 | Time (UTC) | Verified point |
 |---|---|
+| 27 Dec 05:19 | Set 11 opened after one sealed run on the live code. Fixed: hours in words, how long someone is home, and a time no longer goes through while an address change is open. 1,359 tests |
+| 27 Dec 05:12 | `7258075` live and verified on both sandbox addresses, call rehearsal included. **Rollback point** |
 | 27 Dec 05:10 | Branch `autonomous-build`: 1,326 tests, 300 of 300 pilot conversations, 79 of 79 hard cases. Fresh Gemini run on sets 3 to 10: 1,390 of 1,400, no wrong change. Readiness now counts wrong changes on new wording, and the agent does not pass that gate |
 | 27 Dec 04:47 | Set 10 opened after one sealed run. Three causes fixed: the day after which day, two pincodes in one message, any time after an hour |
 | 27 Dec 04:34 | Set 9 opened after one sealed run. Fixed: home until an hour, one of two offers, lettered house numbers |
-| 27 Dec, about 04:00 | `8a2eb57` live and verified. **Rollback point** |
+| 27 Dec, about 04:00 | `8a2eb57` live and verified. Older rollback point |
 | 27 Dec 03:54 | `8b086aa` live and verified on both sandbox addresses. Four recorded model runs without a wrong change. Pages retry when AWS turns a request away. Older rollback point |
 | 27 Dec 03:36 | `7cbb311` live and verified on both sandbox addresses, call rehearsal included. A rerun with the real model found one more wrong change (a time the customer had ruled out). Fixed in `0239c20` with tests |
 | 27 Dec 03:27 | `16e0248` live and verified: 13 of 13 on both sandbox addresses, 13 of 13 signed-in checks. Unseen set 6 first run: 132 of 160 with Gemini, no wrong change |
@@ -29,9 +31,10 @@ Right / wrong / missed. "Sealed" means committed unopened and played once.
 | 8 (160), sealed | Live release and new build, both with Gemini | 117 / 2 / 41 | 129 / 3 / 28 |
 | 9 (160), sealed | same | 139 / 4 / 17 | 145 / 3 / 12 |
 | 10 (160), sealed | same | 131 / 4 / 25 | 146 / 4 / 10 |
+| 11 (160), sealed | same, the new build being the live release | 136 / 2 / 22 | 150 / 1 / 9 |
 | AWS, 120 requests | 60 at once, then 25 at once | 25 refused | none refused |
 
-All ten sets are opened now. The next honest number needs a new one.
+All eleven sets are opened now. The next honest number needs a new one.
 
 **Next:** nothing is half done. Useful later: native speakers review the Hindi and Tamil, a load test against a TMS that allows it, single sign-on.
 

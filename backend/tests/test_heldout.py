@@ -150,6 +150,13 @@ def test_set_ten_writes_only_what_was_agreed():
     assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 159, r
 
 
+def test_set_eleven_writes_only_what_was_agreed():
+    # First contact, sealed until it was played, with the model: 136/160 and 2 wrong on the release before,
+    # 150/160 and 1 wrong on the live release. The wrong one was "home until four" heard as the evening.
+    r = run("set11.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 159, r
+
+
 def test_the_published_first_runs_add_up():
     for one in lab.unseen()["sets"]:
         assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))

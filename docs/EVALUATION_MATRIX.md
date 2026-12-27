@@ -13,10 +13,10 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 
 | Name | Command | Result |
 |---|---|---|
-| Tests | `cd backend && pytest -q` | 1,326 passed, 1 skipped |
+| Tests | `cd backend && pytest -q` | 1,359 passed, 1 skipped |
 | Live check | `python scripts/live_check.py --app <live URL>`, in each deployment | 13 of 13 conversations. Every result is read back from the official TMS sandbox |
 | Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
-| Unseen conversations | `python scripts/evaluate.py set10.jsonl --model` | Newest set, first run: 146 of 160 right, 4 wrong changes, 10 asked again. See M3 |
+| Unseen conversations | `python scripts/evaluate.py set11.jsonl --model` | Newest set, first run: 150 of 160 right, 1 wrong change, 9 not finished. See M3 |
 | Pilot replay | `python scripts/lab_run.py …` | 300 of 300, no double booking, no write without a key. Simulated TMS with 10% failed calls and 10% lost answers |
 | Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 16 to 18 right depending on the run, rules alone 12. Median 0.7 s |
 | Browser | Playwright on a local copy | Every page at 1440, 1280 and 390 wide: no sideways scrolling, no console errors |
@@ -96,7 +96,7 @@ Backend: `backend/app/nlu.py` (rules), `llm.py` and `reader.py` (model, merge), 
 
 ### Conversations the agent had never seen
 
-Ten sets, 1,611 conversations, were written by a separate AI tester without access to the code or earlier cases. Each was run once **before** any fix. The same table is in the app: Agent Lab, "Unseen conversations".
+Eleven sets, 1,771 conversations, were written by a separate AI tester without access to the code or earlier cases. Each was run once **before** any fix. The same table is in the app: Agent Lab, "Unseen conversations".
 
 | | Reader | English | Hindi | Hinglish | Tamil | Right | Wrong change | Missed |
 |---|---|---|---|---|---|---|---|---|
@@ -115,27 +115,32 @@ Ten sets, 1,611 conversations, were written by a separate AI tester without acce
 | | Rules and Gemini | 34/40 | 31/40 | 36/40 | 28/40 | 129 of 160 (81%) | 3 | 28 |
 | Set 9 | Rules | 36/40 | 36/40 | 37/40 | 34/40 | 143 of 160 (89%) | 3 | 14 |
 | | Rules and Gemini | 36/40 | 36/40 | 37/40 | 36/40 | 145 of 160 (91%) | 3 | 12 |
-| **Set 10** | Rules | 35/40 | 29/40 | 36/40 | 37/40 | 137 of 160 (86%) | 6 | 17 |
-| | **Rules and Gemini** | 37/40 | 35/40 | 36/40 | 38/40 | **146 of 160 (91%)** | **4** | 10 |
+| Set 10 | Rules | 35/40 | 29/40 | 36/40 | 37/40 | 137 of 160 (86%) | 6 | 17 |
+| | Rules and Gemini | 37/40 | 35/40 | 36/40 | 38/40 | 146 of 160 (91%) | 4 | 10 |
+| **Set 11** | Rules | 37/40 | 35/40 | 38/40 | 36/40 | 146 of 160 (91%) | 2 | 12 |
+| | **Rules and Gemini** | 38/40 | 36/40 | 39/40 | 37/40 | **150 of 160 (94%)** | **1** | 9 |
 
-**Is the new build better than the one before?** Sets 8, 9 and 10 were committed unopened and played once through both builds, with Gemini:
+**Is the new build better than the one before?** Sets 8 to 11 were committed unopened and played once through both builds, with Gemini. The new build had learned from every earlier set, never from the one it played:
 
 | | Release before (`8a2eb57`) | New build | Wrong, before and after |
 |---|---|---|---|
 | Set 8 | 117 | 129 | 2, 3 |
 | Set 9 | 139 | 145 | 4, 3 |
 | Set 10 | 131 | 146 | 4, 4 |
-| Together | 387 of 480 (81%) | **420 of 480 (88%)** | 10, 10 |
+| Set 11 | 136 | 150 | 2, 1 |
+| Together | 523 of 640 (82%) | **570 of 640 (89%)** | 12, 11 |
 
-So it understands more people, and the rate of wrong changes stayed at about 2 in 100.
+So it understands more people, and the rate of wrong changes stayed at about 2 in 100. Set 11 alone looks better, but one set is too small to prove that.
 
-How to read it: about nine in ten new conversations end in exactly the agreed change (sets 9 and 10 together 291 of 320, 95% range 87% to 94%). Seven of those 320 ended in a wrong change, so the true rate could be up to 4.4%. Each of the seven was read back to the customer first ("Tuesday, 15 Dec, morning. Is this correct?"), and the tester's script answered yes without reading it. A real customer may notice. We have not measured that, so we count all seven as wrong. This rate is the reason the pilot starts in shadow, where a person makes every change.
+How to read it: about nine in ten new conversations end in exactly the agreed change (sets 9 to 11 together 441 of 480, 95% range 89% to 94%). Eight of those 480 ended in a wrong change, so the true rate could be up to 3.3%. Each of the eight was read back to the customer first ("Tuesday, 15 Dec, morning. Is this correct?"), and the tester's script answered yes without reading it. A real customer may notice. We have not measured that, so we count all eight as wrong. This rate is the reason the pilot starts in shadow, where a person makes every change.
+
+"Missed" is not always harmless. In one conversation of set 11 (`ta11-06`) the yes to a new address was not understood, and the next yes booked the time to the old address. Since then a time alone no longer goes through while an address change is open: the agent asks for the address once more, then a person takes over.
 
 Afterwards the defects are fixed and each set becomes a regression test (`backend/tests/test_heldout.py`), which no longer measures unseen accuracy. Two cases stay different on purpose: 4 pm counts as evening for us, and a bare "yes, send it" to a return is asked again. No customer and no native speaker wrote these sets.
 
 After the fixes, sets 3 to 10 were played again with fresh Gemini answers: 1,390 of 1,400 right, no wrong change, 10 asked again (27 December, commit `0237ad5`). That is a regression result, not a forecast. Earlier reruns did find a wrong change twice, because the model's answers vary: a time the customer had ruled out, and an address they had just turned down. Both are now impossible by rule and tested (`test_wording.py`).
 
-Gemini on set 10: median 632 ms, 744 ms at 95%, about ₹0.07 per conversation at list price.
+Gemini on set 11: median 653 ms, 791 ms at 95%, about ₹0.07 per conversation at list price.
 
 The model cannot release a write. 60 conversations with a model that answers at random check exactly that (`test_random_model.py`).
 
