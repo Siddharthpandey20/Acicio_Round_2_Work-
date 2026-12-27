@@ -1140,6 +1140,7 @@ _GONE = re.compile(
 
 def turned_down(folded: str, today: date) -> tuple[set[date], set[str]]:
     """The days and times of day the customer said no to, in any part of the message."""
+    folded = _NOT_WANTED_THEN.sub("not ", folded)
     folded = _in_figures(respell(NOT_A_TIME.sub(" ", ASKS_THE_DATE.sub(" ", I_MEANT.sub(" ", folded)))))
     folded, event = _before_that(folded, today)
     days, times = set(event), set()
@@ -1801,6 +1802,7 @@ OPT_OUT = rx(
     # "Take my number off". Not "hata ke naya number daalo", which changes it
     r"(?:mera|mere|hamara|my|phone|mobile|is|yeh|ye)\s+(?:phone\s+|mobile\s+)?(?:number|no|nambar)\s+(?:\S+\s+){0,2}?(?:hata|hatao|hataiye|delete|remove|nikal|nikaal)\w*(?:\s+(?:do|dijiye|dijie|dena|karo|kar\s+do|kijiye))?(?!\s+(?:aur|ke|kar|naya|new|dusra))",
     r"नंबर\s+(?:\S+\s+){0,2}?(?:हटा|हटाओ|हटाइए|डिलीट|निकाल)\S*(?:\s+(?:दो|दीजिए|देना|करो|कर\s+दो))?(?!\s+(?:और|के|कर|नया|दूसरा))",
+    r"mat\s+(?:bhej\w*|kar\w*)\s+(?:mujhe\s+)?(?:message|msg|sms|massage)\w*(?:\s+ab)?", r"मत\s+(?:भेज\S*|कर\S*)\s+(?:मुझे\s+)?(?:मैसेज|मेसेज|संदेश)",
     r"(?:aage|aaj|ab)\s+se\s+(?:\S+\s+){0,5}(?:message|msg|sms|massage|call)\w*\s+(?:na|nahi|mat)\s+(?:aa\w*|bhej\w*|kar\w*)", r"(?:आगे|आज|अब)\s+से\s+(?:\S+\s+){0,5}(?:मैसेज|मेसेज|संदेश|कॉल|फोन)\s+(?:न|ना|नहीं|मत)\s+(?:आ\S*|भेज\S*|कर\S*)",
     r"(?:இனி|இனிமே|இனிமேல்|ini|inime|inimel)\s+(?:\S+\s+){0,2}?(?:அனுப்ப\s*(?:வேண்டாம்|வேணாம்|ாதீ\S*)|அனுப்பாதீ\S*|anuppa?\s*(?:vendam|venam)|anupp?ath?ee?nga)",
     r"(?:நம்பர்?|நம்பரை?|நம்பர)\s+(?:\S+\s+){0,2}?(?:எடுத்துடுங்க|எடுத்திடுங்க|எடுத்துருங்க|எடுத்து\s+விடுங்க|நீக்கு\S*|நீக்கிடுங்க|டெலிட்\s+பண்ணு\S*)",
@@ -1920,6 +1922,8 @@ KEEP = rx(
 )  # fmt: skip
 # "Return" and "wapas" that are not about this parcel going back.
 OTHER_RETURN = rx(
+    r"(?:will|can|could|does|is|did)\s+(?:he|she|they|(?:the\s+|your\s+)?(?:delivery\s+)?(?:boy|guy|rider|man|person|courier|agent))\s+(?:be\s+)?return(?:ing)?(?!\s+(?:it|the|this|that|my))",
+    r"return(?:ing)?\s+(?:my\s+|the\s+)?(?:money|cash|paisa|paise)",
     r"return\s+(?:my\s+)?(?:call|gift)\w*", r"(?:wapas|wapis|vapas)\s+(?:call|phone)(?:\s+kar\w*)?", r"(?:cancel|return)\s+(?:ho\s+gaya|kar\s+diya|kiya|hua)(?:\s+\w+){0,2}", r"in\s+time", r"(?:राइडर|कूरियर)\s+को\s+वापस\s+\S+", r"(?:cancel\w*)\s+in\s+time",
     r"(?:got|was|been|marked|mark|status|shows?|showing)\s+(?:it\s+)?(?:as\s+)?(?:cancel\w*|return\w*|rto|refused)(?:\s+by\s+mistake)?", r"(?:goes|going|gone)\s+(?:to\s+)?(?:return|rto)", r"rider\s+refused\s+\w+", r"not\s+interested\s+in\s+wait\w*",
     r"return\s+(?:free|the\s+(?:rider|call))\w*", r"if\s+.{0,40}\b(?:return|cancel)\w*", r"(?:wapas|वापस)\s+(?:se\s+)?(?:bhejo|भेजो|delivery|deliver)(?:\s+(?:mera|मेरा)\s+\S+|\s+kar\w*)", r"(?:mujhe|मुझे)\s+(?:wapas|वापस)\s+\S+", r"wapas\s+se\s+\w+", r"(?:wapas|वापस)\s+(?:le\s+ga\w+|chala\s+ga\w+|चला\s+ग\S+|ले\s+ग\S+)",
@@ -2341,7 +2345,7 @@ def understand(
                 scan = scan.replace(fold(piece), " ")
     if u.line1 or u.swap:
         scan = re.sub(r"\d+", " ", scan)
-    scan, folded = key_words(unswap(scan)), key_words(unswap(folded))
+    scan, folded = (_NOT_WANTED_THEN.sub("not ", key_words(unswap(x))) for x in (scan, folded))
     elsewhere = not u.has_address and NEW_PLACE.search(folded)
 
     days = _DATE_ALONE.sub(  # "16 theek hai" about house number 16
@@ -2374,6 +2378,8 @@ def understand(
         if name not in found and pattern.search(scan):
             found.append(name)
     _resolve_overlaps(u, scan)
+    if u.has("prepaid") and _back_to_cash(folded):
+        found[:] = [i for i in found if i not in ("prepaid", "keep_cash")] + ["keep_cash"]
     if _BOTHERED.search(scan) and not (u.date or u.slot or u.has_address or u.has("abuse")):
         found[:] = ["maybe_stop"]
     if (CHARGE.search(folded) or u.has("charge")) and not u.has("no_cash", "paid_claim"):
@@ -2541,6 +2547,40 @@ NO_CHARGE = re.compile(  # "paisa extra to nahi lagega na": a question about the
 )
 
 
+# "நாளைக்கு வேண்டாம்", "kal nahi chahiye": the no stands right behind a day or a time, so it is about that time. So is "call vendam".
+_THAT_TIME_NO = re.compile(
+    r"(?<!\w)(?:calls?|கால்|naala?ik\w*|naalai|nalai\w*|inn?aik\w*|indr?u|ippo\w*|kaala?i\w*|madhiya\w*|maalai\w*|kal|aaj|abhi|parso|subah|dopahar|shaam|sham"
+    r"|(?:som|mangal|budh|guru|shukra|shani|ravi)\s?[vw]aa?r|நாள\S*|இன்னை\S*|இன்னிக்கு\S*|இன்று\S*|இப்போ\S*|காலை\S*|மதிய\S*|மாலை\S*|சாயந்\S*"
+    r"|(?:திங்கள்|செவ்வாய்|புதன்|வியாழன்|வெள்ளி|சனி|ஞாயிறு)\S*|कल|आज|अभी|परसों|सुबह|दोपहर|शाम|(?:सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार)"
+    r"(?:\s+(?:ko|को|mujhe|मुझे|enak\w*|எனக்கு))?\s+(?:vendaa?m?|venaa?m|வேண்டாம்|வேணாம்|வேண்டாங்க|(?:nahi|nahin|nhi|नहीं)\s+(?:chahiye|चाहिए|चाहिये))(?!\w)"
+)
+# "Can I pay online? No wait, I will pay cash." The last word counts when they take the first one back.
+_BACK_TO_CASH = re.compile(
+    r"(?:online|upi|gpay|prepaid|ऑनलाइन|यूपीआई|ஆன்லைன்|யுபிஐ).*(?<!\w)(?:no|nah|wait|actually|leave\s+it|nahi|nhi|rehne|chhodo|chalo|नहीं|रहने|छोड़ो|चलो|illa|vendam|இல்ல|வேண்டாம்)(?!\w)(.*)$"
+)
+_ONLINE = re.compile(r"online|upi|gpay|prepaid|link|ऑनलाइन|यूपीआई|ஆன்லைன்|யுபிஐ")
+_CASH_IS_FINE = re.compile(
+    r"(?<![a-z])cash\s+(?:is|will\s+be|works?)\s*(?:fine|ok|okay|good|better)?(?![a-z])"
+)
+
+
+_CANNOT = re.compile(r"(?<![a-z])(?:can'?t|cannot|won'?t|don'?t|not)(?![a-z])")
+
+
+def _back_to_cash(folded: str) -> bool:
+    m = _BACK_TO_CASH.search(folded)
+    if not m or _ONLINE.search(m[1]) or _CANNOT.search(m[1]) or NOT_CASH.search(m[1]) or NO_CASH.search(m[1]):
+        return False
+    return bool(KEEP_CASH.search(m[1]) or _CASH_IS_FINE.search(m[1]))
+
+
+# "I don't want it tomorrow" turns down tomorrow, as "not tomorrow" does.
+_NOT_WANTED_THEN = re.compile(
+    r"(?<![a-z])(?:don'?t|do\s+not)\s+(?:want|need)\s+(?:(?:it|this|that|the\s+(?:parcel|order|delivery)|delivery)\s+)?(?:(?:on|in|for|by|the)\s+)*"
+    r"(?=(?:today|tomorrow|day\s+after|(?:mon|tues?|wednes|thurs?|fri|satur|sun)day|morning|afternoon|evening|night)(?![a-z]))"
+)
+
+
 def _resolve_overlaps(u: Understanding, scan: str) -> None:
     found = u.intents
 
@@ -2568,6 +2608,8 @@ def _resolve_overlaps(u: Understanding, scan: str) -> None:
         and (u.date or u.slot)
         and not re.search(r"cancel|return|wapas|wapis|वापस|रद्द|ரத்து|திருப்பி", scan)
     ):
+        drop("refuse")
+    if u.has("refuse") and _THAT_TIME_NO.search(scan) and not REFUSE.search(_THAT_TIME_NO.sub(" ", scan)):
         drop("refuse")
     if u.has("refuse") and u.has("prepaid") and not SENDS_BACK.search(scan):
         drop("refuse")  # nobody pays online for a parcel they turn down: the "nahi chahiye" is about the cash

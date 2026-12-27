@@ -4,6 +4,7 @@ A short log, so that work can continue from the last verified point. Newest firs
 
 | Time (UTC) | Verified point |
 |---|---|
+| 27 Dec 11:55 | Probing with 75 new sentences found five defects, all fixed: "not tomorrow" in Tamil and Hindi offered as a return, "when will he return?" too, "mat bhejo message" not taken as STOP, cash after taking online back, "I don't want it tomorrow" read as tomorrow. Sets 3 and 7 to 17 with recorded Gemini answers unchanged: 1,957 of 1,976, no wrong change |
 | 27 Dec 11:50 | `5e895f6` live and verified: 13 of 13 on both sandbox addresses, all signed-in desk checks, seven former failure cases and four pincode corrections read back from the TMS. 1,724 tests. **Rollback point** |
 | 27 Dec 11:12 | Fresh Gemini run on sets 3 and 7 to 17, code of `f98b975`: 1,957 of 1,976, no wrong change, 19 missed. 209 of 209 planted wrong changes stopped. 300 of 300 pilot conversations, 79 of 79 hard cases, 1,723 tests |
 | 27 Dec 11:03 | Set 17 opened after one sealed run: 112 of 120, none wrong, the same as the live release |
