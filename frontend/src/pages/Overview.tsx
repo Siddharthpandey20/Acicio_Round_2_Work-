@@ -6,7 +6,7 @@ import { api, useOverview, useSession, type Overview as Data, type QueuePage, ty
 import { Bar, Funnel, type Fill } from '../charts'
 import { REASON, ago, inr, minutes, num } from '../labels'
 import { useHealth } from '../Layout'
-import { ScopePicker, StateOf, slotText, stages } from '../parts'
+import { ScopePicker, StateOf, courierRun, slotText, stages } from '../parts'
 import { Empty, Failed, Hint, PageHead, Panel, Segmented, Skeleton, Synthetic, Tag, cx, toneFill } from '../ui'
 
 const link = 'text-ink inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap hover:underline'
@@ -15,11 +15,12 @@ const link = 'text-ink inline-flex items-center gap-1 text-sm font-medium whites
 function Metrics({ d, scope }: { d: Data; scope: Scope }) {
   const s = scope === 'pilot' ? '' : `&scope=${scope}`
   const cost = d.cost.per_fix_inr
+  const booked = d.booked_rate ?? (d.contacted ? Math.round((1000 * d.reattempts_booked) / d.contacted) / 10 : 0)
   const cells: { label: string; estimate?: boolean; value: string; note: string; to: string; part: number | null; tone: Fill; soft?: boolean; hint: string }[] = [
     { label: 'Contacted', value: num(d.contacted), note: `of ${num(d.total)} failed`, part: d.total ? d.contacted / d.total : 0, tone: 'ink', to: `/queue?view=contacted${s}`, hint: 'Failed deliveries that got our first message.' },
     { label: 'Resolved', value: num(d.fixed), note: d.contacted ? `${d.fix_rate_of_replied ?? 0}% of replied` : 'Nobody contacted yet', part: d.contacted ? d.fixed / d.contacted : 0, tone: 'ok', to: `/queue?view=resolved${s}`, hint: `A new slot is booked in the TMS and nothing is left for the desk. Not a delivery yet. ${d.fix_rate_of_contacted ?? 0}% of everyone contacted.` },
-    { label: 'Rescued', value: d.rescued_rate === null ? 'Not measurable yet' : `${d.rescued_rate}%`, note: d.rescued_rate === null ? 'TMS has reported no delivery' : `${num(d.delivered)} of ${num(d.contacted)} contacted`, part: d.rescued_rate === null ? null : d.rescued_rate / 100, tone: 'ok', soft: d.rescued_rate === null, to: `/queue?view=delivered${s}`, hint: 'Contacted parcels that the TMS later reports as delivered. We never guess it from a booking.' },
-    { label: 'Time to resolve', value: d.median_resolve_min === null ? 'None yet' : minutes(d.median_resolve_min), note: 'median · target 2 h', part: d.median_resolve_min === null ? null : Math.min(1, d.median_resolve_min / 120), tone: d.median_resolve_min !== null && d.median_resolve_min > 120 ? 'warn' : 'ok', to: '/analytics', hint: 'From our first message until the TMS accepts the change.' },
+    { label: 'Rescued', value: d.rescued_rate === null ? 'Not measurable yet' : `${d.rescued_rate}%`, note: d.rescued_rate === null ? `Re-attempts booked: ${num(d.reattempts_booked)} (${booked}% of contacted). Delivery not confirmed yet.` : `${num(d.delivered)} of ${num(d.contacted)} contacted`, part: d.rescued_rate === null ? null : d.rescued_rate / 100, tone: 'ok', soft: d.rescued_rate === null, to: `/queue?view=delivered${s}`, hint: 'Contacted parcels that the TMS later reports as delivered. We never guess it from a booking.' },
+    { label: 'Time to resolve', value: d.median_resolve_min === null ? 'None yet' : minutes(d.median_resolve_min), note: `median · target 2 h${d.backlog_resolve_min == null ? '' : ` · from the failed attempt: ${minutes(d.backlog_resolve_min)}`}`, part: d.median_resolve_min === null ? null : Math.min(1, d.median_resolve_min / 120), tone: d.median_resolve_min !== null && d.median_resolve_min > 120 ? 'warn' : 'ok', to: '/analytics', hint: 'From our first message until the TMS accepts the change.' },
     { label: 'Cost per change', estimate: true, value: cost === null ? 'None yet' : inr(cost), note: `messages and model · limit ${inr(d.cost.target_inr)}`, part: cost === null ? null : Math.min(1, cost / d.cost.target_inr), tone: cost !== null && cost > d.cost.target_inr ? 'warn' : 'ok', to: '/analytics', hint: 'For each change the TMS accepted, at an assumed price per message. Desk time is not in it. The cost per delivered parcel is not known until the TMS reports deliveries.' },
   ]
   return (
@@ -49,7 +50,7 @@ function Attention({ scope, d }: { scope: Scope; d: Data }) {
           {data.rows.map((r) => (
             <li key={r.awb}><Link to={`/shipments/${r.awb}`} className="hover:bg-canvas grid grid-cols-[4px_minmax(0,1fr)_auto] items-center gap-3 rounded px-2 py-2">
               <span aria-hidden="true" className={cx('h-9 rounded-full', r.priority.level === 'high' ? 'bg-bad-mark' : 'bg-warn-mark')} />
-              <span className="min-w-0"><span className="text-ink block truncate font-medium">{r.needs_human?.reason ?? r.next_action}</span><span className="text-muted block truncate text-sm">{r.name_masked}, {r.city}{r.takeover && ` · with ${r.takeover.by === me ? 'you' : r.takeover.by}`}</span></span>
+              <span className="min-w-0"><span className="text-ink block truncate font-medium">{r.needs_human?.reason ?? r.next_action}</span><span className="text-muted block truncate text-sm">{r.call_again_at && `${r.next_action} · `}{r.name_masked}, {r.city}{r.takeover && ` · with ${r.takeover.by === me ? 'you' : r.takeover.by}`}</span></span>
               <span className="text-muted text-sm">{ago(r.needs_human?.at ?? r.takeover?.at ?? null)}</span>
             </Link></li>
           ))}
@@ -70,7 +71,7 @@ function Preview({ scope }: { scope: Scope }) {
     queryFn: () => api<QueuePage>(`/ops/shipments?${which === 'replies' ? 'view=all&replied=true&sort=activity' : 'view=open'}&per_page=6&scope=${scope}`),
     refetchInterval: 10_000,
   })
-  const next = (r: Row) => (r.booking && r.done && !r.dispute_open ? `Booked ${slotText(r.booking)}` : r.next_action)
+  const next = (r: Row) => (r.booking && r.done && !r.dispute_open ? `${r.hub_booking ? 'Moved with the hub to' : 'Booked'} ${slotText(courierRun(r)!)}` : r.next_action)
   return (
     <Panel title="Queue" action={<span className="flex items-center gap-4"><Segmented label="Queue preview" value={which} onChange={setWhich} items={[{ key: 'replies', label: 'Latest replies' }, { key: 'priority', label: 'Top priority' }]} /><Link to={which === 'replies' ? `/queue?view=all&replied=true&sort=activity${s}` : `/queue?view=open${s}`} className={cx(link, 'max-sm:hidden')}>Open queue <ArrowRight size={14} /></Link></span>}>
       {!data ? <Skeleton className="h-60" /> : !data.rows.length ? <Empty title="No customer has replied yet" /> : (
@@ -100,7 +101,7 @@ function Health({ d }: { d: Data }) {
       <h2 className="sign mb-2 text-lg">System</h2>
       <dl className="divide-line divide-y text-sm">
         {health.map((h) => <div key={h.key} className="flex items-center justify-between gap-3 py-2"><dt className="text-ink flex items-center gap-2"><span aria-hidden="true" className={cx('size-2 rounded-full', toneFill(h.tone))} />{h.label}</dt><dd className="text-muted text-right">{h.text}</dd></div>)}
-        <div className="flex justify-between gap-3 py-2"><dt className="text-ink">First message after</dt><dd className="text-muted">{minutes(d.median_first_contact_min).toLowerCase()} (median)</dd></div>
+        <div className="flex justify-between gap-3 py-2"><dt className="text-ink whitespace-nowrap">First message</dt><dd className="text-muted text-right">{minutes(d.median_first_contact_min).toLowerCase()} (median){d.backlog_first_contact_min != null && <span className="block text-xs">from the failed attempt: {minutes(d.backlog_first_contact_min)}</span>}</dd></div>
         <div className="flex justify-between gap-3 py-2"><dt className="text-ink">Returns confirmed</dt><dd><Link to="/queue?view=returned" className="text-ink font-medium hover:underline">{num(d.rto_confirmed)}</Link></dd></div>
         <div className="flex justify-between gap-3 py-2"><dt className="text-ink">Asked us to stop</dt><dd><Link to="/queue?view=all&state=OPTED_OUT" className="text-ink font-medium hover:underline">{num(d.opted_out)}</Link></dd></div>
       </dl>

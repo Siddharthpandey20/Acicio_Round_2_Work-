@@ -52,7 +52,7 @@ export default function Landing() {
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link reloadDocument to="/demo" className={cx(buttonClass('sign'), 'h-12 px-6 text-lg')}>Explore demo <ArrowRight size={18} /></Link>
               <Link to="/overview" className="inline-flex h-12 items-center rounded-md border border-white/30 px-6 text-lg font-medium transition-colors hover:border-white">{desk}</Link>
-              <span className="text-sm text-white/65 max-sm:w-full sm:ml-2">No account needed. Synthetic data.</span>
+              <span className="text-sm text-white/65 max-sm:w-full sm:ml-2">The demo needs no account. The desk needs a passcode.</span>
             </div>
           </div>
           <div className="relative mt-12 sm:mt-14">

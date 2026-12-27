@@ -45,6 +45,12 @@ export interface Row {
   done: boolean
   /** When the customer wrote the message nobody has answered. */
   waiting_since: string | null
+  /** What the last operator left for the next one. */
+  desk_note?: { text: string; by: string; at: string } | null
+  /** Until then the case waits at the bottom of the desk queue. */
+  call_again_at?: string | null
+  /** The run as the courier hub moved it, noted by a person. The TMS still shows its own day. */
+  hub_booking?: { date: string; slot: Slot; by: string; at: string } | null
   dispute_open: boolean
 }
 
@@ -171,10 +177,15 @@ export interface Overview {
   delivered: number
   delivery_known: number
   rescued_rate: number | null
+  /** Booked re-attempts as a share of contacted. Not deliveries. */
+  booked_rate?: number | null
   since: string | null
   rto_confirmed: number
   median_resolve_min: number | null
   median_first_contact_min: number | null
+  /** The same medians counted from the courier's failed attempt. */
+  backlog_first_contact_min?: number | null
+  backlog_resolve_min?: number | null
   contacted_in_30_min: number | null
   replayed: number
   median_first_reply_min: number | null
@@ -211,6 +222,8 @@ export interface QueuePage {
   counts: Record<string, number>
   brands: string[]
   owners: string[]
+  /** The exact AWB asked for, when it is in another list than the one shown. */
+  elsewhere?: { awb: string; source: Row['source'] }[]
 }
 
 export interface EvalReport {
@@ -296,6 +309,18 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
     throw new ApiError(res.status, typeof body?.detail === 'string' ? body.detail : res.status === 429 ? 'The server is busy. Try again in a moment.' : 'Something went wrong. Try again.')
   }
   return body as T
+}
+
+/** A number typed into a search. It is sent in the body and never put in the address or in storage. */
+export const isNumber = (text: string) => /^\s*\+?[\d\s()-]+$/.test(text) && (text.includes('+') || text.replace(/\D/g, '').length > 6)
+export const useCaller = (text: string) => {
+  const phone = isNumber(text) ? text.replace(/[^\d+]/g, '') : ''
+  return useQuery({
+    queryKey: ['caller', phone],
+    queryFn: () => api<{ rows: Row[] }>('/ops/shipments/find', { body: { phone } }),
+    enabled: phone.replace(/\D/g, '').length >= 10,
+    gcTime: 0,
+  })
 }
 
 export const useSession = () =>

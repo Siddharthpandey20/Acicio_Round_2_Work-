@@ -84,6 +84,7 @@ function Desk({ name }: { name: string }) {
   const signOut = async () => {
     await api('/ops/logout', { method: 'POST' }).catch(() => {})
     queries.clear()
+    sessionStorage.clear()  // unsent drafts belong to the person who leaves
     location.assign('/')
   }
   return (

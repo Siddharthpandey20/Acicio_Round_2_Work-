@@ -79,8 +79,16 @@ const Toggle = ({ on, change, label, note, type = 'checkbox', name }: { on: bool
   </label>
 )
 
-function Editor({ book, fixed }: { book: Playbook; fixed: { key: string; text: string }[] }) {
-  const [draft, setDraft] = useState<PlaybookConfig>(book.config)
+/** Unpublished drafts by brand. They last until they are published or undone, or the page is reloaded. */
+const drafts: Record<string, PlaybookConfig> = {}
+
+function Editor({ book, fixed, onDraft }: { book: Playbook; fixed: { key: string; text: string }[]; onDraft: () => void }) {
+  const [draft, keep] = useState<PlaybookConfig>(drafts[book.name] ?? book.config)
+  const setDraft = (c: PlaybookConfig) => {
+    keep(c)
+    if (JSON.stringify(c) === JSON.stringify(book.config)) delete drafts[book.name]; else drafts[book.name] = c
+    onDraft()
+  }
   const [stage, setStage] = useState<Stage>('trigger')
   const [note, setNote] = useState('')
   const [box, setBox] = useState<'import' | 'versions' | 'review' | null>(null)
@@ -88,7 +96,7 @@ function Editor({ book, fixed }: { book: Playbook; fixed: { key: string; text: s
   const toast = useToast()
   const url = `/ops/playbooks/${encodeURIComponent(book.name)}`
   const check = useMutation({ mutationFn: (config: object) => api<DraftCheck & { config?: PlaybookConfig }>(`${url}/check`, { body: { config } }) })
-  const done = (b: Playbook) => { queries.setQueryData(['playbook', b.name], b); queries.invalidateQueries({ queryKey: ['playbooks'] }); queries.invalidateQueries({ queryKey: ['studio'] }) }
+  const done = (b: Playbook) => { delete drafts[b.name]; onDraft(); queries.setQueryData(['playbook', b.name], b); queries.invalidateQueries({ queryKey: ['playbooks'] }); queries.invalidateQueries({ queryKey: ['studio'] }) }
   const publish = useMutation({ mutationFn: () => api<Playbook>(`${url}/publish`, { body: { config: draft, note: note.trim(), base: book.version } }), onSuccess: (b) => { toast(`${b.name} now runs version ${b.version}`); done(b) }, onError: (e) => toast(e.message, 'error') })
   const back = useMutation({ mutationFn: (version: number) => api<Playbook>(`${url}/rollback`, { body: { version, base: book.version } }), onSuccess: (b) => { toast(`Rolled back. This is version ${b.version}`); done(b) }, onError: (e) => toast(e.message, 'error') })
   const set = (c: Partial<PlaybookConfig>) => { setDraft({ ...draft, ...c }); check.reset() }
@@ -206,21 +214,22 @@ const Group = ({ legend, note, cols = 'sm:grid-cols-2', children }: { legend: st
 
 export default function Playbooks() {
   const [params, setParams] = useSearchParams()
+  const [, redraw] = useState(0)
   const { data, error, isPending, refetch } = useQuery({ queryKey: ['playbooks'], queryFn: () => api<{ brands: { name: string; version: number; mode: Mode; shipments: number }[]; fixed: { key: string; text: string }[]; pilot_mode: Mode }>('/ops/playbooks') })
   const name = data?.brands.find((b) => b.name === params.get('brand'))?.name ?? data?.brands[0]?.name
   const { data: book, error: failed, refetch: again } = useQuery({ queryKey: ['playbook', name], queryFn: () => api<Playbook>(`/ops/playbooks/${encodeURIComponent(name!)}`), enabled: !!name })
   return (
     <>
       <PageHead title="Playbooks" sub="A new brand needs settings, not code">
-        {name && <select aria-label="Brand" className="field h-8.5 w-auto text-sm font-medium" value={name} onChange={(e) => setParams({ brand: e.target.value }, { replace: true })}>{data!.brands.map((b) => <option key={b.name} value={b.name}>{b.name}, v{b.version}, {MODE[b.mode].label.toLowerCase()}</option>)}</select>}
+        {name && <select aria-label="Brand" className="field h-8.5 w-auto text-sm font-medium" value={name} onChange={(e) => setParams({ brand: e.target.value }, { replace: true })}>{data!.brands.map((b) => <option key={b.name} value={b.name}>{b.name}, v{b.version}, {MODE[b.mode].label.toLowerCase()}{drafts[b.name] && ', draft'}</option>)}</select>}
       </PageHead>
       <div className="p-4 sm:p-6">
-        {error && !data ? <Failed error={error} retry={refetch} /> : isPending ? <Skeleton className="h-96" /> : !name ? <Empty title="Brands appear with their first shipment" /> : failed ? <Failed error={failed} retry={again} /> : !book || book.name !== name ? <Skeleton className="h-96" /> : <Editor key={`${book.name}-${book.version}`} book={book} fixed={data.fixed} />}
+        {error && !data ? <Failed error={error} retry={refetch} /> : isPending ? <Skeleton className="h-96" /> : !name ? <Empty title="Brands appear with their first shipment" /> : failed ? <Failed error={failed} retry={again} /> : !book || book.name !== name ? <Skeleton className="h-96" /> : <Editor key={`${book.name}-${book.version}`} book={book} fixed={data.fixed} onDraft={() => redraw((n) => n + 1)} />}
         {data && data.brands.length > 1 && (
           <Panel className="mt-4" title="All brands" note={`${data.brands.length} on the same workflow`}>
             <ul className="grid gap-x-8 md:grid-cols-2">{data.brands.map((b) => (
               <li key={b.name}><button type="button" aria-current={b.name === name || undefined} onClick={() => setParams({ brand: b.name }, { replace: true })} className={cx('border-line -mx-2 grid w-[calc(100%+1rem)] grid-cols-[minmax(0,1fr)_minmax(3rem,5rem)_3rem_5.5rem] items-center gap-3 border-b px-2 py-2 text-left text-sm', b.name === name ? 'bg-sign-soft' : 'hover:bg-canvas')}>
-                <span className="text-ink truncate font-medium">{b.name}</span><Bar value={b.shipments} max={Math.max(...data.brands.map((x) => x.shipments))} tone="ink" /><span className="text-right">{num(b.shipments)}</span><span className="text-muted">v{b.version}, {MODE[b.mode].label.toLowerCase()}</span>
+                <span className="text-ink flex min-w-0 items-center gap-2 font-medium"><span className="truncate">{b.name}</span>{drafts[b.name] && <Tag tone="info">Draft</Tag>}</span><Bar value={b.shipments} max={Math.max(...data.brands.map((x) => x.shipments))} tone="ink" /><span className="text-right">{num(b.shipments)}</span><span className="text-muted">v{b.version}, {MODE[b.mode].label.toLowerCase()}</span>
               </button></li>
             ))}</ul>
           </Panel>

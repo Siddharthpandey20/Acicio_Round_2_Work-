@@ -1,9 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, type Shipment } from './api'
+import { useState } from 'react'
+import { api, useSession, type Shipment } from './api'
 import { TMS_STATUS } from './labels'
 import { useToast } from './ui'
 
-export type Run = (path: string, body?: object, done?: string) => Promise<unknown>
+/** `quiet` leaves the error to the caller, who shows it where the work was typed. */
+export type Run = (path: string, body?: object, done?: string, quiet?: boolean) => Promise<unknown>
+
+/** Text that is not sent yet. It stays in this tab, for this operator, through a reload and a trip to the queue. */
+export function useDraft(what: string): [string, (text: string) => void] {
+  const key = `draft:${useSession().data?.name}:${what}`
+  const [text, setText] = useState(() => sessionStorage.getItem(key) ?? '')
+  return [text, (t) => { setText(t); if (t) sessionStorage.setItem(key, t); else sessionStorage.removeItem(key) }]
+}
 
 /** Everything an operator can do to one shipment, with the TMS answer said in words. */
 export function useActions(awb: string) {
@@ -18,7 +27,7 @@ export function useActions(awb: string) {
       queries.invalidateQueries({ queryKey: ['overview'] })
     },
   })
-  const run: Run = async (path, body, done) => {
+  const run: Run = async (path, body, done, quiet) => {
     try {
       const res = await m.mutateAsync({ path, body })
       if ('result' in res) {
@@ -29,7 +38,7 @@ export function useActions(awb: string) {
       } else if (done) toast(done)
       return res
     } catch (e) {
-      toast((e as Error).message, 'error')
+      if (!quiet) toast((e as Error).message, 'error')
       throw e
     }
   }

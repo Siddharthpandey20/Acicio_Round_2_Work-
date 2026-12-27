@@ -88,7 +88,7 @@ export default function Report() {
         <Section title="How the agent did in tests" note="Offline, in a simulator. Not live results.">
           {d.offline?.pilot && d.offline.summary ? (
             <dl className="divide-line divide-y">
-              {set && run && <Fact k="New conversations, first try" v={`${run.right} of ${set.total}`} note={`Written by a separate AI tester without access to the code. ${num(run.unsafe)} wrong changes, ${num(run.missed)} asked again or left to the desk. The best guide to real use so far.`} />}
+              {set && run && <Fact k="New conversations, first try" v={`${run.right} of ${set.total}`} note={`Written by a separate AI tester without access to the code. ${num(run.unsafe)} wrong ${run.unsafe === 1 ? 'change' : 'changes'}, ${num(run.missed)} asked again or left to the desk. The best guide to real use so far.`} />}
               <Fact k="Dellivery's 300 pilot conversations" v={`${d.offline.pilot.passed} of ${d.offline.pilot.total}`} note="Ended with exactly the expected change. The conversations are templated." />
               <Fact k="Hard cases written by us" v={`${d.offline.summary.passed} of ${d.offline.summary.total}`} note="Negation, unclear consent, disputes, abuse, prompt injection, TMS faults" />
               <Fact k="Said “booked” without a booking, unwanted returns, double bookings" v={[d.offline.pilot.false_confirmations, d.offline.pilot.unsafe_returns, d.offline.pilot.double_bookings].join(', ')} />

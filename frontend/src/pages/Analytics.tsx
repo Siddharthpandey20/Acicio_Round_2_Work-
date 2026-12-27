@@ -92,9 +92,9 @@ export default function Analytics() {
         <Panel title="Step by step"><Steps d={d} /></Panel>
         <Panel title="Speed" note="medians">
           <div className="space-y-5">
-            <Against label="Failure read to first message" value={d.median_first_contact_min} shown={minutes(d.median_first_contact_min)} target={30} targetLabel="Target 30 min" note={d.contacted_in_30_min !== null && `${d.contacted_in_30_min}% within 30 min`} />
+            <Against label="Failure read to first message" value={d.median_first_contact_min} shown={minutes(d.median_first_contact_min)} target={30} targetLabel="Target 30 min" note={<>{d.contacted_in_30_min !== null && `${d.contacted_in_30_min}% within 30 min`}{d.backlog_first_contact_min != null && <span className="block">From the failed attempt: {minutes(d.backlog_first_contact_min)}</span>}</>} />
             <Against label="First message to first reply" value={d.median_first_reply_min} shown={minutes(d.median_first_reply_min)} max={120} note={`${num(d.replied)} replies`} />
-            <Against label="First message to change" value={d.median_resolve_min} shown={minutes(d.median_resolve_min)} target={120} targetLabel="Target 2 h" note={`${num(d.accepted)} accepted`} />
+            <Against label="First message to change" value={d.median_resolve_min} shown={minutes(d.median_resolve_min)} target={120} targetLabel="Target 2 h" note={<>{num(d.accepted)} accepted{d.backlog_resolve_min != null && <span className="block">From the failed attempt: {minutes(d.backlog_resolve_min)}</span>}</>} />
           </div>
         </Panel>
         <Panel title="Cost" note={<Tag>Estimate</Tag>} action={<Hint left>Messages at an assumed price per business message, plus model tokens at the configured price. It covers every message, also to people who never replied.</Hint>}>
@@ -108,7 +108,7 @@ export default function Analytics() {
           </dl>
         </Panel>
         <Panel title="Why the desk was needed" note={d.reading.turns ? `${num(d.reading.turns)} messages read` : undefined}>
-          {d.desk_reasons.length ? <Ranked rows={d.desk_reasons.map((r) => ({ key: r.key, label: r.key, value: r.count, tone: 'warn', to: `/queue?view=desk${s}` }))} /> : <p className="text-muted py-6 text-center">No hand-over yet</p>}
+          {d.desk_reasons.length ? <Ranked rows={d.desk_reasons.map((r) => ({ key: r.key, label: r.key, value: r.count, tone: 'warn' }))} /> : <p className="text-muted py-6 text-center">No hand-over yet</p>}
           <p className="text-muted border-line mt-3 border-t pt-3 text-sm">{d.reading.model_calls ? `Language model asked ${num(d.reading.model_calls)} times, failed ${num(d.reading.model_failed)}.${d.reading.model_median_ms === null ? '' : ` It answers in ${num(d.reading.model_median_ms)} ms, 95% within ${num(d.reading.model_p95_ms!)} ms.`} Rules read the rest.` : 'Every message was read by rules. The language model has not been asked.'}</p>
         </Panel>
         <Compare d={d} s={s} />

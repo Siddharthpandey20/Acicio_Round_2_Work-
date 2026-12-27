@@ -25,8 +25,9 @@
 5. Agree on one reading (below), merge it into the pending change, and check that: calendar locally, pincode with the TMS.
 6. If something is missing, ask for that one thing. If nothing is, show the exact change and ask for a yes.
 7. A yes counts only if our last message showed that change, and only if the whole reply is made of agreeing phrases for that question (`consent.py`). Anything else is asked again, and the third time the desk gets it.
-8. The rollout mode decides what a yes may do: recommend, wait for a person, or send.
-9. On a send, write to the TMS and wait. Reply with what actually happened, and record the decision.
+8. Last look: the finished change is compared with the whole conversation (below). An objection means one more question, never a write.
+9. The rollout mode decides what a yes may do: recommend, wait for a person, or send.
+10. On a send, write to the TMS and wait. Reply with what actually happened, and record the decision.
 
 ## The model's place
 
@@ -45,6 +46,17 @@
 | Timeout, rate limit, bad key, invalid JSON | Rules alone, with the cause recorded. Three failures pause the model for a minute |
 
 The model may also write one opening sentence. It is used only before a question of ours, and only if every word is on a short sympathy list in the right script. The list has no word for a parcel, a day, money, a code or an action. Bookings, prices, addresses and outcomes always come from fixed copy.
+
+## The last look
+
+The agent reads one message at a time, so a misread day can survive until a customer says yes without looking. Before a change is released, `lastlook.py` checks it against everything they wrote:
+
+| Check | Where it runs | What it asks |
+|---|---|---|
+| Numbers of an address | In our process | Is every number they gave in the address, unless they took it back? |
+| Day, time, kind of change | Gemini, protected text without any address | Is this what the customer asked for in the end? |
+
+Either can hold a change back, and then the customer is asked once more. Neither can release one. If the model is off or silent, the plain yes counts as before. Results: [evaluation matrix](docs/EVALUATION_MATRIX.md#the-last-look).
 
 ## Writes that may or may not have happened
 
@@ -108,6 +120,7 @@ The last minute of calls is kept in the store, so all processes share one count.
 | One document table with six operations | The same code runs on SQLite and DynamoDB, tested on both | The queue loads all cases. Fine for a pilot of thousands, needs an index beyond that |
 | Synchronous Python | Each step really waits for the TMS, and is easy to follow | One thread per waiting request |
 | Confirm before every write | Couriers are penalised for mistakes | One extra message |
+| A second look at the finished change | Most wrong changes were misreadings that a hasty yes let through | One more model call per change, about 0.6 s and ₹0.03 |
 | No agent framework, no queue | A state machine and a scheduled function are enough | None at this size |
 
 ## Known limits
@@ -119,4 +132,4 @@ The last minute of calls is kept in the store, so all processes share one count.
 - What the live sandbox does, checked on 26 Dec 2026: a second re-attempt silently replaces the first and both stay in the timeline, and it is accepted even after an RTO. So the TMS will not stop a double booking. This app has to.
 - The pincode check returns no city. We take it from the postal prefix, else keep the city on file.
 - STOP applies to the phone number. The exception is NDRs made with `POST /v1/sandbox/ndr`: they all share one template phone, so there it applies to the shipment.
-- Gemini's reading is measured on only 20 messages of our own. It needs a labelled set from real customers.
+- Every accuracy figure comes from invented customers, written by AI testers. It needs a labelled set from real ones.

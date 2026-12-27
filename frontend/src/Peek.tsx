@@ -6,7 +6,7 @@ import { tmsStatus, useActions } from './actions'
 import { Bar } from './charts'
 import { Chips } from './insight'
 import { ACTION, HTML_LANG, LANG, REASON, clock, dateTime, inr, since } from './labels'
-import { StateOf, TakeOver, slotText } from './parts'
+import { DeskNote, StateOf, TakeOver, slotText } from './parts'
 import { Said } from './trace'
 import { Button, Failed, Kbd, More, Skeleton, Tag, buttonClass, cx } from './ui'
 
@@ -47,8 +47,10 @@ export function Peek({ awb, place, close, step }: { awb: string; place: string; 
           <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label="Shipment summary">
             <div className="px-5 pb-4">
               <div className="flex items-center gap-2"><StateOf r={s} loud /><span className="text-muted ml-auto text-right text-sm">{tmsStatus(s)}</span></div>
-              <p className="sign text-ink mt-3 text-xl">{s.needs_human ? s.needs_human.reason : s.booking ? `Re-attempt ${slotText(s.booking)}` : REASON[s.reason]}</p>
+              <p className="sign text-ink mt-3 text-xl">{s.needs_human ? s.needs_human.reason : s.hub_booking ? `Courier run ${slotText(s.hub_booking)}` : s.booking ? `Re-attempt ${slotText(s.booking)}` : REASON[s.reason]}</p>
               <p className="text-muted">Next: {s.next_action.charAt(0).toLowerCase() + s.next_action.slice(1)}</p>
+              {s.hub_booking && <p className="text-info text-sm">{s.needs_human && `${slotText(s.hub_booking)}. `}Moved with the hub, noted by {s.hub_booking.by}. The TMS shows {s.booking ? slotText(s.booking) : 'no booking'}.</p>}
+              {(s.desk_note || s.call_again_at) && <div className="bg-warn-soft text-ink mt-3 rounded-md px-3 py-2 text-sm"><DeskNote r={s} /></div>}
               <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 text-sm">
                 {([['Customer', `${s.name_masked}, ${s.city} ${s.pincode}`], ['Order', `${s.item} · ${s.brand}`], ['Payment', `${inr(s.amount)} ${s.payment_mode === 'COD' ? 'cash on delivery' : 'prepaid'}`], ['Courier said', `${s.remark || REASON[s.reason]} (attempt ${s.attempt_no})`], ['Failed', since(s.attempted_at)]] as const).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="text-ink">{v}</dd></div>)}
               </dl>

@@ -49,6 +49,7 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
             <Routes>
               <Route index element={<Landing />} />
+              <Route path="/chat" element={<Navigate to="/demo" replace />} />
               <Route path="/chat/:id" element={<ChatPage />} />
               <Route path="/demo" element={<Demo />} />
               <Route element={<Layout />}>

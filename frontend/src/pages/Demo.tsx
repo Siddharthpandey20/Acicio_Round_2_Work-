@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, ChevronRight, PhoneCall, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api, type Chat, type Lang, type Trace } from '../api'
 import { CallEntry, CallPanel, REHEARSAL } from '../call'
 import { Decisions, Receipts } from '../insight'
@@ -62,10 +62,12 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** Public. A test parcel from the TMS sandbox, seen from both sides. */
 export default function Demo() {
-  const [reason, setReason] = useState(SCENES[0].reason)
-  const [language, setLanguage] = useState<Lang>('hinglish')
-  const [id, setId] = useState<string | null>(null)
-  const [played, setPlayed] = useState<{ reason: string; language: Lang }>({ reason, language })
+  // The running chat is in the address, so a reload or a visit to the desk comes back to it.
+  const [params, setParams] = useSearchParams()
+  const id = params.get('chat')
+  const played = { reason: SCENES.find((s) => s.reason === params.get('reason'))?.reason ?? SCENES[0].reason, language: Object.keys(LANG).find((l): l is Lang => l === params.get('language')) ?? 'hinglish' }
+  const [reason, setReason] = useState(played.reason)
+  const [language, setLanguage] = useState<Lang>(played.language)
   const [sheet, setSheet] = useState(false)
   const [tab, setTab] = useState<'decisions' | 'receipts'>('decisions')
   const queries = useQueryClient()
@@ -74,7 +76,7 @@ export default function Demo() {
   const scene = SCENES.find((s) => s.reason === reason)!
   const start = useMutation({
     mutationFn: (scene: { reason: string; language: Lang }) => api<{ conversation_id: string }>('/chat/demo', { body: scene }),
-    onSuccess: (r, scene) => { setPlayed(scene); setCall(null); ring.reset(); say.reset(); setId(r.conversation_id); requestAnimationFrame(() => chat.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) },
+    onSuccess: (r, scene) => { setCall(null); ring.reset(); say.reset(); setParams({ chat: r.conversation_id, ...scene }, { replace: true }); requestAnimationFrame(() => chat.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) },
   })
   const say = useMutation({
     mutationFn: (text: string) => api<Chat>(`/chat/${id}/messages`, { body: { text } }),
@@ -106,7 +108,7 @@ export default function Demo() {
       <p className="text-muted mt-1 mb-2">Next: {trace.next_action.toLowerCase()}</p>
       <div className="border-line mb-4 border-b"><Tabs label="Agent record" value={tab} onChange={setTab} items={[{ key: 'decisions', label: 'Decisions', count: trace.decisions.length }, { key: 'receipts', label: 'TMS receipts', count: written }]} /></div>
       {tab === 'decisions' ? <>{trace.calls.map((c) => <CallEntry key={c.id} call={c} />)}<Decisions items={trace.decisions} /></> : <Receipts items={trace.receipts} />}
-      <div className="border-line mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="text-muted text-sm">Operators see the same record for every parcel.</span><Link to="/overview" className={buttonClass('secondary', true)}>Open the desk</Link></div>
+      <div className="border-line mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="text-muted text-sm">Operators see the same record for every parcel.</span><Link to={talk ? `/shipments/${talk.awb}` : '/overview'} className={buttonClass('secondary', true)}>{talk ? 'Open this parcel at the desk' : 'Open the desk'}</Link></div>
     </>
   )
   // Below the desktop width the chat fills the screen, so the suggestions sit above its input and the record opens on top.

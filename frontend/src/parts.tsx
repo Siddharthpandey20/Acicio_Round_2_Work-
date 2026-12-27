@@ -55,6 +55,18 @@ export function TakeOver({ s, run, busy, small, variant, onDone, children }: { s
 
 export const slotText = (b: { date?: string; slot?: keyof typeof SLOT }) => [b.date && day(b.date), b.slot && SLOT[b.slot].toLowerCase()].filter(Boolean).join(', ')
 
+/** The run the hub agreed to. A person noted it, so it never reads as confirmed by the TMS. */
+export const hubText = (h: NonNullable<Row['hub_booking']>) => `${slotText(h)}. Moved with the hub, noted by ${h.by}`
+/** The day the courier comes now: the hub's word if there is one, else the booking in the TMS. */
+export const courierRun = (r: Pick<Row, 'booking' | 'hub_booking'>) => r.hub_booking ?? r.booking
+
+export const SOURCE: Record<Row['source'], string> = { ops: 'Pilot', replay: 'Pilot', eval: 'Evaluation', demo: 'Demo chat' }
+
+/** What a colleague left behind, and when to call again. */
+export const DeskNote = ({ r }: { r: Pick<Row, 'desk_note' | 'call_again_at'> }) => (r.desk_note || r.call_again_at) && (
+  <span className="block break-words">{r.call_again_at && <span className="font-medium">Call again {dateTime(r.call_again_at)}. </span>}{r.desk_note && <>“{r.desk_note.text}” <span className="text-muted whitespace-nowrap">{r.desk_note.by}, {dateTime(r.desk_note.at)}</span></>}</span>
+)
+
 /** Where each funnel stage opens in the queue. */
 export const stages = (d: Overview, scope: Scope) => {
   const s = scope === 'pilot' ? '' : `&scope=${scope}`

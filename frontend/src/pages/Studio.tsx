@@ -139,11 +139,15 @@ function Proof() {
   const queries = useQueryClient()
   const toast = useToast()
   const { data } = useReadiness()
-  const gate = useMutation({ mutationFn: () => api<Gate>('/ops/studio/gate', { method: 'POST' }), onSuccess: () => queries.invalidateQueries({ queryKey: ['studio'] }), onError: (e) => toast(e.message, 'error') })
+  // The run this browser saw last. The server keeps none, so the tab remembers it through a reload.
+  const [last, setLast] = useState<Gate | null>(() => JSON.parse(sessionStorage.getItem('gate') ?? 'null'))
+  const gate = useMutation({ mutationFn: () => api<Gate>('/ops/studio/gate', { method: 'POST' }), onSuccess: (g) => { setLast(g); sessionStorage.setItem('gate', JSON.stringify(g)); queries.invalidateQueries({ queryKey: ['studio'] }); queries.invalidateQueries({ queryKey: ['readiness'] }) }, onError: (e) => toast(e.message, 'error') })
+  const ran = last?.items.find((i) => i.key === 'suite')?.detail.match(/^(\d+) of (\d+)/)
+  const here = data?.live?.summary && !(ran && last!.at > data.live.at) ? [data.live.summary.passed, data.live.summary.total] : ran && [Number(ran[1]), Number(ran[2])]
   const rows = [
-    { key: 'pilot', label: 'Pilot conversations', at: data?.offline?.at, v: data?.offline?.pilot && [data.offline.pilot.passed, data.offline.pilot.total] },
-    { key: 'hard', label: 'Hard cases, this release', at: data?.offline?.at, v: data?.offline?.summary && [data.offline.summary.passed, data.offline.summary.total] },
-    { key: 'live', label: 'Hard cases, on this server', at: data?.live?.at, v: data?.live?.summary && [data.live.summary.passed, data.live.summary.total] },
+    { key: 'pilot', label: 'Pilot conversations', v: data?.offline?.pilot && [data.offline.pilot.passed, data.offline.pilot.total] },
+    { key: 'hard', label: 'Hard cases, this release', v: data?.offline?.summary && [data.offline.summary.passed, data.offline.summary.total] },
+    { key: 'live', label: 'Hard cases, on this server', v: here },
   ]
   return (
     <Panel title="Validation" note="simulated" action={<Link to="/lab" className="text-ink inline-flex items-center gap-1 text-sm font-medium hover:underline">Agent Lab <ArrowRight size={14} /></Link>}>
@@ -151,10 +155,11 @@ function Proof() {
         <ul className="space-y-3.5">{rows.map((x) => <li key={x.key}><span className="flex justify-between gap-3"><span className="text-ink">{x.label}</span><span className={x.v ? 'text-ink font-medium' : 'text-muted text-sm'}>{x.v ? `${num(x.v[0])} / ${num(x.v[1])}` : 'Not run yet'}</span></span><span className="mt-1.5 block"><Bar value={x.v ? x.v[0] : 0} max={x.v ? x.v[1] : 1} tone={x.v && x.v[0] === x.v[1] ? 'ok' : 'warn'} /></span></li>)}</ul>
       )}
       <div className="border-line mt-5 border-t pt-4">
-        {gate.data && (
-          <ul className="mb-4 space-y-1.5" aria-label="Pre-deployment checks">{gate.data.items.map((x) => <li key={x.key} className="flex gap-2 text-sm">{x.ok ? <Check size={15} className="text-ok mt-0.5 shrink-0" aria-label="Passed" /> : <X size={15} className="text-bad mt-0.5 shrink-0" aria-label="Failed" />}<span><span className="text-ink font-medium">{x.label}</span> <span className="text-muted">{x.detail}</span></span></li>)}</ul>
+        {last && (
+          <ul className="mb-4 space-y-1.5" aria-label="Pre-deployment checks">{last.items.map((x) => <li key={x.key} className="flex gap-2 text-sm">{x.ok ? <Check size={15} className="text-ok mt-0.5 shrink-0" aria-label="Passed" /> : <X size={15} className="text-bad mt-0.5 shrink-0" aria-label="Failed" />}<span><span className="text-ink font-medium">{x.label}</span> <span className="text-muted">{x.detail}</span></span></li>)}</ul>
         )}
-        <div className="flex flex-wrap items-center gap-3"><Button busy={gate.isPending} onClick={() => gate.mutate()}>{gate.isPending ? 'Running…' : 'Run pre-deployment checks'}</Button>{gate.data && <Tag tone={gate.data.ok ? 'ok' : 'bad'}>{gate.data.ok ? 'Ready for more freedom' : 'Blocked until these pass'}</Tag>}</div>
+        <div className="flex flex-wrap items-center gap-3"><Button busy={gate.isPending} onClick={() => gate.mutate()}>{gate.isPending ? 'Running…' : 'Run pre-deployment checks'}</Button>{last && <Tag tone={last.ok ? 'ok' : 'bad'}>{last.ok ? 'Technical checks passed' : 'Blocked until these pass'}</Tag>}</div>
+        {last && <p className="text-muted mt-2 text-sm">Run {dateTime(last.at)}. Whether the agent may run alone is in the <Link to="/studio/report" className="text-ink font-medium underline">Readiness report</Link>.</p>}
       </div>
     </Panel>
   )

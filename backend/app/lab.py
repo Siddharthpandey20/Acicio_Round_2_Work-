@@ -353,7 +353,9 @@ PREVIEW = (
 
 def _same_links(played: dict) -> str:
     # The simulator makes up a new payment link each time. That is not a difference.
-    return re.sub(r"pay\.dellivery\.example/\w+", "", json.dumps(played, ensure_ascii=False, sort_keys=True))
+    return re.sub(
+        r"pay\.dellivery\.example/[\w\[\]]+", "", json.dumps(played, ensure_ascii=False, sort_keys=True)
+    )
 
 
 def preview(brand: str, now: dict, draft: dict) -> list[dict]:

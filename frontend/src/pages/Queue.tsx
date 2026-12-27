@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { api, useSession, type QueuePage, type Row, type Scope } from '../api'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { api, isNumber, useCaller, useSession, type QueuePage, type Row, type Scope } from '../api'
 import { LANG, REASON, ago, dateTime, inr, num } from '../labels'
 import { queuePlace } from '../nav'
 import { Peek } from '../Peek'
-import { ScopePicker, StateOf, standing } from '../parts'
+import { DeskNote, SOURCE, ScopePicker, StateOf, slotText, standing } from '../parts'
 import { Button, Dialog, Empty, Failed, Hint, Kbd, PageHead, Skeleton, Tabs, cx, useToast } from '../ui'
 
 /** Every shipment is in exactly one of the first six. Disputes run across them. */
@@ -51,8 +51,8 @@ function Head({ label, by, sort, set, className }: { label: string; by?: string;
 
 function csv(rows: Row[]) {
   const cell = (v: unknown) => { const t = String(v ?? ''); return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replaceAll('"', '""')}"` }
-  const lines = [['AWB', 'Customer', 'City', 'Pincode', 'Brand', 'Reason', 'Payment', 'Amount', 'Language', 'Status', 'Owner', 'Dispute', 'Next action', 'Priority', 'Customer waiting since', 'Failed at'],
-    ...rows.map((r) => [r.awb, r.name_masked, r.city, r.pincode, r.brand, REASON[r.reason] ?? r.reason, r.payment_mode, r.amount, LANG[r.language], standing(r).label, r.takeover?.by, r.dispute_open ? 'Open' : '', r.next_action, r.priority.score, r.waiting_since, r.attempted_at])]
+  const lines = [['AWB', 'Customer', 'City', 'Pincode', 'Brand', 'Reason', 'Payment', 'Amount', 'Language', 'Status', 'Owner', 'Dispute', 'Next action', 'Desk note', 'Priority', 'Customer waiting since', 'Failed at'],
+    ...rows.map((r) => [r.awb, r.name_masked, r.city, r.pincode, r.brand, REASON[r.reason] ?? r.reason, r.payment_mode, r.amount, LANG[r.language], standing(r).label, r.takeover?.by, r.dispute_open ? 'Open' : '', r.next_action, r.desk_note?.text, r.priority.score, r.waiting_since, r.attempted_at])]
   const url = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\n')], { type: 'text/csv' }))
   Object.assign(document.createElement('a'), { href: url, download: 'rescue-desk-shipments.csv' }).click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -116,8 +116,26 @@ function Pick({ label, value, onChange, options }: { label: string; value: strin
   )
 }
 
+/** Nothing in this list, but the same search finds parcels in another one. */
+function Elsewhere({ page, query }: { page: QueuePage; query: URLSearchParams }) {
+  const wide = new URLSearchParams(query)
+  for (const [k, v] of [['view', 'all'], ['scope', 'all'], ['per_page', '5'], ['page', '1']]) wide.set(k, v)
+  const { data } = useQuery({ queryKey: ['queue', 'elsewhere', wide.toString()], queryFn: () => api<QueuePage>(`/ops/shipments?${wide}`), enabled: !page.elsewhere?.length })
+  const found: { awb: string; source: Row['source']; name_masked?: string; city?: string }[] = page.elsewhere?.length ? page.elsewhere : (data?.rows ?? [])
+  if (!found.length) return null
+  return (
+    <section aria-label="Found elsewhere" className="mx-auto -mt-6 max-w-md px-6 pb-14 text-center">
+      <p className="text-ink font-medium">Found in {[...new Set(found.map((f) => ({ eval: 'evaluation', demo: 'demo', ops: 'pilot', replay: 'pilot' })[f.source]))].join(' and ')} shipments</p>
+      <ul className="mt-2 space-y-1.5">{found.map((f) => <li key={f.awb}><Link to={`/shipments/${f.awb}`} className="border-line-2 hover:border-ink-3 flex flex-wrap items-center justify-between gap-x-3 rounded-md border px-3 py-2 text-left"><span className="text-ink font-mono text-sm">{f.awb}</span><span className="text-muted text-sm">{f.name_masked ? `${f.name_masked}, ${f.city}` : SOURCE[f.source]}</span></Link></li>)}</ul>
+      {!!data && data.total > found.length && <Link to={`/queue?${new URLSearchParams({ view: 'all', scope: 'all', q: query.get('q') ?? '' })}`} className="text-ink mt-3 inline-block text-sm font-medium underline">All {num(data.total)}</Link>}
+    </section>
+  )
+}
+
 export function Queue() {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const came = useLocation().state as { peeked?: boolean } | null
   const get = (k: string, fallback = '') => params.get(k) ?? fallback
   const me = useSession().data?.name
   const [more, setMore] = useState(false)
@@ -133,7 +151,8 @@ export function Queue() {
   if (shown.list !== list) {
     setShown({ q, list })
     setPicked({})
-    if (shown.q !== q) setText(q)
+    // A phone number is never in the address, so a new list drops it, except when it just replaced another search.
+    if (isNumber(text) ? shown.q === q : shown.q !== q) setText(q)
   }
   useEffect(() => queuePlace.set(params.toString()), [params])
   // The open inspection panel is part of the address, but not of what is listed.
@@ -148,7 +167,9 @@ export function Queue() {
     return () => window.removeEventListener('scrollend', keep)
   }, [spot])
 
-  const set = (changes: Record<string, string>) =>
+  const set = (changes: Record<string, string>) => {
+    // Opening the panel is a step of its own, so Back closes it. Every other change replaces the address.
+    const opens = !!changes.peek && !new URLSearchParams(window.location.search).has('peek')
     setParams(
       () => {
         // From the address, not the last render: two filters set quickly must both stay.
@@ -158,26 +179,37 @@ export function Queue() {
         for (const [k, v] of Object.entries(changes)) v ? next.set(k, v) : next.delete(k)
         return next
       },
-      { replace: true },
+      { replace: !opens, state: opens || (changes.peek && came?.peeked) ? { peeked: true } : null },
     )
+  }
 
   useEffect(() => {
-    if (text === get('q')) return
-    const t = setTimeout(() => set({ q: text }), 250)
+    const typed = isNumber(text) ? '' : text
+    if (typed === get('q')) return
+    const t = setTimeout(() => set({ q: typed }), 250)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
 
-  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({
+  const [asked, setAsked] = useState('')
+  useEffect(() => { const t = setTimeout(() => setAsked(isNumber(text) ? text : ''), 250); return () => clearTimeout(t) }, [text])
+  const number = isNumber(text)
+  const caller = useCaller(number ? asked : '')
+  const listed = useQuery({
     queryKey: ['queue', query.toString()],
     queryFn: () => api<QueuePage>(`/ops/shipments?${query}`),
     refetchInterval: 10_000,
     placeholderData: keepPreviousData,
   })
+  // A caller's number is looked up in every list at once.
+  const found = caller.data?.rows ?? []
+  const data = number ? listed.data && { ...listed.data, rows: found, total: found.length, page: 1, per_page: 50, elsewhere: undefined } : listed.data
+  const { isPlaceholderData, refetch } = listed
+  const error = number ? caller.error : listed.error
 
   const view = get('view') || data?.view || ''
   // The first answer picks the view. After that it stays put, also when the last case in it is solved.
-  const picks = !params.has('view') && !isPlaceholderData ? data?.view : undefined
+  const picks = !params.has('view') && !isPlaceholderData ? listed.data?.view : undefined
   useEffect(() => {
     if (picks) setParams((now) => { now.set('view', picks); return now }, { replace: true })
   }, [picks, setParams])
@@ -214,7 +246,7 @@ export function Queue() {
   const queries = useQueryClient()
   const toast = useToast()
   const place = `${(rows?.findIndex((r) => r.awb === open) ?? 0) + 1} of ${rows?.length ?? 0} on this page`
-  const close = () => { const was = open; set({ peek: '' }); if (was) setTimeout(() => document.getElementById(`row-${was}`)?.querySelector('a')?.focus()) }
+  const close = () => { const was = open; if (came?.peeked) navigate(-1); else set({ peek: '' }); if (was) setTimeout(() => document.getElementById(`row-${was}`)?.querySelector('a')?.focus()) }
   const step = (n: 1 | -1) => {
     // With the panel closed the focus walks down the list, so Enter opens the row and a screen reader names it.
     const from = open ?? (document.activeElement?.closest('tr')?.id ?? '').replace('row-', '')
@@ -254,7 +286,8 @@ export function Queue() {
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   })
-  const peek = (e: React.MouseEvent, awb: string) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); set({ peek: awb === open ? '' : awb }) }
+  const toggle = (awb: string) => (awb === open ? close() : set({ peek: awb }))
+  const peek = (e: React.MouseEvent, awb: string) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); toggle(awb) }
   // With the panel open there is less room, so the columns it repeats step aside.
   const aside = open ? 'hidden' : ''
   const lang = open ? 'hidden' : 'max-[90rem]:hidden'
@@ -270,7 +303,7 @@ export function Queue() {
         <div className="border-line flex flex-wrap items-center gap-2 border-b px-4 py-2.5 sm:px-6">
           <div className="relative min-w-44 flex-1 max-sm:basis-full lg:max-w-46">
             <Search size={14} className="text-faint absolute top-2.5 left-2.5" aria-hidden="true" />
-            <input type="search" aria-label="Search shipments" placeholder="AWB, name or city" value={text} onChange={(e) => setText(e.target.value)} className="field h-8.5 pl-8 text-sm" />
+            <input type="search" aria-label="Search shipments" placeholder="AWB, phone, name" value={text} onChange={(e) => setText(e.target.value)} className="field h-8.5 pl-8 text-sm" />
           </div>
           <Pick {...filter('owner')} label="Owner" options={[['@me', 'Mine'], ['@none', 'Unowned'], ...(data?.owners ?? []).filter((n) => n !== me).map((n): [string, string] => [n, n])]} />
           <button type="button" aria-expanded={more} aria-controls="filters" onClick={() => setMore(!more)} className={cx('field text-ink inline-flex h-8.5 w-auto items-center gap-1.5 px-2.5 text-sm', !open && 'min-[90rem]:hidden')}><SlidersHorizontal size={14} aria-hidden="true" /> Filters{inside.length > 0 && ` ${inside.length}`}</button>
@@ -297,10 +330,13 @@ export function Queue() {
 
         {error && !data ? (
           <div className="p-6"><Failed error={error} retry={refetch} /></div>
-        ) : isPending ? (
+        ) : !data ? (
           <div className="space-y-2 px-6 py-4">{Array.from({ length: 14 }, (_, i) => <Skeleton key={i} className="h-9" />)}</div>
         ) : !data.rows.length ? (
-          <Empty title={filters.length ? 'No shipments match these filters' : 'Nothing in this view'} action={filters.length > 0 && <Button onClick={clear}>Clear filters</Button>} />
+          number ? <Empty title={caller.error ? caller.error.message : caller.isFetching || asked !== text ? 'Searching…' : text.replace(/\D/g, '').length < 10 ? 'Type all 10 digits' : 'No shipment with this phone number'} action={<Button onClick={() => setText('')}>Clear</Button>}>The number is not kept in the address or in the browser.</Empty> : <>
+          <Empty title={filters.length ? (data.counts.all && view !== 'all' ? 'None of the matches is in this view' : 'No shipments match these filters') : 'Nothing in this view'} action={filters.length > 0 && <span className="flex flex-wrap justify-center gap-2">{data.counts.all > 0 && view !== 'all' && <Button variant="primary" onClick={() => set({ view: 'all' })}>Show all {num(data.counts.all)}</Button>}<Button onClick={clear}>Clear filters</Button></span>} />
+          {q && !data.counts.all && get('scope') !== 'all' && <Elsewhere page={data} query={query} />}
+          </>
         ) : (
           <div className={cx('transition-opacity', isPlaceholderData && 'opacity-60')}>
             <table className="hidden w-full table-fixed text-left lg:table">
@@ -324,7 +360,7 @@ export function Queue() {
               </thead>
               <tbody className="divide-line divide-y">
                 {data.rows.map((r) => (
-                  <tr key={r.awb} id={`row-${r.awb}`} onClick={(e) => !(e.target as HTMLElement).closest('a, button, input, label') && set({ peek: r.awb === open ? '' : r.awb })} className={cx('h-10.5 cursor-pointer scroll-mt-10 [&>td]:truncate [&>td]:px-2', open === r.awb ? 'bg-sign-soft shadow-[inset_4px_0_0_var(--color-sign)]' : picked[r.awb] ? 'bg-canvas-2' : 'hover:bg-canvas')}>
+                  <tr key={r.awb} id={`row-${r.awb}`} onClick={(e) => !(e.target as HTMLElement).closest('a, button, input, label') && toggle(r.awb)} className={cx('h-10.5 cursor-pointer scroll-mt-10 [&>td]:truncate [&>td]:px-2', open === r.awb ? 'bg-sign-soft shadow-[inset_4px_0_0_var(--color-sign)]' : picked[r.awb] ? 'bg-canvas-2' : 'hover:bg-canvas')}>
                     <td className="!px-0"><label className="grid h-10 w-11 cursor-pointer place-items-center pl-3"><input type="checkbox" aria-label={`Select ${r.awb}`} className="accent-ink size-3.5" checked={!!picked[r.awb]} onChange={(e) => pick([r], e.target.checked)} /></label></td>
                     <td><Priority p={r.priority} bare={!!open} /></td>
                     <td><Link to={`/shipments/${r.awb}`} onClick={(e) => peek(e, r.awb)} className="text-ink font-mono text-sm hover:underline">{r.awb}</Link></td>
@@ -335,7 +371,7 @@ export function Queue() {
                     <td className="text-sm"><StateOf r={r} /></td>
                     <td className="text-warn text-sm font-medium" title={r.waiting_since ? `The customer wrote ${dateTime(r.waiting_since)}` : undefined}>{r.waiting_since && ago(r.waiting_since)}</td>
                     <td className="text-sm" title={r.attempted_at ? `Attempt ${r.attempt_no} failed ${dateTime(r.attempted_at)}` : undefined}>{ago(r.attempted_at)}</td>
-                    <td className={cx('!pr-6 text-sm', aside, r.status === 'desk' || (r.done && r.dispute_open) ? 'text-ink font-medium' : r.status !== 'talking' && r.status !== 'changed' && 'text-muted')} title={r.needs_human?.reason ?? r.next_action}>{r.next_action}</td>
+                    <td className={cx('!pr-6 text-sm', aside, r.status === 'desk' || (r.done && r.dispute_open) ? 'text-ink font-medium' : r.status !== 'talking' && r.status !== 'changed' && 'text-muted')} title={[r.needs_human?.reason ?? r.next_action, r.desk_note && `${r.desk_note.by}: ${r.desk_note.text}`].filter(Boolean).join('. ')}>{r.hub_booking && r.status === 'booked' ? `Moved with the hub, ${slotText(r.hub_booking)}` : r.next_action}{r.desk_note && <span className="text-body block truncate text-xs font-normal">“{r.desk_note.text}”</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -349,6 +385,7 @@ export function Queue() {
                       <span className="flex items-center justify-between gap-2"><span className="text-ink min-w-16 truncate font-medium">{r.name_masked}, {r.city}</span><span className="min-w-0 text-sm"><StateOf r={r} /></span></span>
                       <span className="mt-0.5 flex justify-between gap-3 text-sm"><span>{REASON[r.reason]} · {inr(r.amount)}</span>{r.waiting_since ? <span className="text-warn shrink-0 font-medium">Waiting {ago(r.waiting_since)}</span> : <span className="text-muted shrink-0">Failed {ago(r.attempted_at)} ago</span>}</span>
                       <span className="text-muted mt-0.5 flex justify-between text-xs"><span className="font-mono">{r.awb}</span>{!r.done && <span>Priority {r.priority.score}</span>}</span>
+                      {(r.desk_note || r.call_again_at) && <span className="text-ink mt-1 block text-sm"><DeskNote r={r} /></span>}
                     </span>
                   </Link>
                 </li>

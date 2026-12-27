@@ -572,3 +572,13 @@ def test_readiness_states_only_what_was_measured(pilot):
     assert body["checks"] is None and body["live"] is None
     assert body["ledger"]["total"] == 7 and body["rollout"]["mode"] == "automated"
     sign_in("Karan")
+
+
+def test_a_new_payment_link_is_not_a_difference_in_the_preview():
+    from app import lab
+
+    codes = ("SIM[number]DB4DF", "SIMBEBF[number]", "SIM01AB")
+    seen = {
+        lab._same_links({"replies": [f"Pay here: https://pay.dellivery.example/{c}\nThanks"]}) for c in codes
+    }
+    assert len(seen) == 1
