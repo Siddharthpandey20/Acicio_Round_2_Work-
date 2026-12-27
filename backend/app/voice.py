@@ -377,7 +377,7 @@ def _finished(case: dict) -> bool:
         or case["needs_human"]
         or case["takeover"]
         or case["state"] not in cases.ACTIVE
-        or (case["outcomes"] and case["state"] != cases.COLLECTING_SLOT)
+        or (case["outcomes"] and case["state"] not in (cases.COLLECTING_SLOT, cases.CONFIRMING))
     )
 
 
@@ -408,22 +408,29 @@ _RUPEES = {"en": "{} rupees", "hi": "{} रुपये", "ta": "{} ரூபா
 
 # The chat says "write", "send" and "reply". On a call the customer says it.
 _SAY = {
-    "en": ((r"\bReply (?=\w)", "Say "), (r"\breply (?=\w)", "say "), (r"\b(?:type|write) ", "say ")),
-    "hi": ((r"(?:लिखें|लिखिए)", "बोलें"),),
-    "ta": ((r"என்று (?:அனுப்புங்கள்|பதிலளிக்கவும்|எழுதுங்கள்)", "என்று சொல்லுங்கள்"),),
+    "en": (
+        (r"\b(reply|confirm|answer|message you|tell you) here\b", r"\1 in the chat"),
+        (r"\bReply (?=\w)", "Say "), (r"\breply (?!in the chat)(?=\w)", "say "), (r"\b(?:type|write) ", "say "),
+    ),
+    "hi": ((r"(?:लिखें|लिखिए)", "बोलें"), (r"यहीं", "चैट पर")),
+    "ta": (
+        (r"என்று (?:அனுப்புங்கள்|பதிலளிக்கவும்|எழுதுங்கள்)", "என்று சொல்லுங்கள்"),
+        (r"இங்கேயே (?=பதில|உறுதி)", "சாட்டிலேயே "), (r"இங்கே (?=பதில|செய்தி)", "சாட்டில் "),
+    ),
 }  # fmt: skip
 
 
 def spoken(text: str, lang: str) -> str:
     """Chat text made fit for a voice: no bullets, no symbols a voice would read out or skip."""
     text = text.replace(say("stop_hint", lang), " ")
+    text = re.sub(r"[^.।\n]*https?://\S+", " " + say("call_link", lang), text)  # nobody can write down a link
     for written, said in _SAY[lang]:
         text = re.sub(written, said, text)
     text = re.sub(r"₹\s?([\d,]+)", lambda m: _RUPEES[lang].format(m[1].replace(",", "")), text)
     text = re.sub(r"[•*_#\"“”]", " ", text)
     text = re.sub(r"\s*\(([^)]*)\)", r", \1", text)
-    text = re.sub(r"\s*\n+\s*", ". ", text.strip())
-    text = re.sub(r"([.:!?।,])\s*\.", r"\1", text)
+    text = re.sub(r"\s*\n+\s*", "। " if lang == "hi" else ". ", text.strip())
+    text = re.sub(r"([.:!?।,])\s*[.।]", r"\1", text)
     return re.sub(r"\s{2,}", " ", text).strip()
 
 

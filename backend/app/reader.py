@@ -58,7 +58,9 @@ def _only_yes(rules: Understanding, asked: dict) -> bool:
 
 def may_hold_address(text: str, u: Understanding, expecting: str | None) -> bool:
     folded = fold(text)
-    return u.has_address or bool(
+    if u.has_address or nlu.NEW_PLACE.search(folded) or len(set(ADDRESS_WORDS.findall(folded))) > 1:
+        return True
+    return bool(
         expecting and (re.search(r"\d", folded) or ADDRESS_WORDS.search(folded) or PLACE_WORDS.search(folded))
     )
 
@@ -138,6 +140,8 @@ def agree(
         else:
             # Naming the same time again, or saying they want it, is agreement.
             against = (said & (DOUBT | GIVES_UP)) - KEEPS | ({"reattempt"} if new_time else set())
+        if rules.has("call_first"):
+            against -= {"human"}  # "yes, and call me before you come"
         if rules.agrees:
             against -= {
                 "change_address"

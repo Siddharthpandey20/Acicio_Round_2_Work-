@@ -61,19 +61,19 @@ T: dict[str, dict[str, str]] = {
         "en": "Our courier could not find you because the address is incomplete. Please send your house or flat number with the street, a nearby landmark, and the 6-digit pincode.",
         "hi": "पता अधूरा होने की वजह से कूरियर आप तक नहीं पहुँच पाया। कृपया मकान या फ़्लैट नंबर के साथ गली/इलाका, पास का लैंडमार्क और 6 अंकों का पिनकोड भेजें।",
         "hinglish": "Address adhura hone ki wajah se courier aap tak nahi pahunch paya. Please ghar ya flat number, gali ya area, paas ka landmark aur 6 digit ka pincode bhejein.",
-        "ta": "முகவரி முழுமையாக இல்லாததால் டெலிவரி ஊழியரால் உங்களை வந்தடைய முடியவில்லை. வீடு அல்லது ஃபிளாட் எண் மற்றும் தெரு, அருகிலுள்ள அடையாளம் (landmark), 6 இலக்க பின்கோடு ஆகியவற்றை அனுப்புங்கள்.",
+        "ta": "முகவரி முழுமையாக இல்லாததால் டெலிவரி ஊழியரால் உங்களை வந்தடைய முடியவில்லை. வீட்டு எண் அல்லது ஃபிளாட் எண், தெரு, அருகிலுள்ள அடையாள இடம் (landmark), 6 இலக்கப் பின்கோடு ஆகியவற்றை அனுப்புங்கள்.",
     },
     "open_address_landmark": {
         "en": "Our courier could not locate your address. Please send a well-known landmark near you, and correct the address or pincode if anything is wrong.",
-        "hi": "कूरियर को आपका पता नहीं मिल पाया। कृपया पास का कोई जाना-पहचाना लैंडमार्क भेजें। पता या पिनकोड गलत हो तो सही पता भी भेज दें।",
-        "hinglish": "Courier ko aapka address nahi mil paya. Please paas ka koi jaana-pehchana landmark bhejein. Address ya pincode galat ho toh sahi address bhi bhej dein.",
+        "hi": "कूरियर आपका पता ढूँढ नहीं पाया। कृपया पास का कोई जाना-पहचाना लैंडमार्क भेजें। पता या पिनकोड गलत हो तो सही पता भी भेज दें।",
+        "hinglish": "Courier aapka address dhoondh nahi paya. Please paas ka koi jaana-pehchana landmark bhejein. Address ya pincode galat ho toh sahi address bhi bhej dein.",
         "ta": "டெலிவரி ஊழியரால் உங்கள் முகவரியைக் கண்டுபிடிக்க முடியவில்லை. அருகில் உள்ள, எல்லோருக்கும் தெரிந்த ஒரு இடத்தின் பெயரை (landmark) அனுப்புங்கள். முகவரி அல்லது பின்கோடு தவறாக இருந்தால் சரியானதையும் அனுப்புங்கள்.",
     },
     "open_address_pincode": {
         "en": "The pincode on your order does not match the address, so our courier could not deliver. Please send your correct address with a nearby landmark and the 6-digit pincode.",
         "hi": "आपके ऑर्डर का पिनकोड पते से मेल नहीं खाता, इसलिए डिलीवरी नहीं हो पाई। कृपया सही पता, पास का लैंडमार्क और 6 अंकों का पिनकोड भेजें।",
         "hinglish": "Aapke order ka pincode address se match nahi karta, isliye delivery nahi ho payi. Please sahi address, paas ka landmark aur 6 digit ka pincode bhejein.",
-        "ta": "உங்கள் ஆர்டரில் உள்ள பின்கோடு முகவரியுடன் பொருந்தவில்லை, அதனால் டெலிவரி செய்ய முடியவில்லை. சரியான முகவரி, அருகிலுள்ள அடையாளம் (landmark), 6 இலக்க பின்கோடு ஆகியவற்றை அனுப்புங்கள்.",
+        "ta": "உங்கள் ஆர்டரில் உள்ள பின்கோடு முகவரியுடன் பொருந்தவில்லை, அதனால் டெலிவரி செய்ய முடியவில்லை. சரியான முகவரி, அருகிலுள்ள அடையாள இடம் (landmark), 6 இலக்கப் பின்கோடு ஆகியவற்றை அனுப்புங்கள்.",
     },
     "open_cod": {
         "en": "The cash payment of ₹{amount} was not ready when our courier came. You can pay online instead, or choose a new delivery time. Which would you like?",
@@ -85,13 +85,13 @@ T: dict[str, dict[str, str]] = {
         "en": "Our courier noted that the parcel was not accepted at the door. Would you still like to receive it? If yes, tell us a day and time. If not, we can return it to the seller.",
         "hi": "कूरियर ने बताया कि पार्सल नहीं लिया गया। क्या आप इसे अब भी लेना चाहते हैं? अगर हाँ, तो दिन और समय बताइए। अगर नहीं, तो हम इसे विक्रेता को वापस भेज सकते हैं।",
         "hinglish": "Courier ne bataya ki parcel accept nahi hua. Kya aap ise ab bhi lena chahte hain? Agar haan, toh din aur time bataiye. Agar nahi, toh hum ise seller ko wapas bhej sakte hain.",
-        "ta": "டெலிவரியின்போது பார்சலை வாங்கிக்கொள்ளவில்லை என்று டெலிவரி ஊழியர் தெரிவித்தார். இன்னும் அது வேண்டுமா? ஆம் என்றால் நாளும் நேரமும் சொல்லுங்கள். வேண்டாம் என்றால் நாங்கள் அதை விற்பனையாளருக்குத் திருப்பி அனுப்ப முடியும்.",
+        "ta": "டெலிவரியின்போது பார்சலை வாங்கிக்கொள்ளவில்லை என்று டெலிவரி ஊழியர் தெரிவித்தார். இப்போது அந்தப் பார்சல் உங்களுக்கு வேண்டுமா? ஆம் என்றால் நாளும் நேரமும் சொல்லுங்கள். வேண்டாம் என்றால் நாங்கள் அதை விற்பனையாளருக்குத் திருப்பி அனுப்ப முடியும்.",
     },
     "open_not_ordered": {
         "en": "Our courier noted that this order may not have been placed by you. Could someone at home have ordered it? If you want it, tell us a day and time. If not, we can return it to the seller.",
         "hi": "कूरियर ने बताया कि शायद यह ऑर्डर आपने नहीं किया था। क्या घर में किसी और ने किया होगा? अगर आपको यह चाहिए तो दिन और समय बताइए। अगर नहीं, तो हम इसे विक्रेता को वापस भेज सकते हैं।",
         "hinglish": "Courier ne bataya ki shayad yeh order aapne nahi kiya tha. Kya ghar mein kisi aur ne kiya hoga? Agar aapko yeh chahiye toh din aur time bataiye. Agar nahi, toh hum ise seller ko wapas bhej sakte hain.",
-        "ta": "இந்த ஆர்டரை நீங்கள் செய்யாமல் இருக்கலாம் என்று டெலிவரி ஊழியர் தெரிவித்தார். வீட்டில் வேறு யாராவது ஆர்டர் செய்திருக்கலாமா? வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள். வேண்டாம் என்றால் நாங்கள் அதை விற்பனையாளருக்குத் திருப்பி அனுப்ப முடியும்.",
+        "ta": "இந்த ஆர்டரை நீங்கள் செய்யாமல் இருக்கலாம் என்று டெலிவரி ஊழியர் தெரிவித்தார். வீட்டில் வேறு யாராவது ஆர்டர் செய்திருப்பார்களா? வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள். வேண்டாம் என்றால் நாங்கள் அதை விற்பனையாளருக்குத் திருப்பி அனுப்ப முடியும்.",
     },
     "stop_hint": {
         "en": "Reply STOP if you do not want these messages.",
@@ -162,34 +162,34 @@ T: dict[str, dict[str, str]] = {
     },
     "slot_passed": {
         "en": "It is too late to book that time today.",
-        "hi": "आज के उस समय के लिए अब बुकिंग नहीं हो सकती।",
-        "hinglish": "Aaj ke us time ke liye ab booking nahi ho sakti.",
-        "ta": "இன்று அந்த நேரத்திற்கு இனி பதிவு செய்ய முடியாது.",
+        "hi": "इसकी बुकिंग का समय निकल चुका है।",
+        "hinglish": "Iski booking ka time nikal chuka hai.",
+        "ta": "அதற்கான பதிவு நேரம் முடிந்துவிட்டது.",
     },
     # Collecting an address --------------------------------------------------------------------
     "ask_address": {
         "en": "Please send your full address: house or flat number with the street, a nearby landmark, and the 6-digit pincode.",
         "hi": "कृपया अपना पूरा पता भेजें: मकान या फ़्लैट नंबर के साथ गली/इलाका, पास का लैंडमार्क और 6 अंकों का पिनकोड।",
         "hinglish": "Please apna poora address bhejein: ghar ya flat number, gali ya area, paas ka landmark aur 6 digit ka pincode.",
-        "ta": "உங்கள் முழு முகவரியை அனுப்புங்கள்: வீடு அல்லது ஃபிளாட் எண் மற்றும் தெரு, அருகிலுள்ள அடையாளம் (landmark), 6 இலக்க பின்கோடு.",
+        "ta": "உங்கள் முழு முகவரியை அனுப்புங்கள்: வீட்டு எண் அல்லது ஃபிளாட் எண், தெரு, அருகிலுள்ள அடையாள இடம் (landmark), 6 இலக்கப் பின்கோடு.",
     },
     "ask_house": {
         "en": "Thank you. Please also send the house or flat number with the street or area name.",
         "hi": "धन्यवाद। कृपया मकान या फ़्लैट नंबर और गली या इलाके का नाम भी भेजें।",
         "hinglish": "Thank you. Please house ya flat number aur street ya area ka naam bhi bhejein.",
-        "ta": "நன்றி. வீடு அல்லது ஃபிளாட் எண்ணையும் தெரு அல்லது பகுதியின் பெயரையும் அனுப்புங்கள்.",
+        "ta": "நன்றி. வீட்டு எண் அல்லது ஃபிளாட் எண்ணையும், தெரு அல்லது பகுதியின் பெயரையும் அனுப்புங்கள்.",
     },
     "ask_landmark": {
         "en": 'Thank you. Which landmark is near you? For example a shop, school or temple. If there is none, reply "no landmark".',
         "hi": 'धन्यवाद। आपके पते के पास कौन सा लैंडमार्क है? जैसे कोई दुकान, स्कूल या मंदिर। अगर नहीं है तो "लैंडमार्क नहीं है" लिखें।',
-        "hinglish": 'Thank you. Aapke address ke paas kaunsa landmark hai? Jaise koi dukaan, school ya mandir. Agar nahi hai toh "no landmark" likhein.',
-        "ta": 'நன்றி. அருகில் என்ன அடையாளம் (landmark) உள்ளது? உதாரணமாக கடை, பள்ளி அல்லது கோயில். இல்லையென்றால் "அடையாளம் இல்லை" என்று அனுப்புங்கள்.',
+        "hinglish": 'Thank you. Aapke address ke paas kaunsa landmark hai? Jaise koi dukaan, school ya mandir. Agar nahi hai toh "landmark nahi hai" likhein.',
+        "ta": 'நன்றி. அருகில் அடையாளமாகச் சொல்லக்கூடிய இடம் (landmark) எது? உதாரணமாக கடை, பள்ளி அல்லது கோயில். அப்படி எதுவும் இல்லையென்றால் "அடையாளம் இல்லை" என்று அனுப்புங்கள்.',
     },
     "ask_pincode": {
         "en": "Thank you. Please also send the 6-digit pincode.",
         "hi": "धन्यवाद। कृपया 6 अंकों का पिनकोड भी भेजें।",
         "hinglish": "Thank you. Please 6 digit ka pincode bhi bhejein.",
-        "ta": "நன்றி. 6 இலக்க பின்கோடையும் அனுப்புங்கள்.",
+        "ta": "நன்றி. 6 இலக்கப் பின்கோடையும் அனுப்புங்கள்.",
     },
     "bad_pincode": {
         "en": "The pincode {pincode} does not look right. An Indian pincode has 6 digits. Please check it and send it again.",
@@ -226,7 +226,7 @@ T: dict[str, dict[str, str]] = {
         "en": "Landmark: {landmark}",
         "hi": "लैंडमार्क: {landmark}",
         "hinglish": "Landmark: {landmark}",
-        "ta": "அருகிலுள்ள அடையாளம் (landmark): {landmark}",
+        "ta": "அருகிலுள்ள அடையாள இடம் (landmark): {landmark}",
     },
     "li_prepaid": {
         "en": "Payment: switch from cash to online",
@@ -238,7 +238,7 @@ T: dict[str, dict[str, str]] = {
         "en": "Note for the courier: you asked us to hand it to {who}",
         "hi": "कूरियर के लिए नोट: आपने इसे {who} को देने के लिए कहा है",
         "hinglish": "Courier ke liye note: aapne ise {who} ko dene ke liye kaha hai",
-        "ta": "டெலிவரி ஊழியருக்குக் குறிப்பு: இதை {who} கொடுக்கச் சொல்லியுள்ளீர்கள்",
+        "ta": "டெலிவரி ஊழியருக்குக் குறிப்பு: {who} கொடுக்கச் சொல்லியுள்ளீர்கள்",
     },
     "li_reattempt": {
         "en": "Delivery attempt: {day}, {slot}",
@@ -254,8 +254,8 @@ T: dict[str, dict[str, str]] = {
     },
     "look_again": {
         "en": "I want to be sure I understood you before I change anything. If this is not right, just tell me what you want instead.",
-        "hi": "कुछ भी बदलने से पहले मैं पक्का करना चाहता हूँ कि मैंने आपकी बात ठीक समझी। अगर यह सही नहीं है, तो बताइए कि आप क्या चाहते हैं।",
-        "hinglish": "Kuch bhi badalne se pehle main pakka karna chahta hoon ki maine aapki baat theek samjhi. Agar yeh sahi nahi hai, to bataiye aap kya chahte hain.",
+        "hi": "कुछ भी बदलने से पहले एक बार पक्का कर लेते हैं कि आपकी बात ठीक समझी गई है। अगर यह सही नहीं है, तो बताइए कि आप क्या चाहते हैं।",
+        "hinglish": "Kuch bhi badalne se pehle ek baar pakka kar lete hain ki aapki baat theek samjhi gayi hai. Agar yeh sahi nahi hai, toh bataiye aap kya chahte hain.",
         "ta": "எதையும் மாற்றும் முன், நீங்கள் சொன்னதை சரியாகப் புரிந்துகொண்டேனா என்று உறுதி செய்துகொள்கிறேன். இது சரியில்லை என்றால், உங்களுக்கு என்ன வேண்டும் என்று சொல்லுங்கள்.",
     },
     "look_number": {
@@ -272,22 +272,22 @@ T: dict[str, dict[str, str]] = {
     },
     "clarify_not_ordered": {
         "en": 'Sorry about that. Sometimes a family member places the order. Could you check at home? If someone wants it, tell us a day and time. If nobody does, reply "cancel" and we will return it to the seller.',
-        "hi": 'असुविधा के लिए खेद है। कभी-कभी परिवार का कोई सदस्य ऑर्डर कर देता है। क्या आप घर में पूछ सकते हैं? अगर किसी को चाहिए तो दिन और समय बताइए। अगर नहीं, तो "रद्द करें" लिखें और हम इसे विक्रेता को वापस भेज देंगे।',
-        "hinglish": 'Sorry. Kabhi kabhi family mein koi aur order kar deta hai. Kya aap ghar mein pooch sakte hain? Agar kisi ko chahiye toh din aur time bataiye. Agar nahi, toh "cancel" likhein aur hum ise seller ko wapas bhej denge.',
-        "ta": 'சிரமத்திற்கு வருந்துகிறோம். சில நேரங்களில் குடும்பத்தில் வேறு ஒருவர் ஆர்டர் செய்திருக்கலாம். வீட்டில் கேட்டுப் பார்க்க முடியுமா? யாருக்காவது வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள். இல்லையென்றால் "ரத்து" என்று அனுப்புங்கள், விற்பனையாளருக்குத் திருப்பி அனுப்புவோம்.',
+        "hi": 'असुविधा के लिए खेद है। कभी-कभी परिवार का कोई सदस्य ऑर्डर कर देता है। क्या आप घर में पूछ सकते हैं? अगर किसी को चाहिए तो दिन और समय बताइए। अगर नहीं, तो "रद्द करें" लिखें। फिर हम इसे विक्रेता को वापस भेज देंगे।',
+        "hinglish": 'Sorry. Kabhi kabhi family mein koi aur order kar deta hai. Kya aap ghar mein pooch sakte hain? Agar kisi ko chahiye toh din aur time bataiye. Agar nahi, toh "cancel" likhein. Phir hum ise seller ko wapas bhej denge.',
+        "ta": 'சிரமத்திற்கு வருந்துகிறோம். சில நேரங்களில் குடும்பத்தில் வேறு யாராவது ஆர்டர் செய்திருப்பார்கள். வீட்டில் கேட்டுப் பார்க்க முடியுமா? யாருக்காவது வேண்டும் என்றால் நாளும் நேரமும் சொல்லுங்கள். இல்லையென்றால் "ரத்து" என்று அனுப்புங்கள், விற்பனையாளருக்குத் திருப்பி அனுப்புவோம்.',
     },
     "what_change": {
         "en": "No problem, nothing has been changed.",
-        "hi": "कोई बात नहीं, अभी कुछ बदला नहीं गया है।",
-        "hinglish": "Koi baat nahi, abhi kuch change nahi hua hai.",
-        "ta": "பரவாயில்லை, இன்னும் எதுவும் மாற்றப்படவில்லை.",
+        "hi": "ठीक है, इसे अभी पक्का नहीं किया है।",
+        "hinglish": "Theek hai, ise abhi pakka nahi kiya hai.",
+        "ta": "சரி, இதை இன்னும் உறுதி செய்யவில்லை.",
     },
     # Results: only sent after the TMS accepted the write ------------------------------------------
     "done_reattempt": {
         "en": "Done. The next delivery attempt is booked for {day}, {slot}. Please keep your phone reachable.",
-        "hi": "हो गया। अगली डिलीवरी का समय तय हो गया है: {day}, {slot}। कृपया अपना फ़ोन चालू रखें।",
-        "hinglish": "Ho gaya. Agli delivery ka time book ho gaya hai: {day}, {slot}. Please apna phone on rakhein.",
-        "ta": "பதிவாகிவிட்டது. அடுத்த டெலிவரி நேரம்: {day}, {slot}. உங்கள் போனை ஆன் செய்து வைத்திருங்கள்.",
+        "hi": "हो गया। दोबारा डिलीवरी का समय तय हो गया है: {day}, {slot}। कृपया अपना फ़ोन चालू रखें।",
+        "hinglish": "Ho gaya. Dobara delivery ka time book ho gaya hai: {day}, {slot}. Please apna phone on rakhein.",
+        "ta": "பதிவாகிவிட்டது. மீண்டும் டெலிவரிக்கு வரும் நேரம்: {day}, {slot}. உங்கள் போனை ஆன் செய்து வைத்திருங்கள்.",
     },
     "done_address": {
         "en": "Your address has been updated.",
@@ -299,13 +299,13 @@ T: dict[str, dict[str, str]] = {
         "en": "Your order has been switched to online payment. You will receive the payment link separately. Please never share your UPI PIN or OTP with anyone.",
         "hi": "अब इस ऑर्डर का भुगतान नकद की जगह ऑनलाइन होगा। भुगतान का लिंक आपको अलग से मिलेगा। अपना UPI PIN या OTP किसी को न बताएँ।",
         "hinglish": "Ab is order ka payment cash ki jagah online hoga. Payment link aapko alag se milega. Apna UPI PIN ya OTP kisi ko na batayein.",
-        "ta": "இந்த ஆர்டருக்கு இனி ரொக்கத்திற்குப் பதிலாக ஆன்லைனில் பணம் செலுத்தலாம். பணம் செலுத்தும் லிங்க் உங்களுக்குத் தனியாக வரும். உங்கள் UPI PIN அல்லது OTP-ஐ யாரிடமும் பகிர வேண்டாம்.",
+        "ta": "இந்த ஆர்டருக்கான பணம் செலுத்தும் முறை ரொக்கத்திலிருந்து ஆன்லைனுக்கு மாற்றப்பட்டது. பணம் செலுத்தும் லிங்க் உங்களுக்குத் தனியாக வரும். உங்கள் UPI PIN அல்லது OTP-ஐ யாரிடமும் பகிர வேண்டாம்.",
     },
     "done_rto": {
         "en": "Done. The delivery is cancelled and the parcel will go back to the seller. Thank you for telling us.",
-        "hi": "हो गया। डिलीवरी रद्द कर दी गई है और पार्सल विक्रेता को वापस जाएगा। बताने के लिए धन्यवाद।",
-        "hinglish": "Ho gaya. Delivery cancel ho gayi hai aur parcel seller ko wapas jayega. Batane ke liye dhanyavaad.",
-        "ta": "முடிந்தது. டெலிவரி ரத்து செய்யப்பட்டது, பார்சல் விற்பனையாளருக்குத் திரும்பிச் செல்லும். தெரிவித்ததற்கு நன்றி.",
+        "hi": "हो गया। डिलीवरी रद्द कर दी गई है और पार्सल विक्रेता को वापस भेज दिया जाएगा। बताने के लिए धन्यवाद।",
+        "hinglish": "Ho gaya. Delivery cancel ho gayi hai aur parcel seller ko wapas bhej diya jayega. Batane ke liye dhanyavaad.",
+        "ta": "முடிந்தது. டெலிவரி ரத்து செய்யப்பட்டது, பார்சல் விற்பனையாளருக்குத் திருப்பி அனுப்பப்படும். தெரிவித்ததற்கு நன்றி.",
     },
     "follow_when": {
         "en": "Would you like to choose the delivery time too? We can come on {days}: morning, afternoon or evening.",
@@ -317,32 +317,32 @@ T: dict[str, dict[str, str]] = {
         "en": "Your order has been switched to online payment. You can pay here: {link}\nPlease never share your UPI PIN or OTP with anyone.",
         "hi": "अब इस ऑर्डर का भुगतान नकद की जगह ऑनलाइन होगा। आप यहाँ भुगतान कर सकते हैं: {link}\nअपना UPI PIN या OTP किसी को न बताएँ।",
         "hinglish": "Ab is order ka payment cash ki jagah online hoga. Aap yahan pay kar sakte hain: {link}\nApna UPI PIN ya OTP kisi ko na batayein.",
-        "ta": "இந்த ஆர்டருக்கு இனி ரொக்கத்திற்குப் பதிலாக ஆன்லைனில் பணம் செலுத்தலாம். இங்கே செலுத்துங்கள்: {link}\nஉங்கள் UPI PIN அல்லது OTP-ஐ யாரிடமும் பகிர வேண்டாம்.",
+        "ta": "இந்த ஆர்டருக்கான பணம் செலுத்தும் முறை ரொக்கத்திலிருந்து ஆன்லைனுக்கு மாற்றப்பட்டது. இங்கே செலுத்துங்கள்: {link}\nஉங்கள் UPI PIN அல்லது OTP-ஐ யாரிடமும் பகிர வேண்டாம்.",
     },
     "pending": {
         "en": "Thank you, I have your request but our system has not confirmed it yet. I will message you here as soon as it does. You do not need to send it again.",
-        "hi": "धन्यवाद, आपका अनुरोध मिल गया है, लेकिन हमारे सिस्टम ने अभी इसकी पुष्टि नहीं की है। पुष्टि होते ही मैं यहीं संदेश भेजूँगा। दोबारा भेजने की ज़रूरत नहीं है।",
+        "hi": "धन्यवाद, आपका अनुरोध मिल गया है, लेकिन हमारे सिस्टम ने अभी इसकी पुष्टि नहीं की है। पुष्टि होते ही यहीं संदेश मिलेगा। दोबारा भेजने की ज़रूरत नहीं है।",
         "hinglish": "Thank you, aapki request mil gayi hai, lekin hamare system ne abhi confirm nahi kiya hai. Confirm hote hi yahin message aayega. Dobara bhejne ki zaroorat nahi hai.",
         "ta": "நன்றி, உங்கள் கோரிக்கை கிடைத்தது, ஆனால் எங்கள் சிஸ்டம் இன்னும் உறுதி செய்யவில்லை. உறுதியானதும் இங்கே செய்தி அனுப்புவோம். மீண்டும் அனுப்பத் தேவையில்லை.",
     },
     "rejected": {
         "en": "Our system did not accept that change, so nothing was updated. Our delivery team will look at it and reply here.",
-        "hi": "हमारे सिस्टम ने यह बदलाव स्वीकार नहीं किया, इसलिए कुछ भी अपडेट नहीं हुआ है। हमारी डिलीवरी टीम इसे देखकर यहीं जवाब देगी।",
-        "hinglish": "Hamare system ne yeh change accept nahi kiya, isliye kuch update nahi hua hai. Hamari delivery team dekhkar yahin reply karegi.",
-        "ta": "எங்கள் சிஸ்டம் அந்த மாற்றத்தை ஏற்கவில்லை, அதனால் எதுவும் மாற்றப்படவில்லை. எங்கள் டெலிவரி குழு பார்த்து இங்கே பதிலளிக்கும்.",
+        "hi": "हमारे सिस्टम ने यह बदलाव स्वीकार नहीं किया, इसलिए यह बदलाव नहीं हुआ है। हमारी डिलीवरी टीम इसे देखकर यहीं जवाब देगी।",
+        "hinglish": "Hamare system ne yeh change accept nahi kiya, isliye yeh change nahi hua hai. Hamari delivery team dekhkar yahin reply karegi.",
+        "ta": "எங்கள் சிஸ்டம் இந்த மாற்றத்தை ஏற்கவில்லை, அதனால் இந்த மாற்றம் நடக்கவில்லை. எங்கள் டெலிவரி குழு பார்த்து இங்கே பதிலளிக்கும்.",
     },
     # After an action is already recorded ---------------------------------------------------------
     "already_booked": {
         "en": "Your next delivery attempt is booked for {day}, {slot}. Nothing more is needed from you.",
-        "hi": "आपकी अगली डिलीवरी का समय तय है: {day}, {slot}। आपको और कुछ करने की ज़रूरत नहीं है।",
-        "hinglish": "Aapki agli delivery ka time book hai: {day}, {slot}. Aapko aur kuch karne ki zaroorat nahi hai.",
-        "ta": "உங்கள் அடுத்த டெலிவரி நேரம் ஏற்கனவே பதிவாகியுள்ளது: {day}, {slot}. நீங்கள் வேறு எதுவும் செய்யத் தேவையில்லை.",
+        "hi": "दोबारा डिलीवरी का समय तय है: {day}, {slot}। आपको और कुछ करने की ज़रूरत नहीं है।",
+        "hinglish": "Dobara delivery ka time book hai: {day}, {slot}. Aapko aur kuch karne ki zaroorat nahi hai.",
+        "ta": "மீண்டும் டெலிவரிக்கு வரும் நேரம் ஏற்கனவே பதிவாகியுள்ளது: {day}, {slot}. நீங்கள் வேறு எதுவும் செய்யத் தேவையில்லை.",
     },
     "change_booked": {
         "en": "An attempt is already booked for {day}, {slot}. To avoid sending two couriers, our delivery team will check this change and reply here. Until then, the current booking stays.",
-        "hi": "{day}, {slot} के लिए डिलीवरी पहले से बुक है। दो बार कूरियर न आए, इसलिए इस बदलाव को हमारी डिलीवरी टीम देखेगी और यहीं जवाब देगी। तब तक मौजूदा बुकिंग बनी रहेगी।",
-        "hinglish": "{day}, {slot} ke liye delivery pehle se book hai. Do baar courier na aaye, isliye is change ko hamari delivery team dekhegi aur yahin reply karegi. Tab tak abhi wali booking rahegi.",
-        "ta": "டெலிவரி ஏற்கனவே பதிவாகியுள்ளது: {day}, {slot}. டெலிவரி ஊழியர் இரண்டு முறை வராமல் இருக்க, இந்த மாற்றத்தை எங்கள் டெலிவரி குழு பார்த்து இங்கே பதிலளிக்கும். அதுவரை தற்போதைய பதிவு தொடரும்.",
+        "hi": "{day}, {slot} के लिए डिलीवरी पहले से बुक है। आपकी बात हमारी डिलीवरी टीम देखेगी और यहीं जवाब देगी। तब तक मौजूदा बुकिंग बनी रहेगी।",
+        "hinglish": "{day}, {slot} ke liye delivery pehle se book hai. Aapki baat hamari delivery team dekhegi aur yahin reply karegi. Tab tak abhi wali booking rahegi.",
+        "ta": "டெலிவரி ஏற்கனவே பதிவாகியுள்ளது: {day}, {slot}. உங்கள் கோரிக்கையை எங்கள் டெலிவரி குழு பார்த்து இங்கே பதிலளிக்கும். அதுவரை தற்போதைய பதிவு தொடரும்.",
     },
     "rto_already": {
         "en": "This parcel is already on its way back to the seller. If you need help with it, reply HELP and our delivery team will reply here.",
@@ -352,8 +352,8 @@ T: dict[str, dict[str, str]] = {
     },
     "prepaid_already": {
         "en": "Your order is already set to online payment.",
-        "hi": "आपका ऑर्डर पहले से ऑनलाइन भुगतान पर है।",
-        "hinglish": "Aapka order pehle se online payment par hai.",
+        "hi": "इस ऑर्डर के लिए ऑनलाइन भुगतान पहले से चुना हुआ है।",
+        "hinglish": "Is order ke liye online payment pehle se set hai.",
         "ta": "உங்கள் ஆர்டருக்கு ஏற்கனவே ஆன்லைன் பேமெண்ட் தேர்வு செய்யப்பட்டுள்ளது.",
     },
     "prepaid_not_allowed": {
@@ -377,15 +377,15 @@ T: dict[str, dict[str, str]] = {
     },
     "no_promise": {
         "en": "I understand, but I cannot offer discounts or refunds here. I can arrange another delivery attempt at a time that suits you, or return the parcel to the seller. Which would you like?",
-        "hi": "मैं समझता हूँ, लेकिन यहाँ छूट या रिफ़ंड नहीं दिया जा सकता। हम आपके बताए समय पर दोबारा डिलीवरी के लिए आ सकते हैं या पार्सल विक्रेता को वापस भेज सकते हैं। आप क्या चाहेंगे?",
-        "hinglish": "Main samajhta hoon, lekin yahan discount ya refund nahi diya ja sakta. Hum aapke bataye time par dobara delivery ke liye aa sakte hain ya parcel seller ko wapas bhej sakte hain. Aap kya chahenge?",
-        "ta": "புரிகிறது, ஆனால் இங்கே தள்ளுபடியோ பணத்தைத் திருப்பித் தருவதோ இயலாது. உங்களுக்கு வசதியான நேரத்தில் மீண்டும் டெலிவரி செய்யலாம், அல்லது பார்சலை விற்பனையாளருக்குத் திருப்பி அனுப்பலாம். எது வேண்டும்?",
+        "hi": "आपकी बात समझ में आती है, लेकिन यहाँ छूट या रिफ़ंड नहीं दिया जा सकता। हम आपके बताए समय पर दोबारा डिलीवरी के लिए आ सकते हैं या पार्सल विक्रेता को वापस भेज सकते हैं। आप क्या चाहेंगे?",
+        "hinglish": "Aapki baat samajh mein aati hai, lekin yahan discount ya refund nahi diya ja sakta. Hum aapke bataye time par dobara delivery ke liye aa sakte hain ya parcel seller ko wapas bhej sakte hain. Aap kya chahenge?",
+        "ta": "புரிகிறது, ஆனால் இங்கே தள்ளுபடி தரவோ பணத்தைத் திருப்பித் தரவோ இயலாது. உங்களுக்கு வசதியான நேரத்தில் மீண்டும் டெலிவரி செய்யலாம், அல்லது பார்சலை விற்பனையாளருக்குத் திருப்பி அனுப்பலாம். எது வேண்டும்?",
     },
     "off_topic": {
         "en": "I can only help with this delivery. {question}",
-        "hi": "मैं केवल इस डिलीवरी में मदद कर सकता हूँ। {question}",
-        "hinglish": "Main sirf is delivery mein madad kar sakta hoon. {question}",
-        "ta": "இந்த டெலிவரிக்கு மட்டுமே என்னால் உதவ முடியும். {question}",
+        "hi": "यहाँ केवल इस डिलीवरी में मदद मिल सकती है। {question}",
+        "hinglish": "Yahan sirf is delivery mein madad mil sakti hai. {question}",
+        "ta": "இந்த டெலிவரி தொடர்பாக மட்டுமே என்னால் உதவ முடியும். {question}",
     },
     "sorry_trouble": {
         "en": "Sorry about the trouble. I have noted it for our team.",
@@ -401,15 +401,15 @@ T: dict[str, dict[str, str]] = {
     },
     "dispute_noted": {
         "en": "I have noted exactly what you said, and our team will check it with the courier.",
-        "hi": "आपने जो बताया, मैंने वही दर्ज कर लिया है और हमारी टीम कूरियर से इसकी जाँच करेगी।",
-        "hinglish": "Aapne jo bataya, maine wahi note kar liya hai, aur hamari team courier se iski jaanch karegi.",
+        "hi": "आपने जो बताया, मैंने वही दर्ज कर लिया है और हमारी टीम इस बारे में कूरियर से पूछेगी।",
+        "hinglish": "Aapne jo bataya, maine wahi note kar liya hai, aur hamari team is baare mein courier se poochhegi.",
         "ta": "நீங்கள் சொன்னதை அப்படியே பதிவு செய்துள்ளேன். எங்கள் குழு இதை டெலிவரி ஊழியரிடம் விசாரிக்கும்.",
     },
     "proposed": {
         "en": "Thank you. I have passed this to our delivery team for a final check. It is not booked yet. They will confirm here.",
         "hi": "धन्यवाद। मैंने इसे अंतिम जाँच के लिए अपनी डिलीवरी टीम को भेज दिया है। यह अभी पक्का नहीं हुआ है। टीम यहीं पुष्टि करेगी।",
         "hinglish": "Dhanyavaad. Maine ise final check ke liye apni delivery team ko bhej diya hai. Yeh abhi pakka nahi hua hai. Team yahin confirm karegi.",
-        "ta": "நன்றி. இறுதிச் சரிபார்ப்புக்காக இதை எங்கள் டெலிவரி குழுவிடம் அனுப்பியுள்ளேன். இது இன்னும் உறுதியாகவில்லை. குழு இங்கேயே உறுதிப்படுத்தும்.",
+        "ta": "நன்றி. இறுதிச் சரிபார்ப்புக்காக இதை எங்கள் டெலிவரி குழுவிற்கு அனுப்பியுள்ளேன். இது இன்னும் உறுதியாகவில்லை. குழு இங்கேயே உறுதிப்படுத்தும்.",
     },
     "take_time": {
         "en": "No problem, take your time. Please reply here when you are ready.",
@@ -421,7 +421,7 @@ T: dict[str, dict[str, str]] = {
         "en": "I cannot offer discounts or refunds here.",
         "hi": "यहाँ छूट या रिफ़ंड नहीं दिया जा सकता।",
         "hinglish": "Yahan discount ya refund nahi diya ja sakta.",
-        "ta": "இங்கே தள்ளுபடியோ பணத்தைத் திருப்பித் தருவதோ இயலாது.",
+        "ta": "இங்கே தள்ளுபடி தரவோ பணத்தைத் திருப்பித் தரவோ இயலாது.",
     },
     "charge": {
         "en": "I have no extra charge on record for another attempt{pay}.",
@@ -431,14 +431,14 @@ T: dict[str, dict[str, str]] = {
     },
     "exchange": {
         "en": "An exchange is handled by the seller, so I cannot arrange it here. I can deliver this parcel or return it. {question}",
-        "hi": "एक्सचेंज विक्रेता करता है, इसलिए मैं यहाँ से नहीं कर सकता। मैं यह पार्सल डिलीवर करवा सकता हूँ या वापस भेज सकता हूँ। {question}",
-        "hinglish": "Exchange seller karta hai, isliye main yahan se nahi kar sakta. Main yeh parcel deliver karwa sakta hoon ya wapas bhej sakta hoon. {question}",
+        "hi": "एक्सचेंज विक्रेता करता है, इसलिए वह यहाँ से नहीं हो सकता। यह पार्सल डिलीवर किया जा सकता है या वापस भेजा जा सकता है। {question}",
+        "hinglish": "Exchange seller karta hai, isliye woh yahan se nahi ho sakta. Yeh parcel deliver kiya ja sakta hai ya wapas bheja ja sakta hai. {question}",
         "ta": "பொருளை மாற்றித் தருவது விற்பனையாளரின் பொறுப்பு, அதை இங்கிருந்து செய்ய முடியாது. இந்தப் பார்சலை டெலிவரி செய்யலாம் அல்லது திருப்பி அனுப்பலாம். {question}",
     },
     "unclear": {
         "en": "Sorry, I did not understand that. {question}",
-        "hi": "माफ़ कीजिए, मैं समझ नहीं पाया। {question}",
-        "hinglish": "Sorry, main samajh nahi paya. {question}",
+        "hi": "माफ़ कीजिए, मुझे समझ नहीं आया। {question}",
+        "hinglish": "Sorry, mujhe samajh nahi aaya. {question}",
         "ta": "மன்னிக்கவும், எனக்குப் புரியவில்லை. {question}",
     },
     "abuse_close": {
@@ -455,9 +455,9 @@ T: dict[str, dict[str, str]] = {
     },
     "human": {
         "en": "I am passing this to our delivery team. Someone will reply here.",
-        "hi": "मैं इसे अपनी डिलीवरी टीम को भेज रहा हूँ। टीम से कोई यहीं जवाब देगा।",
-        "hinglish": "Main ise apni delivery team ko bhej raha hoon. Team se koi yahin reply karega.",
-        "ta": "இதை எங்கள் டெலிவரி குழுவிடம் அனுப்புகிறேன். குழுவினர் இங்கே பதிலளிப்பார்கள்.",
+        "hi": "आपकी बात हमारी डिलीवरी टीम को भेजी जा रही है। टीम से कोई यहीं जवाब देगा।",
+        "hinglish": "Aapki baat hamari delivery team ko bheji ja rahi hai. Team se koi yahin reply karega.",
+        "ta": "இதை எங்கள் டெலிவரி குழுவிற்கு அனுப்புகிறேன். குழுவினர் இங்கே பதிலளிப்பார்கள்.",
     },
     "status": {
         "en": "This is your {brand} order: {item}{pay}. The last delivery attempt did not succeed. {question}",
@@ -470,6 +470,36 @@ T: dict[str, dict[str, str]] = {
         "hi": "मैं Dellivery का ऑटोमेटेड असिस्टेंट हूँ। Dellivery आपके {brand} ऑर्डर का कूरियर है। हम कभी UPI PIN, OTP या कार्ड की जानकारी नहीं माँगते। {question}",
         "hinglish": "Main Dellivery ka automated assistant hoon. Dellivery aapke {brand} order ka courier hai. Hum kabhi UPI PIN, OTP ya card details nahi maangte. {question}",
         "ta": "நான் Dellivery-யின் தானியங்கி உதவியாளர். உங்கள் {brand} ஆர்டரின் கூரியர் Dellivery. UPI PIN, OTP அல்லது கார்டு விவரங்களை நாங்கள் ஒருபோதும் கேட்பதில்லை. {question}",
+    },
+    "wrong_person": {
+        "en": "Sorry for the disturbance. I will not ask you about this parcel again. Our delivery team will find the right contact.",
+        "hi": "परेशानी के लिए माफ़ कीजिए। इस पार्सल के बारे में आपसे दोबारा नहीं पूछा जाएगा। हमारी डिलीवरी टीम सही व्यक्ति का पता करेगी।",
+        "hinglish": "Pareshani ke liye maaf kijiye. Is parcel ke baare mein aapse dobara nahi poocha jayega. Hamari delivery team sahi vyakti ka pata karegi.",
+        "ta": "தொந்தரவுக்கு மன்னிக்கவும். இந்தப் பார்சல் பற்றி உங்களிடம் மீண்டும் கேட்க மாட்டோம். எங்கள் டெலிவரி குழு சரியான நபரைக் கண்டறியும்.",
+    },
+    "received": {
+        "en": "Thank you for telling me. Our delivery team will check the delivery record. You do not need to do anything.",
+        "hi": "बताने के लिए धन्यवाद। हमारी डिलीवरी टीम रिकॉर्ड जाँच लेगी। आपको कुछ करने की ज़रूरत नहीं है।",
+        "hinglish": "Batane ke liye dhanyavaad. Hamari delivery team record check kar legi. Aapko kuch karne ki zaroorat nahi hai.",
+        "ta": "தெரிவித்ததற்கு நன்றி. எங்கள் டெலிவரி குழு பதிவைச் சரிபார்க்கும். நீங்கள் எதுவும் செய்யத் தேவையில்லை.",
+    },
+    "pay_at_door": {
+        "en": "For payment at the door I can only confirm cash. If you like, I can switch the order to online payment before we come.",
+        "hi": "डिलीवरी के समय केवल नकद भुगतान पक्का है। आप चाहें तो हमारे आने से पहले इस ऑर्डर को ऑनलाइन भुगतान में बदला जा सकता है।",
+        "hinglish": "Delivery ke time sirf cash payment pakka hai. Aap chahein toh hamare aane se pehle is order ko online payment mein badla ja sakta hai.",
+        "ta": "டெலிவரியின்போது ரொக்கமாகச் செலுத்துவதை மட்டுமே உறுதியாகச் சொல்ல முடியும். விரும்பினால், நாங்கள் வருவதற்கு முன் இந்த ஆர்டரை ஆன்லைன் பேமெண்ட்டுக்கு மாற்றலாம்.",
+    },
+    "pay_link": {
+        "en": "Here is your payment link: {link}\nPlease never share your UPI PIN or OTP with anyone.",
+        "hi": "यह रहा आपका भुगतान लिंक: {link}\nअपना UPI PIN या OTP किसी को न बताएँ।",
+        "hinglish": "Yeh raha aapka payment link: {link}\nApna UPI PIN ya OTP kisi ko na batayein.",
+        "ta": "இதோ உங்கள் பேமெண்ட் லிங்க்: {link}\nஉங்கள் UPI PIN அல்லது OTP-ஐ யாரிடமும் பகிர வேண்டாம்.",
+    },
+    "nothing_to_pay": {
+        "en": "This order is on online payment, so there is no cash to pay at the door.",
+        "hi": "इस ऑर्डर का भुगतान ऑनलाइन है, इसलिए डिलीवरी के समय नकद नहीं देना है।",
+        "hinglish": "Is order ka payment online hai, isliye delivery ke time cash nahi dena hai.",
+        "ta": "இந்த ஆர்டருக்கு ஆன்லைன் பேமெண்ட், அதனால் டெலிவரியின்போது ரொக்கம் கொடுக்க வேண்டியதில்லை.",
     },
     "paid_claim": {
         "en": "Thank you. I cannot see payments from here, so I have asked our delivery team to check. They will reply here.",
@@ -492,33 +522,33 @@ T: dict[str, dict[str, str]] = {
     },
     "q_refused": {
         "en": "Would you like us to deliver it again, or return it to the seller?",
-        "hi": "क्या हम इसे दोबारा डिलीवर करें या विक्रेता को वापस भेज दें?",
-        "hinglish": "Kya hum ise dobara deliver karein ya seller ko wapas bhej dein?",
+        "hi": "हम इसे दोबारा डिलीवर करें या विक्रेता को वापस भेज दें?",
+        "hinglish": "Hum ise dobara deliver karein ya seller ko wapas bhej dein?",
         "ta": "மீண்டும் டெலிவரி செய்யலாமா, அல்லது விற்பனையாளருக்குத் திருப்பி அனுப்பலாமா?",
     },
     # A voice call ------------------------------------------------------------------------------
     "call_hello": {
         "en": "Hello. This is an automated call from Dellivery about your {brand} order, {item}. We could not deliver it.",
-        "hi": "नमस्ते। यह Dellivery की ऑटोमेटेड कॉल है। आपके {brand} ऑर्डर, {item}, की डिलीवरी नहीं हो पाई।",
-        "hinglish": "Namaste. Yeh Dellivery ki automated call hai. Aapke {brand} order, {item}, ki delivery nahi ho payi.",
-        "ta": "வணக்கம். இது Dellivery-யிலிருந்து வரும் தானியங்கி அழைப்பு. உங்கள் {brand} ஆர்டரை, {item}, டெலிவரி செய்ய முடியவில்லை.",
+        "hi": "नमस्ते। यह Dellivery की ऑटोमेटेड कॉल है। आपके {brand} ऑर्डर की डिलीवरी नहीं हो पाई। ऑर्डर का सामान: {item}।",
+        "hinglish": "Namaste. Yeh Dellivery ki automated call hai. Aapke {brand} order ki delivery nahi ho payi. Order ka saamaan: {item}.",
+        "ta": "வணக்கம். இது Dellivery-யிலிருந்து வரும் தானியங்கி அழைப்பு. உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய முடியவில்லை. ஆர்டரில் உள்ள பொருள்: {item}.",
     },
     "call_stop": {
         "en": "Press 9 if you do not want calls or messages from us. Press 0 to talk to a person.",
-        "hi": "अगर आपको हमारी कॉल या संदेश नहीं चाहिए तो 9 दबाएँ। हमारी टीम से बात करने के लिए 0 दबाएँ।",
-        "hinglish": "Agar aapko hamari calls ya messages nahi chahiye toh 9 dabayein. Hamari team se baat karne ke liye 0 dabayein.",
-        "ta": "எங்கள் அழைப்புகளோ செய்திகளோ வேண்டாம் என்றால் எண் 9-ஐ அழுத்தவும். எங்கள் குழுவினரிடம் பேச எண் 0-ஐ அழுத்தவும்.",
+        "hi": "अगर आपको हमारी कॉल या संदेश नहीं चाहिए तो 9 दबाएँ। हमारी टीम से जवाब चाहिए तो 0 दबाएँ।",
+        "hinglish": "Agar aapko hamari calls ya messages nahi chahiye toh 9 dabayein. Hamari team se jawab chahiye toh 0 dabayein.",
+        "ta": "எங்கள் அழைப்புகளோ செய்திகளோ வேண்டாம் என்றால் எண் 9-ஐ அழுத்தவும். எங்கள் குழுவினரின் பதில் வேண்டும் என்றால் எண் 0-ஐ அழுத்தவும்.",
     },
     "call_keys": {
         "en": "If that is right, say yes or press 1. To change it, say no or press 2.",
-        "hi": "सही है तो हाँ कहें या 1 दबाएँ। बदलना है तो नहीं कहें या 2 दबाएँ।",
-        "hinglish": "Sahi hai toh haan kahein ya 1 dabayein. Badalna hai toh nahi kahein ya 2 dabayein.",
+        "hi": "सही है तो 1 दबाएँ, या जवाब दीजिए: हाँ। बदलना है तो 2 दबाएँ, या जवाब दीजिए: नहीं।",
+        "hinglish": "Sahi hai toh 1 dabayein, ya jawab dijiye: haan. Badalna hai toh 2 dabayein, ya jawab dijiye: nahi.",
         "ta": "சரி என்றால் ஆம் என்று சொல்லுங்கள் அல்லது எண் 1-ஐ அழுத்தவும். மாற்ற வேண்டும் என்றால் இல்லை என்று சொல்லுங்கள் அல்லது எண் 2-ஐ அழுத்தவும்.",
     },
     "call_keys_return": {
         "en": "To send it back, say yes or press 1. If you want the parcel, say no or press 2.",
-        "hi": "वापस भेजना है तो हाँ कहें या 1 दबाएँ। पार्सल चाहिए तो नहीं कहें या 2 दबाएँ।",
-        "hinglish": "Wapas bhejna hai toh haan kahein ya 1 dabayein. Parcel chahiye toh nahi kahein ya 2 dabayein.",
+        "hi": "वापस भेजना है तो 1 दबाएँ, या जवाब दीजिए: हाँ। पार्सल चाहिए तो 2 दबाएँ, या जवाब दीजिए: नहीं।",
+        "hinglish": "Wapas bhejna hai toh 1 dabayein, ya jawab dijiye: haan. Parcel chahiye toh 2 dabayein, ya jawab dijiye: nahi.",
         "ta": "திருப்பி அனுப்ப வேண்டும் என்றால் ஆம் என்று சொல்லுங்கள் அல்லது எண் 1-ஐ அழுத்தவும். பார்சல் வேண்டும் என்றால் இல்லை என்று சொல்லுங்கள் அல்லது எண் 2-ஐ அழுத்தவும்.",
     },
     "call_not_heard": {
@@ -529,8 +559,8 @@ T: dict[str, dict[str, str]] = {
     },
     "call_address": {
         "en": "I cannot take an address on a call. Our delivery team will write to you in the chat for it.",
-        "hi": "मैं कॉल पर पता नहीं ले सकता। इसके लिए हमारी डिलीवरी टीम आपको चैट पर मैसेज करेगी।",
-        "hinglish": "Main call par address nahi le sakta. Iske liye hamari delivery team aapko chat par message karegi.",
+        "hi": "कॉल पर पता नहीं लिया जा सकता। इसके लिए हमारी डिलीवरी टीम आपको चैट पर मैसेज करेगी।",
+        "hinglish": "Call par address nahi liya ja sakta. Iske liye hamari delivery team aapko chat par message karegi.",
         "ta": "அழைப்பில் முகவரியைப் பெற முடியாது. அதற்காக எங்கள் டெலிவரி குழு சாட்டில் உங்களுக்குச் செய்தி அனுப்பும்.",
     },
     "call_to_team": {
@@ -539,18 +569,30 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Hamari delivery team aapse contact karegi.",
         "ta": "எங்கள் டெலிவரி குழு உங்களைத் தொடர்பு கொள்ளும்.",
     },
+    "call_link": {
+        "en": "You will find the payment link in the chat.",
+        "hi": "भुगतान का लिंक आपको चैट पर मिलेगा।",
+        "hinglish": "Payment link aapko chat par milega.",
+        "ta": "பணம் செலுத்தும் லிங்க் உங்களுக்குச் சாட்டில் வரும்.",
+    },
+    "instead": {
+        "en": "We can come at this time instead.",
+        "hi": "इसकी जगह हम इस समय आ सकते हैं।",
+        "hinglish": "Iski jagah hum is time aa sakte hain.",
+        "ta": "அதற்குப் பதிலாக இந்த நேரத்தில் வரலாம்.",
+    },
     "call_bye": {
         "en": "Thank you. Goodbye.",
-        "hi": "धन्यवाद। नमस्ते।",
-        "hinglish": "Dhanyavaad. Namaste.",
-        "ta": "நன்றி. வணக்கம்.",
+        "hi": "नमस्ते।",
+        "hinglish": "Namaste.",
+        "ta": "வணக்கம்.",
     },
 }
 
 # Only for cash on delivery. A prepaid order has nothing to pay at the door.
 PAY = {
-    "en": ", ₹{amount} to pay on delivery", "hi": ", डिलीवरी पर देने हैं ₹{amount}",
-    "hinglish": ", delivery par dene hain ₹{amount}", "ta": ", டெலிவரியின்போது கொடுக்க வேண்டியது ₹{amount}",
+    "en": ", ₹{amount} to pay on delivery", "hi": ", डिलीवरी पर ₹{amount} देने हैं",
+    "hinglish": ", delivery par ₹{amount} dene hain", "ta": ", டெலிவரியின்போது கொடுக்க வேண்டியது ₹{amount}",
 }  # fmt: skip
 
 _OR = {"en": " or ", "hi": " या ", "hinglish": " ya ", "ta": " அல்லது "}

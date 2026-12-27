@@ -1079,6 +1079,14 @@ PLACE_WORDS = rx(
     "मंदिर", "मस्जिद", "स्कूल", "अस्पताल", "बैंक", "दुकान", "पार्क", "கோயில்", "பள்ளி", "மருத்துவமனை", "கடை", "வங்கி",
 )  # fmt: skip
 HOUSE_NUMBER = re.compile(r"\d|[a-z]-?\d", re.IGNORECASE)
+_PLACE_PART = r"(?:tower|floor|lane|gate|wing|block|building|bldg|plaza|complex|arcade|road|street|nagar|colony|sector|gali|cross|phase|layout|villa|residency|apartments?|society|chowk|marg)"
+NEW_PLACE = re.compile(  # "deliver to my office Star Tower fifth floor", "send it to the third lane, blue gate"
+    rf"(?<![a-z])(?:deliver|send|bring|drop|ship|courier)(?:\s+(?:it|this|that|the\s+parcel|my\s+parcel|my\s+order))?\s+(?:to|at)\s+(?:[^.!?;]*\s)?{_PLACE_PART}(?![a-z])"
+    r"|(?<![a-z])(?:deliver|send|bring|drop|ship)(?:\s+(?:it|this|the\s+parcel))?\s+(?:to|at)\s+(?:my|our)\s+(?:new\s+)?(?:office|shop|work\w*|factory|hostel|pg)\s+[^.!?;]*(?:instead|not\s+(?:to\s+)?(?:my\s+)?(?:home|house))"
+    r"|(?:shifted|moved)\s+(?:to|into)\s+(?:a\s+new\s+|another\s+)?(?:house|flat|place|home|address|city|[^.!?;]*"
+    + _PLACE_PART
+    + r")(?![a-z])"
+)
 LANDMARK_WORD = re.compile(fold("landmark|लैंडमार्क|लँडमार्क|லேண்ட்மார்க்|அடையாளம்"))
 NO_LANDMARK = rx(
     r"no\s+(?:\w+\s+){0,2}landmarks?", r"(?:not|don't|dont|doesn't|without|isn't|isnt)\s+(?:\w+\s+){0,3}landmarks?",
@@ -1266,6 +1274,11 @@ def _digits_said(text: str) -> str:
     return whole[: m.start()] + said + whole[m.end() :]
 
 
+LEFT_OVER = re.compile(  # what stays of "the correct address is C/O …" and "My pin is 40005, 22 Rose Street"
+    r"(?i)^(?:(?:my|our|mera|meri|mere|is|its|it's)\b[\s,:-]*(?=\S)|the\s+(?=[cs]/o|\d|flat|house|plot|door|h\.?\s*no)|(?:मेरा|मेरी|मेरे)\s*,\s*)+"
+)
+
+
 def extract_address(raw: str, expecting: str | None) -> dict:
     """Pull line1, landmark and pincode out of free text.
 
@@ -1347,7 +1360,7 @@ def extract_address(raw: str, expecting: str | None) -> dict:
     if not has_word and any(extract_when(after_number, date(2024, 1, 1))):
         looks_like = False  # "17th Dec, around 11 am" has digits and commas too
     if looks_like and len(rest) <= 200:
-        out["line1"] = rest
+        out["line1"] = LEFT_OVER.sub("", rest)
     return out
 
 
@@ -1437,6 +1450,9 @@ STOP_WHOLE = re.compile(
     rf"|^\W*(?:(?:{_OPENER}|now|you|u|to|i|we|want|asked|told|said|must|should|have|need|would like|it|this|these|all|everything|messages|msgs|do|and|really)\W+){{0,7}}sto+p+\W*$"
 )
 OPT_OUT = rx(
+    # "Take my number off". Not "hata ke naya number daalo", which changes it
+    r"(?:mera|mere|hamara|my|phone|mobile|is|yeh|ye)\s+(?:phone\s+|mobile\s+)?(?:number|no|nambar)\s+(?:\S+\s+){0,2}?(?:hata|hatao|hataiye|delete|remove|nikal|nikaal)\w*(?:\s+(?:do|dijiye|dijie|dena|karo|kar\s+do|kijiye))?(?!\s+(?:aur|ke|kar|naya|new|dusra))",
+    r"नंबर\s+(?:\S+\s+){0,2}?(?:हटा|हटाओ|हटाइए|डिलीट|निकाल)\S*(?:\s+(?:दो|दीजिए|देना|करो|कर\s+दो))?(?!\s+(?:और|के|कर|नया|दूसरा))",
     r"(?:aage|aaj|ab)\s+se\s+(?:\S+\s+){0,5}(?:message|msg|sms|massage|call)\w*\s+(?:na|nahi|mat)\s+(?:aa\w*|bhej\w*|kar\w*)", r"(?:आगे|आज|अब)\s+से\s+(?:\S+\s+){0,5}(?:मैसेज|मेसेज|संदेश|कॉल|फोन)\s+(?:न|ना|नहीं|मत)\s+(?:आ\S*|भेज\S*|कर\S*)",
     r"(?:இனி|இனிமே|இனிமேல்|ini|inime|inimel)\s+(?:\S+\s+){0,2}?(?:அனுப்ப\s*(?:வேண்டாம்|வேணாம்|ாதீ\S*)|அனுப்பாதீ\S*|anuppa?\s*(?:vendam|venam)|anupp?ath?ee?nga)",
     r"(?:நம்பர்?|நம்பரை?|நம்பர)\s+(?:\S+\s+){0,2}?(?:எடுத்துடுங்க|எடுத்திடுங்க|எடுத்துருங்க|எடுத்து\s+விடுங்க|நீக்கு\S*|நீக்கிடுங்க|டெலிட்\s+பண்ணு\S*)",
@@ -1473,11 +1489,46 @@ ABUSE = rx(
     "बेकार", "परेशान मत", "पागल", "दिमाग मत", "बकवास", "गधे", "कमीने", "हरामी", "कुत्ते", "मूर्ख", "बार बार मैसेज",
     "பயனற்ற", "தொல்லை", "முட்டாள்", "பைத்திய", "கேவலம", "மோசமான", "loosu", "thollai",
 )  # fmt: skip
+WRONG_PERSON = rx(  # whoever reads this is not our customer
+    r"(?:wrong|rong|incorrect)\s+(?:number|no|nambar|person|guy|man|lady|party)", r"(?:galat|galath)\s+(?:number|nambar|no|aadmi|insaan|insan|vyakti)",
+    r"(?:don'?t|do\s+not)\s+know\s+(?:any|this|who)\s+(?:\S+\s+)?(?:person|man|is|by)", r"(?:no\s*(?:one|body)|koi)\s+(?:\S+\s+){0,2}(?:by\s+th(?:is|at)\s+name|is\s+naam\s+ka)", r"is\s+naam\s+ka\s+(?:koi|yahan)(?:\s+\S+){0,2}\s+(?:nahi|nahin|nhi)",
+    r"(?:गलत|रॉन्ग|राँग|रॉंग)\s+(?:नंबर|नम्बर|आदमी|व्यक्ति)", r"इस\s+नाम\s+का\s+(?:कोई|यहां)(?:\s+\S+){0,2}\s+नहीं",
+    r"(?:தப்பான|தப்பு|தவறான|ராங்|ராங்கு)\s*(?:நம்பர்|நம்பருக்கு|எண்|ஆள்)\S*", r"(?:thappana|thappu|rong|raang)\s+(?:number|nambar)\w*", r"(?:இந்த|அந்த)\s+(?:பேர்ல|பேருல|பெயரில்)\s+(?:யாரும்|யாரு)\s+இல்ல\S*",
+)  # fmt: skip
+_GOODS = r"(?:parcel|package|order|item|courier|delivery|saaman|saman|samaan|it|पार्सल|ऑर्डर|सामान|डिलीवरी|பார்சல்|ஆர்டர்|டெலிவரி)"
+RECEIVED = rx(  # "It is already here"
+    rf"(?:already|have)\s+(?:received|got|collected)\s+(?:(?:the|this|my|that)\s+)?{_GOODS}", rf"{_GOODS}\s+(?:is\s+|was\s+|has\s+been\s+|has\s+)?(?:already\s+)?(?:been\s+)?(?:delivered|received|arrived)\s+(?:already|yesterday|today|to\s+me|by\s+me)",
+    rf"{_GOODS}\s+(?:is\s+|was\s+|has\s+been\s+|has\s+)?already\s+(?:been\s+)?(?:delivered|received|arrived|come|came)",
+    rf"{_GOODS}\s+(?:(?:to|toh|tho|kal|aaj|already|mujhe|hi|humein|hume)\s+){{0,3}}(?:mil|aa|pahunch|pahuch)\s+(?:gaya|gayi|gya|chuka|chuki|chuka\s+hai)", rf"{_GOODS}\s+(?:(?:तो|कल|आज|मुझे|ही|हमें|पहले)\s+){{0,3}}(?:मिल|आ|पहुंच)\s+(?:गया|गई|चुका|चुकी)",
+    rf"{_GOODS}\s+(?:(?:நேத்தே|நேத்து|ஏற்கனவே|எனக்கு|already)\s+){{0,2}}(?:வந்துருச்சு|வந்திருச்சு|வந்துடுச்சு|வந்திடுச்சு|வந்தாச்சு|கிடைச்சுருச்சு|கிடைச்சிருச்சு|கிடைச்சுடுச்சு|கிடைத்துவிட்டது|வந்துவிட்டது)", rf"{_GOODS}\s+(?:already\s+|nethe\s+|nethu\s+)?(?:vandhuruchu|vanthuruchu|vandhudu?chu|vanthachu|vandhachu|kedachuruchu|kidaichiruchu)",
+)  # fmt: skip
+PAY_AT_DOOR = rx(
+    r"(?:card|qr|upi|gpay|g\s*pay|google\s*pay|phonepe|phone\s*pe|paytm|scan\w*|swipe|online)\s+(?:\S+\s+){0,5}?(?:at\s+(?:the\s+|my\s+)?(?:door|doorstep|time\s+of\s+delivery)|on\s+delivery|to\s+(?:the\s+)?(?:courier|delivery\s*(?:boy|guy|man|person)))",
+    r"(?:courier|delivery\s*(?:boy|guy|man|person)|rider|he|they)\s+(?:\S+\s+){0,3}?(?:take|accept|have|carry|carries|bring)\w*\s+(?:\S+\s+){0,2}?(?:card|qr|upi|gpay|phonepe|paytm|swipe|scanner)",
+)  # fmt: skip
+PAY_LINK = rx(r"(?:payment\s+|pay\s+|the\s+)?link", "लिंक", "லிங்க்\\S*")
 PROMISE = rx(
+    r"(?:make|keep|do|give|provide)\s+(?:me\s+)?(?:the\s+|this\s+|my\s+)?(?:delivery|shipping|it)\s+(?:for\s+|to\s+be\s+)?free", r"(?:delivery|shipping)\s+(?:to\s+)?free\s+(?:me\s+|mein\s+)?(?:kar|do|kara|rakh)\w*", r"डिलीवरी\s+फ्री\s+(?:में\s+)?(?:कर|दे)\S*",
     "discounts?", r"\d+\s*%", r"\d+\s*percent", "refunds?", "cashback", "coupons?", "offer", "free delivery", r"for\s+free", r"free\s+(?:of\s+cost|me\s+do|mein\s+do|gift)", "compensation", "compensate",
     "chhoot", "chhut", "choot", "muft", "sasta", "kam karo", "paise wapas", "paisa wapas", "paise kam",
     "छूट", "डिस्काउंट", "रिफंड", "मुआवजा", "मुफ्त", "पैसे वापस", "पैसा वापस", "कैशबैक", "தள்ளுபடி", "ரீஃபண்ட்", "பணத்தை திருப்பி", "இலவச", "கேஷ்பேக்",
 )  # fmt: skip
+_NO_OFFER = re.compile(
+    r"(?<![a-z])(?:not|no|cannot|can'?t|won'?t|never|nahi|nahin|nhi|don'?t|unable|without|illa|illai|mudiyadhu|mudiyathu)(?![a-z])|नहीं|இல்ல|முடியாது|இயலாது"
+)
+_MONEY_OFF = re.compile(
+    r"(?:rs\.?|₹|inr|rupees)\s*\d+\s*(?:off|back|less)|\d+\s*(?:rs|rupees|/-)?\s*(?:off|cashback)(?![a-z])|no (?:delivery )?charge"
+)
+
+
+def offers_money(text: str) -> bool:
+    """Does a sentence written by our own staff promise a discount, a refund or free delivery? "We cannot" is fine."""
+    for part in re.split(r"[.!?;।\n]|(?<![a-z])but(?![a-z])", fold(text).replace("offer", " ")):
+        if _MONEY_OFF.search(part) or (PROMISE.search(part) and not _NO_OFFER.search(part)):
+            return True
+    return False
+
+
 NOT_ORDERED = rx(
     r"(?:not|don't|dont)\s+(?:even\s+)?(?:recall|remember)\s+(?:ever\s+)?(?:placing|ordering|buying|booking)(?:\s+(?:any|this|such|an?|it))*(?:\s+order)?",
     r"(?:किसी\s*ने|हमने|मैंने)\s+(?:\S+\s+){0,3}?(?:भी\s+)?(?:नहीं\s+मंग\S+|मंग\S+\s+(?:ही\s+)?नहीं)", r"(?:kisi\s*ne|humne|maine)\s+(?:\w+\s+){0,3}?(?:(?:nahi|nahin|nhi)\s+mang[aw]\w*|mang[aw]\w*\s+(?:hi\s+)?(?:nahi|nahin|nhi))",
@@ -1665,7 +1716,7 @@ CHANGE_ADDRESS = rx(
 # About what already happened. Read first and taken out, so "nobody came" is not read as "no".
 COMPLAINT = rx(
     r"(?:nobody|no\s?one|never|didn'?t|did\s+not)\s+(?:even\s+)?(?:came|come|called|call|rang|ring|showed\s+up|show\s+up|turned\s+up|arrived|visited)(?:\s+me)?",
-    r"(?:second|third|2nd|3rd)\s+time", r"wait(?:ed|ing)\s+(?:at\s+home\s+)?(?:all|the\s+whole|whole)\s+day", "complain\\w*", r"(?:bad|poor|terrible)\s+service", "rude",
+    r"(?:second|third|2nd|3rd)\s+time", r"wait(?:ed|ing)\s+(?:at\s+home\s+)?(?:all|the\s+whole|whole)\s+day", "complain\\w*", r"(?:bad|poor|terrible|worst|pathetic|third\s+class|ghatiya|bekar|bekaar|kharab|bakwas)\s+(?:service|sarvis|sewa|seva)", r"service\s+(?:\S+\s+){0,2}(?:kharab|ghatiya|bekar|bekaar|bakwas|mosam|sariyilla\w*)", r"(?:खराब|घटिया|बेकार|बकवास)\s+(?:सर्विस|सेवा)", r"(?:सर्विस|सेवा)\s+(?:\S+\s+){0,2}(?:खराब|घटिया|बेकार|बकवास)", r"(?:மோசமான|கேவலமான)\s+(?:சேவை|சர்வீஸ்|சர்வீசு)\S*", r"(?:சேவை|சர்வீஸ்)\s+(?:\S+\s+){0,2}(?:மோசம்|சரியில்ல\S*|சரியில்லை)", "rude",
     r"(?:fake|false|wrong)\s+(?:remark|update|attempt|status)", "lying", "lied",
     r"(?:koi|rider|courier|delivery\s*boy|wo|woh)\s+(?:bhi\s+)?(?:nahi|nahin|nhi)\s+a+y[ai]", r"(?:call|phone)\s+(?:bhi\s+|tak\s+)?(?:nahi|nahin|nhi)\s+(?:kiya|a+ya)", "jhooth\\w*", "jhoot", "shikayat", r"d(?:oo|u)sri\s+baar",
     r"कोई\s+(?:भी\s+)?नहीं\s+आया", r"कोई\s+(?:भी\s+)?आया\s+(?:ही\s+)?नहीं", r"koi\s+(?:bhi\s+)?a+ya\s+(?:hi\s+)?(?:nahi|nahin|nhi)", r"(?:कॉल|फोन)\s+(?:भी\s+|तक\s+)?नहीं\s+(?:किया|आया)", "झूठ", "शिकायत", r"दूसरी\s+बार",
@@ -1878,6 +1929,7 @@ def understand(
                 scan = scan.replace(fold(piece), " ")
     if u.line1 or u.swap:
         scan = re.sub(r"\d+", " ", scan)
+    elsewhere = not u.has_address and NEW_PLACE.search(folded)
 
     day, slot = extract_when(scan, today, last)
     if not slot and len(gone := turned_down(scan, today)[1]) == 2:
@@ -1890,7 +1942,8 @@ def understand(
     if corrects:
         found.append("change_address")
     # Phrases that contain an intent word but mean something else are read first and taken out.
-    for name, pattern in (("wants", KEEP), ("", OTHER_RETURN), ("complaint", COMPLAINT), ("keep_cash", KEEP_CASH), ("no_cash", NOT_CASH), ("call_first", CALL_FIRST), ("yes", NO_PROBLEM)):  # fmt: skip
+    about_a_number = u.has_address or u.swap or corrects or expecting or re.search(r"\d", folded)
+    for name, pattern in (("" if about_a_number else "wrong_person", WRONG_PERSON), ("wants", KEEP), ("", OTHER_RETURN), ("complaint", COMPLAINT), ("keep_cash", KEEP_CASH), ("no_cash", NOT_CASH), ("call_first", CALL_FIRST), ("yes", NO_PROBLEM)):  # fmt: skip
         if pattern.search(scan):
             scan = pattern.sub(" ; ", scan)
             if name:
@@ -1917,6 +1970,24 @@ def understand(
                 u.line1, name = name, None
             if name and (not (u.date or u.slot) or PLACE_WORDS.search(fold(name))):
                 u.landmark = name
+    if (
+        not u.has("no", "status")
+        and not QUESTION.search(folded)
+        and not NO.search(scan)
+        and RECEIVED.search(scan)
+    ):
+        found[:] = ["received"]
+        u.date = u.slot = None
+    if u.has("wrong_person"):
+        found[:] = [i for i in found if i not in ("not_ordered", "refuse")]
+    if elsewhere and "change_address" not in found:
+        found.append("change_address")
+    if PAY_AT_DOOR.search(scan) and QUESTION.search(folded) and not u.has("prepaid"):
+        found.append("pay_at_door")
+    if u.has("amount") and QUESTION.search(folded):
+        found[:] = [i for i in found if i != "wants"]  # "how much do I have to pay?"
+    if PAY_LINK.search(scan):
+        found.append("link")
     if u.has_address or u.no_landmark:
         found.append("address")
     if u.date or u.slot:
@@ -2080,6 +2151,10 @@ def _confidence(u: Understanding) -> float:
         "call_first",
         "hesitate",
         "complaint",
+        "wrong_person",
+        "received",
+        "pay_at_door",
+        "link",
     ):
         return 0.8
     if u.not_then:

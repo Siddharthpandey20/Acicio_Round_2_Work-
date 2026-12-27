@@ -67,9 +67,15 @@ THANKS = {
 }
 
 
+def _first_name(case: dict) -> str:
+    """Not the initial of "S. Karthik"."""
+    words = (cases.private(case).get("name") or "").split()
+    return next((w for w in words if len(w.strip(".")) > 1 and not w.endswith(".")), "")
+
+
 def _warm(case: dict, words: dict) -> str:
     """The brand's warm tone: the customer's first name, or nothing when the brand is neutral or has no name."""
-    name = (cases.private(case).get("name") or "").split(" ")[0]
+    name = _first_name(case)
     warm = name and cases.brand(case["brand"])["tone"] == "warm"
     return words[case["language"]].format(name=name) if warm else ""
 
@@ -93,7 +99,7 @@ def _question(case: dict, details: bool = True) -> str:
     if case["state"] == COLLECTING_LANDMARK:
         return say("ask_landmark", lang)
     if case["state"] == COLLECTING_SLOT and not case["booking"]:
-        return say("ask_when", lang, days=_days(lang, off=case.get("days_off")))
+        return _when(case)
     if case["outcomes"]:
         return ""
     if case["state"] == COLLECTING_ADDRESS or (
@@ -116,7 +122,7 @@ def _opening(case: dict) -> str:
     }.get(case["reason"], "open_unreachable")
     lang = case["language"]
     hello = say("hello", lang, brand=case["brand"], item=case["item"])
-    first_name = (cases.private(case).get("name") or "").split(" ")[0]
+    first_name = _first_name(case)
     if first_name and cases.brand(case["brand"])["tone"] == "warm":
         hello = hello.replace(*GREET[lang], 1).format(name=first_name)
     parts = (
@@ -528,6 +534,8 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
         ) | ({"date": asked_for["date"]} if asked_for.get("date") and not reading.date else {})  # fmt: skip
 
     allowed = cases.brand(case["brand"])["languages"]
+    if reading.language == "hinglish" and case.get("channel") == "call":
+        reading.language = "hi"  # speech has no script. A Hindi voice reads Devanagari
     if reading.language in allowed and reading.language != case["language"]:
         case["language"] = reading.language
         cases.event(case, "agent", "language", f"Switched to {LANG_NAMES[reading.language]}")
@@ -618,6 +626,21 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             return [_summary(case)]
         return [_question(case) or _booked_text(case)]
 
+    if u.has("wrong_person") or case["flags"].get("wrong_person"):
+        if u.has("wrong_person") or not u.has("reattempt", "address", "prepaid", "wants", "change_address"):
+            # A stranger holds this phone. Never read an answer of theirs as the customer's, above all not a return.
+            first = not case["flags"].get("wrong_person")
+            case["flags"]["wrong_person"], case["pending"] = True, None
+            if not first:
+                return [say("wrong_person", lang)]
+            why = "Wrong number: this person is not the customer"
+            return _escalate(case, why, "Ask the seller for the right number", "wrong_person")
+        case["flags"].pop("wrong_person")
+    if u.has("received"):
+        return _escalate(
+            case, "Customer says the parcel already arrived", "Check the delivery record", "received"
+        )
+
     if u.has("call_first"):
         case["flags"]["call_first"] = True
     if (case.get("proposal") or {}).get("status") == "open":
@@ -677,8 +700,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         if not new_info:
             if pending:
                 return _advance(case)
-            days = _days(lang, off=case.get("days_off"))
-            return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=days))
+            return _ask(case, COLLECTING_SLOT, _when(case))
 
     if u.has("paid_claim"):
         return _escalate(case, "Customer says they have paid", "Check payment", "paid_claim")
@@ -710,9 +732,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             case["pending"] = {**kept, "reattempt": {"date": u.date, **time}} if u.date else kept or None
             if u.date:
                 return _advance(case)
-            return _ask(
-                case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang, off=case.get("days_off")))
-            )
+            return _ask(case, COLLECTING_SLOT, _when(case))
 
     # Answers to "is this correct?" If we said something else in between, ask again: a yes or no may
     # answer that instead.
@@ -780,6 +800,9 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             return _ask(case, WAITING, say("clarify_not_ordered", lang))
         return _refuse(case, "Customer says they did not order it", allowed)
 
+    if u.has("link") and case["payment_mode"] == "PREPAID" and case.get("payment_link") and not new_info:
+        rest = _booked_text(case) if case["booking"] else _aside(case)
+        return [(say("pay_link", lang, link=case["payment_link"]) + "\n\n" + rest.strip()).strip()]
     if u.has("prepaid"):
         if case["payment_mode"] == "PREPAID":
             already = say("prepaid_already", lang)
@@ -831,6 +854,12 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("change_address"):
         case["flags"]["address_open"] = 1
         return _ask(case, COLLECTING_ADDRESS, say("ask_address", lang))
+    if u.has("pay_at_door", "link") and case["payment_mode"] != "PREPAID" and allowed["prepaid"]:
+        rest = "" if case["booking"] else _aside(case)
+        return [(say("pay_at_door", lang) + "\n\n" + rest.strip()).strip()]
+    if u.has("amount") and case["payment_mode"] == "PREPAID":
+        rest = _booked_text(case) if case["booking"] else _aside(case)
+        return [(say("nothing_to_pay", lang) + "\n\n" + rest.strip()).strip()]
     if u.has("charge"):
         rest = _booked_text(case) if case["booking"] else _aside(case)
         return [(_charge(case) + "\n\n" + rest.strip()).strip()]
@@ -1005,15 +1034,11 @@ def _change_mind(case: dict, u: nlu.Understanding) -> list[str]:
     case["pending"] = {"reattempt": keep} if keep else None
     if pending.get("rto"):
         case["flags"].pop("denied_order", None)
-        return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang, off=case.get("days_off"))))
+        return _ask(case, COLLECTING_SLOT, _when(case))
     state = COLLECTING_ADDRESS if pending.get("address") or u.has("change_address") else COLLECTING_SLOT
     if state == COLLECTING_ADDRESS:
         case["flags"]["address_open"] = 1
-    question = (
-        say("ask_address", lang)
-        if state == COLLECTING_ADDRESS
-        else say("ask_when", lang, days=_days(lang, off=case.get("days_off")))
-    )
+    question = say("ask_address", lang) if state == COLLECTING_ADDRESS else _when(case)
     return _ask(case, state, say("what_change", lang) + " " + question)
 
 
@@ -1109,6 +1134,14 @@ def _open_days(slot: str | None = None, off: list[str] | None = None) -> list[da
     return [d for d in days if d.isoformat() not in (off or [])] or days
 
 
+def _when(case: dict) -> str:
+    """The open question about day and time. Someone away for all the days we can book hears why we still ask."""
+    lang, off = case["language"], case.get("days_off")
+    text = say("ask_when", lang, days=_days(lang, off=off))
+    away = off and all(d.isoformat() in off for d in schedule.bookable_days(now_ist()))
+    return f"{say('too_far', lang)} {text}" if away else text
+
+
 def _days(lang: str, slot: str | None = None, off: list[str] | None = None) -> str:
     return join_or([day_label(d, lang).replace(", ", " ") for d in _open_days(slot, off)], lang)
 
@@ -1121,8 +1154,7 @@ def _ask_when(case: dict) -> list[str]:
     want = (case["pending"] or {}).get("reattempt")
     if isinstance(want, dict) and (want.get("date") or want.get("slot")):
         return _advance(case)
-    lang = case["language"]
-    return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang, off=case.get("days_off"))))
+    return _ask(case, COLLECTING_SLOT, _when(case))
 
 
 def _advance(case: dict) -> list[str]:
@@ -1167,6 +1199,8 @@ def _advance(case: dict) -> list[str]:
                 text = say(key, lang, slot=SLOTS[lang].get(slot), days=_days(lang, slot))
                 return _ask(case, COLLECTING_SLOT, f"{note} {text}")
             want["date"] = verdict.suggestion.isoformat()
+            if slot:
+                note += " " + say("instead", lang)
         if not slot:
             day = date.fromisoformat(want["date"])
             open_slots = [SLOTS[lang][s] for s in schedule.SLOTS if schedule.is_bookable(day, s, now)]
@@ -1765,7 +1799,7 @@ def remind(awb: str) -> str | None:
             return None
         text = say("reminder", case["language"], brand=case["brand"], question=_bare(_question(case)))
         if by_name := _warm(case, BY_NAME):
-            text = by_name + (text[0].lower() + text[1:] if text[:2] == "A " else text)
+            text = by_name + (text[0].lower() + text[1:] if text.startswith(("A ", "Aap")) else text)
         _send(case, text)
         cases.event(case, "agent", "reminder", "Reminder sent (only one is ever sent)")
         cases.save(case)
@@ -1920,6 +1954,11 @@ def operator_message(awb: str, operator: str, text: str) -> dict:
             raise NotAllowed("This customer opted out. No further messages may be sent.")
         if not case["takeover"] or case["takeover"]["by"] != operator:
             raise NotAllowed("Take over the conversation before replying")
+        if nlu.offers_money(text):
+            cases.event(case, "system", "guardrail", "A message with a discount, refund or free delivery was not sent", ok=True, by=operator)  # fmt: skip
+            raise NotAllowed(
+                "Nobody may promise a discount, refund or free delivery. Not sent, please reword it."
+            )
         withdraw(case, operator, "An operator wrote to the customer")
         msg = cases.add_message(case, "human", text, by=operator)
         case["unread"], case["needs_human"] = 0, None
