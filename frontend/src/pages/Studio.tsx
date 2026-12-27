@@ -148,6 +148,9 @@ export default function Studio() {
   const c = d.checks
   const works = c?.checks.filter((x) => x.status === 'ok').length ?? 0
   const rec = d.recommendations
+  const recommended = Object.values(rec).some(Boolean)
+  // What has nothing to show shares one line in place of an empty card each.
+  const quiet = [!d.history.length && 'rollout changes', !d.errors.length && 'TMS failures', !recommended && 'recommendations'].filter((x) => x !== false)
   const strict = (m: Mode) => ORDER.indexOf(m) < ORDER.indexOf(d.rollout.mode)
   return (
     <>
@@ -165,21 +168,18 @@ export default function Studio() {
           ) : <p className="text-muted py-6 text-center">Reads two pages of the feed, one shipment and one pincode. No shipment is changed.</p>}
           <Phone v={d.voice} />
         </Panel>
-        <Panel title="Rollback" note={d.history.length ? `${d.history.length} ${d.history.length === 1 ? 'change' : 'changes'}` : undefined}>
-          {!d.history.length ? <p className="text-muted text-sm">No change yet, nothing to roll back</p> : (
-            <ol className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Rollout changes">{d.history.map((h) => (
+        {d.history.length > 0 && <Panel className={cx(!d.errors.length && 'md:col-span-2')} title="Rollback" note={`${d.history.length} ${d.history.length === 1 ? 'change' : 'changes'}`}>
+          <ol className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Rollout changes">{d.history.map((h) => (
               <li key={h.version} className="flex items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0"><span className="text-ink block font-medium">{h.from.paused !== h.paused ? (h.paused ? 'Stopped' : 'Started again') : `${MODE[h.from.mode].label} → ${MODE[h.mode].label}`}</span><span className="text-muted block truncate">{h.note} · {h.by}, {dateTime(h.at!)}</span></span>{h.from.mode !== h.mode && h.from.mode !== d.rollout.mode && <Button small onClick={() => setAsk({ mode: h.from.mode })}><Undo2 size={13} /> {MODE[h.from.mode].label}</Button>}</li>
             ))}</ol>
-          )}
-        </Panel>
-        <Panel title="TMS failures" note="after all retries">
-          {d.errors.length ? <ul className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Failures">{d.errors.map((e, i) => <li key={i} className="py-2 text-sm"><span className="flex justify-between gap-3"><span className="text-ink font-mono text-xs leading-5">{e.call}</span><span className="text-muted whitespace-nowrap">{dateTime(e.at)}</span></span><span className="text-bad">{e.problem}</span></li>)}</ul> : <p className="text-muted flex items-center gap-2 text-sm"><Check size={16} className="text-ok" aria-hidden="true" /> None recorded</p>}
-        </Panel>
-        <Panel className="md:col-span-2" title="Recommendations" note="shadow and assisted">
-          {Object.values(rec).some(Boolean) ? (
+        </Panel>}
+        {d.errors.length > 0 && <Panel className={cx(!d.history.length && 'md:col-span-2')} title="TMS failures" note="after all retries">
+          <ul className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Failures">{d.errors.map((e, i) => <li key={i} className="py-2 text-sm"><span className="flex justify-between gap-3"><span className="text-ink font-mono text-xs leading-5">{e.call}</span><span className="text-muted whitespace-nowrap">{dateTime(e.at)}</span></span><span className="text-bad">{e.problem}</span></li>)}</ul>
+        </Panel>}
+        {recommended && <Panel className="md:col-span-2" title="Recommendations" note="shadow and assisted">
             <dl className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 text-sm">{([['Waiting', rec.open], ['Approved', rec.approved], ['Rejected', rec.rejected], ['Desk agreed', rec.agreed], ['Desk disagreed', rec.disagreed], ['Withdrawn', rec.superseded]] as const).map(([k, v]) => <div key={k} className="border-line flex justify-between border-b py-2"><dt>{k === 'Waiting' ? <Link to="/queue?view=approval" className="text-ink font-medium hover:underline">{k}</Link> : k}</dt><dd className="text-ink font-medium">{num(v)}</dd></div>)}</dl>
-          ) : <p className="text-muted text-sm">None yet. They appear in shadow and assisted mode.</p>}
-        </Panel>
+        </Panel>}
+        {quiet.length > 0 && <p className="bg-card border-line text-body flex items-center gap-2 rounded-lg border px-4 py-3 sm:px-5 md:col-span-2"><Check size={16} className="text-ok shrink-0" aria-hidden="true" />No {quiet.length > 1 ? `${quiet.slice(0, -1).join(', ')} or ${quiet.at(-1)}` : quiet[0]}</p>}
         </div>
         <div className="grid gap-4 [&>*]:min-w-0">
         <Proof />
