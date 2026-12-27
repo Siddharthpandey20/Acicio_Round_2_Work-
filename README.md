@@ -10,7 +10,7 @@ _Screenshots of the app running locally on a stand-in for the TMS, without a mod
 |---|---|
 | Live app | <https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws> |
 | Public demo | [`/demo`](https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/demo): chat as a customer on a test parcel and see each decision and TMS receipt |
-| Operations desk | [`/overview`](https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/overview), behind a passcode: queue, disputes, Recovery Intelligence, Agent Lab, Playbooks, FDE Studio |
+| Operations desk | [`/overview`](https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/overview), queue, disputes, Recovery Intelligence, Agent Lab, Playbooks, FDE Studio. Judges find the passcode in the submission form: any name plus that passcode opens it |
 | Evaluator API | `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages`, no login |
 
 ## What it does that a chatbot does not

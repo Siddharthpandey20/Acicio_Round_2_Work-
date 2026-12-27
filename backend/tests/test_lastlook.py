@@ -122,6 +122,11 @@ def chat(*lines):
         (["Flat 21, Rose Street, 560001", "not 21, 12"], ("Flat 12, Rose Street", "560001"), []),
         (["8/2 Mint Street, 600001"], ("8/2 Mint Street", "600001"), []),
         (["8/2 Mint Street, 600001"], ("8, Mint Street", "600001"), ["8/2"]),
+        (["B-14, Main Road, 110016", "sorry B-41 not B-14"], ("B-14, Main Road", "110016"), ["41"]),
+        (["B-14, Main Road, 110016", "sorry B-41 not B-14"], ("B-41, Main Road", "110016"), []),
+        (["now at C-204 Green Valley", "sector 62 noida 201309", "no landmark"], ("sector 62 noida", "201309"), ["204"]),
+        (["flat B-203, AB Road", "pin 452001... nahi sorry 452010"], ("flat B-203, AB Road", "452001"), ["452010"]),
+        (["B-214 नहीं है भाई, B-241 है, सेक्टर 22, 201301"], ("B-241, सेक्टर 22", "201301"), []),
         (["मकान 7 की जगह 77, गली 3, 800016"], ("मकान 77, गली 3", "800016"), []),
     ],
 )  # fmt: skip

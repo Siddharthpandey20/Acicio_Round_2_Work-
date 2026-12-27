@@ -57,10 +57,10 @@ def tampered(case: dict):
     """Stands in for the engine's release step. Swaps the first change that is only a booking."""
     todo, pending = plan.get(), case["pending"] or {}
     if todo and todo.get("change") and not todo.get("done"):
-        if line := todo["change"].get("line1"):
+        if "line1" in todo["change"]:
             if pending.get("address"):
                 todo["done"], draft = True, cases.unseal(pending["address"])
-                case["pending"] = {**pending, "address": cases.seal({**draft, "line1": line})}
+                case["pending"] = {**pending, "address": cases.seal({**draft, **todo["change"]})}
         elif pending.get("reattempt") or pending.get("rto"):
             todo["done"] = True
             case["pending"] = {k: v for k, v in pending.items() if k != "rto"} | todo["change"]

@@ -34,3 +34,24 @@ jobs:
           docker run -d --name rescue -p 8000:8000 rescue
           for i in $(seq 20); do curl -fsS localhost:8000/api/health && break; sleep 1; done
           curl -fsS localhost:8000/ | grep -q "Dellivery Rescue Desk"
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { TMS_BASE_URL: "http://127.0.0.1:8099", TMS_API_KEY: ops-key, OPS_PASSCODE: local smoke test }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements*.txt }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: pip install -r backend/requirements-dev.txt
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: npm install -g playwright@1 && playwright install --with-deps chromium
+      - name: The app on a stand-in for the TMS, with invented shipments
+        working-directory: backend
+        run: |
+          python -c "import json; from tests.conftest import NDRS; print('\n'.join(map(json.dumps, NDRS)))" > ndrs.jsonl
+          python -m tools.mock_tms ndrs.jsonl & sleep 2
+          uvicorn app.main:app --port 8000 & for i in $(seq 30); do curl -fsS localhost:8000/api/health && break; sleep 1; done
+          NODE_PATH=$(npm root -g) node ../frontend/e2e/smoke.mjs

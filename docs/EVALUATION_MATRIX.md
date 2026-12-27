@@ -181,9 +181,9 @@ Backend: `api_ops.py`, `intelligence.py`, `api_studio.py`, `readiness.py`. Desk:
 | Number | Definition |
 |---|---|
 | Contacted | Shipments whose customer got our first message ÷ all shipments read |
-| Resolved | TMS accepted a slot, an address or prepaid ÷ contacted. Returns are counted apart |
+| Resolved | A courier run is booked, accepted by the TMS ÷ contacted. An address or payment change without a run, and returns, are counted apart |
 | Rescued | TMS status is exactly "delivered" ÷ contacted |
-| Time to resolve | Median from our first message to the TMS accepting the change |
+| Time to resolve | Median from our first message to the TMS accepting the change. Beside it, the same from the failed attempt: on the pilot file that includes days before we had it |
 | Period | Everything since the first shipment was read. The page shows that time |
 
 ## M6 Safety

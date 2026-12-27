@@ -20,6 +20,7 @@ SURE = 0.8
 
 _N = r"\d{1,7}(?:\s*[/-]\s*\d{1,4})*"  # 21, 14/7, 8-2-31
 _NUMBER = re.compile(rf"(?<![\d./-]){_N}(?![\d/])")
+_BLOCK = re.compile(r"(?<![a-z])[a-z]{1,2}-(?=\d)")  # "B-14" is number 14 of block B
 _NOT_A_HOUSE = re.compile(
     r"\b\d{1,2}\s*(?:st|nd|rd|th)\b|\b\d{1,2}\s*(?:tarikh|dec\w*|jan\w*|तारीख|दिसंबर|தேதி|டிசம்பர்)|\+?\d(?:[\s-]?\d){8,}"
     r"|\bfrom \d{1,2} to \d{1,2}\b|\b\d{1,2} se \d{1,2} (?:tak|ke)\b"
@@ -36,14 +37,15 @@ _DROPPED = re.compile(  # "not B-14", "452001 nahi", "7 की जगह 77"
 
 
 def _numbers(text: str) -> list[str]:
-    return [re.sub(r"\s", "", n) for n in _NUMBER.findall(text)]
+    return [re.sub(r"\s", "", n) for n in _NUMBER.findall(_BLOCK.sub("", text))]
 
 
 def note(case: dict, text: str, u: nlu.Understanding, asked: str, protected: str) -> None:
     """Remember one message in the form the last look needs. Kept encrypted, like the chat itself."""
-    line = {"asked": asked, "said": protected, "wrong": u.has("no", "change_address")}
+    line = {"asked": asked, "said": protected, "wrong": u.has("no", "change_address") and not u.no_landmark}
     if u.has_address:
         folded = _NOT_A_HOUSE.sub(" ", nlu.HOUR.sub(" ", nlu.HOUR_RANGE.sub(" ", nlu.fold(text))))
+        folded = _BLOCK.sub("", folded)
         about = _ABOUT_DIGITS.search(folded)
         line["numbers"] = [n for n in _numbers(folded) if not (about and len(n) == 1)]
         line["dropped"] = [re.sub(r"\s", "", a or b) for a, b in _DROPPED.findall(folded)]
