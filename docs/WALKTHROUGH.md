@@ -43,11 +43,13 @@ Before a message goes to the model, code removes names, numbers, addresses and e
 
 ## How good is it
 
-The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote fifteen sets, and we ran each one once **before** fixing anything.
+The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote seventeen sets, and we ran each one once **before** fixing anything.
 
 | First run, rules and Gemini | Right | Wrong change | Missed |
 |---|---|---|---|
-| Set 15, newest, 160 conversations | 141 (88%) | 1 | 18 |
+| Set 17, newest, 120 conversations | 112 (93%) | 0 | 8 |
+| Set 16, 160 conversations | 150 (94%) | 1 | 9 |
+| Set 15, 160 conversations | 141 (88%) | 1 | 18 |
 | Set 14, 160 conversations | 139 (87%) | 1 | 20 |
 | Set 13, 240 conversations | 207 (86%) | 2 | 31 |
 | Set 12, 96 long conversations | 90 (94%) | 1 | 5 |
@@ -57,7 +59,7 @@ The 300 conversations in the pack all pass. That proves little: they are templat
 | Set 8, 160 conversations | 129 (81%) | 3 | 28 |
 | Sets 13 to 15 with the release before | 483 of 560, now 487 | 10, now 4 | 67, now 69 |
 
-"Missed" means something agreed was not written, mostly because the agent asked again or left it to the desk. "Wrong" is the number to talk about. It was about 2 in 100 until set 12. Then we added the last look, which compares each finished change with the whole conversation, and on the newest three sets it was 4 of 560. The old release made 10 on the same ones. Each new set still brings a new kind of mistake. *"16 am thethi"* is "the 16th" in Tamil typed in Latin letters. The agent read "am" as morning and offered the 15th, read it back, and the tester's script said yes without looking. A real customer may notice. We have not measured that, so it counts as wrong.
+"Missed" means something agreed was not written, mostly because the agent asked again or left it to the desk. "Wrong" is the number to talk about. It was about 2 in 100 until set 12. Then we added the last look, which compares each finished change with the whole conversation, and on the five sets since it was 5 of 840. On sets 13 to 15 the release before made 10, the new one 4. On sets 16 and 17 our last fixes changed nothing: the release before scored exactly the same. Each new set still brings a new kind of mistake. *"16 am thethi"* is "the 16th" in Tamil typed in Latin letters. The agent read "am" as morning and offered the 15th, read it back, and the tester's script said yes without looking. A real customer may notice. We have not measured that, so it counts as wrong.
 
 **What we learned on the way**
 

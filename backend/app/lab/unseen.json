@@ -1170,7 +1170,7 @@
   "name": "gemini-flash-lite-latest",
   "median_ms": 579,
   "p95_ms": 702,
-  "inr_per_conversation": 0.0889
+  "inr_per_conversation": 0.09
  },
  "found": [
   {
