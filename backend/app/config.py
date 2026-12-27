@@ -85,6 +85,8 @@ class Settings:
     voice_allowed: tuple[str, ...] = field(default_factory=lambda: _phones(os.getenv("VOICE_ALLOWED", "")))
     voice_daily_limit: int = field(default_factory=lambda: int(os.getenv("VOICE_DAILY_LIMIT", "20")))
 
+    # The switch for real calls. An account alone rings nobody: turn this on only when the provider signs its requests.
+    voice_live: bool = field(default_factory=lambda: _flag("VOICE_LIVE", False))
     # IST, for the client's legal team to confirm. Wider hours are for tests on the owner's own phone.
     voice_hours: tuple[int, int] = field(default_factory=lambda: _hours(os.getenv("VOICE_HOURS", "10-19")))
     # A trial account takes only the basic call options, waits 5 seconds for an answer and follows 10 links.

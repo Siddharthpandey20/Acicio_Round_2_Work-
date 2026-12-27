@@ -319,7 +319,7 @@ Evaluator and public demo chats use their own tenants and always run automated.
 
 ## One call after silence
 
-`voice.py` puts a phone line in front of the same engine: what is heard becomes a message, what the engine answers is read out. It is off unless a brand allows it and a provider account is connected. One call per failed delivery, only after the unanswered reminder, 10:00 to 19:00, to approved numbers. An address is never asked for, because the line's speech service would hear it. The return question needs a key press. The public demo runs the same code in the browser and says that it is a rehearsal.
+`voice.py` puts a phone line in front of the same engine: what is heard becomes a message, what the engine answers is read out. It is off unless a brand allows it, a provider account is connected and live calls are switched on. Every request from the provider must carry a valid signature, on every kind of account. Our trial account sends none, so live calls are held and the call runs in the browser. One call per failed delivery, only after the unanswered reminder, 10:00 to 19:00, to approved numbers. An address is never asked for, because the line's speech service would hear it. The return question needs a key press. The public demo runs the same code in the browser and says that it is a rehearsal.
 
 ## Rate limit
 

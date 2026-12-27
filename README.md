@@ -82,7 +82,7 @@ flowchart LR
 | **Operations desk** | Ranked queue with reasons, takeover and hand-back, disputes, decision timeline, TMS receipts, analytics |
 | **Controls** | Shadow, assisted and automated modes, versioned rules per brand, and an emergency stop |
 | **Agent Lab** | Hard cases and unseen conversations replayed in a sealed simulator that cannot reach a real shipment |
-| **Voice** | **Rehearsal only.** One call after an unanswered reminder is built and tested against a stand-in, and plays in the browser. No provider is connected and no real call has been placed |
+| **Voice** | **Playable in the browser, wired to a phone line.** One call after an unanswered reminder, by voice or keypad, under the same consent rules as chat. The Twilio account is connected and places calls. Live calls are held on purpose: the app accepts only signed provider requests, and the trial account sends unsigned ones. A full conversation on a real phone is not yet verified |
 
 <table>
   <tr>
@@ -243,7 +243,7 @@ The app reads real environment variables and does not load a `.env` file by itse
 
 | Command | What it checks |
 |---|---|
-| `cd backend && pytest -q` | 1,775 tests: languages, consent, TMS failures, races, privacy, sign-in, rollout |
+| `cd backend && pytest -q` | 1,790 tests: languages, consent, TMS failures, races, privacy, sign-in, rollout |
 | `cd backend && ruff check . && ruff format --check .` | Lint and format |
 | `cd frontend && npm run build` | Types and production build |
 | `python scripts/evaluate.py set17.jsonl` | An unseen set, rules only. Add `--model` with a Gemini key |
@@ -257,7 +257,7 @@ CI runs the first three on every push, builds the Docker image, and opens the ap
 | Today | Next step |
 |---|---|
 | Chat is a web page | WhatsApp, with an approved sender and templates |
-| No real phone call yet | A provider account and a registered number |
+| Live phone calls are held. The full conversation runs in the browser, and is not yet verified on a real phone | A provider account that signs its requests, and a registered number |
 | The sandbox reports no deliveries, so the rescue rate is "not measurable yet" | A delivery status from the client, and a comparison group |
 | All accuracy figures come from invented customers | Labelled conversations from real ones, and a review by native speakers |
 | One shared desk passcode, no separate roles | Dellivery's own sign-in |

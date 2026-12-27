@@ -47,7 +47,7 @@ def _tick(deadline: float) -> dict:
             log_failure(log, f"worker step {getattr(fn, '__name__', '?')} failed")
             return None
 
-    now, calling = iso(), voice.connected()
+    now, calling = iso(), voice.live()
     known, paused = cases.all_cases(max_age_s=0), rollout.current()["paused"]
     for case in known:
         if time.monotonic() > deadline:

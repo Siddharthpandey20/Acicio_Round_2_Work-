@@ -39,6 +39,7 @@ def line(mock, monkeypatch):
     monkeypatch.setattr(settings, "twilio_account_sid", "AC0")
     monkeypatch.setattr(settings, "twilio_auth_token", "token")
     monkeypatch.setattr(settings, "voice_from", "+911140000000")
+    monkeypatch.setattr(settings, "voice_live", True)
     monkeypatch.setattr(settings, "public_url", "https://desk.example")
     monkeypatch.setattr(settings, "voice_allowed", (NUMBER, "+919000000004", "+919000000006"))
     dialled, answer = [], {"status": 201, "error": None}
@@ -518,3 +519,16 @@ def test_a_signed_get_is_answered_and_a_refused_request_is_noted_without_its_val
 def test_a_request_for_a_call_that_does_not_exist_is_not_noted(http, line):
     http.post(f"/api/voice/twilio/{'0' * 32}/answer", data={"a": "b"})
     assert voice.status()["last_refused"] is None
+
+
+def test_an_account_alone_rings_nobody(line, monkeypatch):
+    awb = silent()
+    monkeypatch.setattr(settings, "voice_live", False)
+    assert voice.phone(awb) is None and not line.dialled
+    assert voice.refusal(cases.get(awb)) == voice.cannot_test() == "Real calls are switched off"
+    assert (voice.status()["connected"], voice.status()["live"]) == (True, False)
+
+
+def test_a_trial_account_gets_no_exception_from_the_signature_check(http, trial):
+    path = f"/api/voice/twilio/{voice.phone(silent())['id']}/answer"
+    assert http.post(path, data={"CallSid": "CA1"}).status_code == 403

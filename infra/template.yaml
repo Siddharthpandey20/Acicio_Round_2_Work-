@@ -14,6 +14,7 @@ Parameters:
   VoiceFrom: { Type: String, Default: "" }
   VoiceAllowed: { Type: String, NoEcho: true, Default: "" }
   VoiceHours: { Type: String, Default: "10-19" }
+  VoiceLive: { Type: String, Default: "false" }
   VoiceTrial: { Type: String, Default: "false" }
   PublicUrl: { Type: String, Default: "", Description: "This app's own address, for the phone provider." }
   TmsBaseUrl: { Type: String, Default: "https://d2fx6o52qv8n2b.cloudfront.net" }
@@ -43,6 +44,7 @@ Globals:
         VOICE_FROM: !Ref VoiceFrom
         VOICE_ALLOWED: !Ref VoiceAllowed
         VOICE_HOURS: !Ref VoiceHours
+        VOICE_LIVE: !Ref VoiceLive
         VOICE_TRIAL: !Ref VoiceTrial
         PUBLIC_URL: !Ref PublicUrl
 

@@ -64,6 +64,7 @@ jobs:
           VOICE_FROM: ${{ secrets.VOICE_FROM }}
           VOICE_ALLOWED: ${{ secrets.VOICE_ALLOWED }}
           VOICE_HOURS: ${{ vars.VOICE_HOURS }}
+          VOICE_LIVE: ${{ vars.VOICE_LIVE }}
           VOICE_TRIAL: ${{ vars.VOICE_TRIAL }}
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
         run: SKIP_BUILD=1 scripts/deploy_aws.sh

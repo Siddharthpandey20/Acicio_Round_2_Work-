@@ -54,9 +54,9 @@ const Phone = ({ v }: { v: PhoneLine }) => (
   <div className="border-line mt-4 flex items-start gap-3 border-t pt-4">
     <span className={cx('grid size-7 shrink-0 place-items-center rounded-md', v.connected ? 'bg-ok-soft text-ok' : 'bg-canvas-2 text-muted')}><PhoneCall size={15} aria-hidden="true" /></span>
     <div className="min-w-0 flex-1">
-      <p className="flex flex-wrap items-center justify-between gap-x-3"><span className="text-ink font-medium">Phone line</span><Status tone={v.connected ? 'ok' : 'neutral'}>{v.connected ? 'Provider connected' : 'Not connected'}</Status></p>
-      <p className="text-muted text-sm">{v.connected ? `One call after an unanswered reminder, ${v.hours[0]}:00 to ${v.hours[1]}:00, at most ${num(v.daily_limit)} a day. ${num(v.numbers_allowed)} approved ${v.numbers_allowed === 1 ? 'number' : 'numbers'}.` : 'Calls are rehearsed in the browser until a provider account is added.'}</p>
-      {v.connected && v.numbers_allowed > 0 && <TestCall v={v} />}
+      <p className="flex flex-wrap items-center justify-between gap-x-3"><span className="text-ink font-medium">Phone line</span><Status tone={v.live ? 'ok' : 'neutral'}>{v.live ? 'Live calls on' : v.connected ? 'Provider connected, live calls held' : 'Browser calls'}</Status></p>
+      <p className="text-muted text-sm">{v.live ? `One call after an unanswered reminder, ${v.hours[0]}:00 to ${v.hours[1]}:00, at most ${num(v.daily_limit)} a day. ${num(v.numbers_allowed)} approved ${v.numbers_allowed === 1 ? 'number' : 'numbers'}.` : v.connected ? 'Live calls stay held until every provider request arrives signed. The same conversation runs in the browser, on the demo page.' : 'The full conversation runs in the browser, on the demo page. Real calls need a provider account.'}</p>
+      {v.live && v.numbers_allowed > 0 && <TestCall v={v} />}
       <p className="text-muted text-sm">{num(v.phone_calls)} phone {v.phone_calls === 1 ? 'call' : 'calls'} placed, {num(v.browser_calls)} browser {v.browser_calls === 1 ? 'rehearsal' : 'rehearsals'}</p>
     </div>
   </div>

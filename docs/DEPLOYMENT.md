@@ -14,7 +14,8 @@ One AWS stack in `ap-south-1`: a Lambda with a function URL (pages and API), a L
 | `OPS_PASSCODE` | Optional. At least 8 characters. Created if missing |
 | `TMS_API_KEY`, `APP_ENCRYPTION_KEY` | Optional. Created on the first run |
 | `WEBHOOK_SECRET` | Optional. Enables `/api/webhooks/tms/{secret}` |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `VOICE_FROM`, `VOICE_ALLOWED` | Optional, all four together. Phone calls stay off without them. `VOICE_ALLOWED` lists the only numbers that may be called. Not set today |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `VOICE_FROM`, `VOICE_ALLOWED` | Optional, all four together. `VOICE_ALLOWED` lists the only numbers that may be called. Set today, with a trial account |
+| `VOICE_LIVE`, `VOICE_HOURS`, `VOICE_TRIAL` (variables) | Real calls are off unless `VOICE_LIVE` is `true`. Hours are IST, `10-19` by default. `VOICE_TRIAL` sends only the options a trial accepts |
 
 3. Actions, "Deploy to AWS", run it. It builds, deploys, prints the URL, and runs `live_check.py` against it. Then it plays about 36 invented customer replies on pilot shipments, once, so the desk is not empty. The console labels them as demo data. The `model` job tests Gemini with real calls.
 
@@ -54,13 +55,13 @@ A Lambda run serves one request at a time. New AWS accounts are limited to 10 ru
 
 ## A real phone call
 
-No real call has been placed. The call flow is built and tested against a stand-in for the provider, and it stays off without credentials. Two steps, in this order.
+**Status, 27 December 2026.** The Twilio trial account is connected and places calls to the owner's phone. The conversation did not start: the trial fetched our call page without an `X-Twilio-Signature` header, and the app refuses unsigned requests. Correctly signed requests are accepted by the live app. We kept the check and hold live calls with `VOICE_LIVE`. The whole flow is tested against a stand-in and runs in the browser. Two steps remain, in this order.
 
-**1. One test call to the owner's own phone** (Twilio trial, about ₹5 a minute from the trial credit)
+**1. One test call to the owner's own phone**
 
-1. Open a Twilio trial account with your own Indian mobile and verify that number. A trial can call only verified numbers and plays a trial notice first ([source](https://www.twilio.com/docs/usage/trials/try-out-voice))
-2. Take the trial number. In Voice, Settings, Geo permissions, allow India. The caller number will not be Indian ([source](https://www.twilio.com/en-us/guidelines/in/voice))
-3. Add the GitHub secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `VOICE_FROM` (the trial number) and `VOICE_ALLOWED` (your mobile, and only that), and the variable `PUBLIC_URL` (the address of the app)
+1. Use a Twilio account that signs its requests. Ask Twilio whether a trial can, otherwise upgrade it. Verify your own Indian mobile. A trial can call only verified numbers ([source](https://www.twilio.com/docs/usage/trials/try-out-voice))
+2. Take the account's number. In Voice, Settings, Geo permissions, allow India. The caller number will not be Indian ([source](https://www.twilio.com/en-us/guidelines/in/voice))
+3. Add the GitHub secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `VOICE_FROM` (that number) and `VOICE_ALLOWED` (your mobile, and only that), and the variables `PUBLIC_URL` (the address of the app) and `VOICE_LIVE` (`true`). Remove `VOICE_TRIAL` after an upgrade
 4. Run "Deploy to AWS". FDE Studio, "Phone line", then shows **Ring this phone**. It calls a number on that list about a practice parcel, at most 5 times an hour, and only between 10:00 and 19:00
 
 **2. Calls to customers** need more than a key:

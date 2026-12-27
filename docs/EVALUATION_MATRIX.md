@@ -13,7 +13,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 
 | Name | Command | Result |
 |---|---|---|
-| Tests | `cd backend && pytest -q` | 1,775 passed, 1 skipped |
+| Tests | `cd backend && pytest -q` | 1,790 passed, 1 skipped |
 | Live check | `python scripts/live_check.py --app <live URL>`, in each deployment | 13 of 13 conversations. Every result is read back from the official TMS sandbox |
 | Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
 | Unseen conversations | `python scripts/evaluate.py set17.jsonl --model` | Newest set, first run: 112 of 120 right, no wrong change, 8 not finished. See M3 |
@@ -34,7 +34,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 | Engineering | 15 | VERIFIED | One shared desk passcode. The AWS account still has a new account's limit on parallel requests, see [deployment](DEPLOYMENT.md#checklist) |
 | Bonus: pincode check | | VERIFIED | |
 | Bonus: Hindi and Tamil script | | VERIFIED | |
-| Bonus: outbound voice | | PARTIALLY IMPLEMENTED | Adapter and call flow tested, playable in the browser. No provider account, so no phone has ever rung |
+| Bonus: outbound voice | | PARTIALLY IMPLEMENTED | Call flow tested and playable in the browser. Twilio trial connected, test calls reached the owner's phone. Live calls are held because the trial sends unsigned requests, so a full phone conversation is not yet verified |
 
 ## M1 Discovery
 
@@ -288,4 +288,4 @@ Backend: `api_eval.py`, `store.py`, `auth.py`, `infra/`. Checks: `.github/workfl
 |---|---|---|
 | Pincode serviceability | `test_pincodes.py`: serviceable, not serviceable, wrong format, other city, no answer, rate limited, and the desk's own form. Live check: an unserviceable pincode is refused and nothing is written. Played live on 27 December in English, Hinglish, Hindi and Tamil: refused or incomplete pincode, corrected pincode, landmark, yes, and the TMS then held the corrected address | VERIFIED |
 | Replies in Devanagari and Tamil script | Live check books in both. Unseen sets above | VERIFIED |
-| Outbound voice | `backend/app/voice.py`, `test_voice.py`: one call after an unanswered reminder, 10:00 to 19:00, approved numbers only, STOP by voice or key, addresses never asked, a person decides in assisted mode. In the demo the same flow plays in the browser and is labelled a rehearsal. Missing: provider account, registered 1601 number, a real call, tests with real speech | PARTIALLY IMPLEMENTED |
+| Outbound voice | `backend/app/voice.py`, `test_voice.py`: one call after an unanswered reminder, 10:00 to 19:00, approved numbers only, STOP by voice or key, addresses never asked, a person decides in assisted mode. In the demo the same flow plays in the browser and is labelled a rehearsal. Missing: signed provider requests, registered 1601 number, a complete real call, tests with real speech | PARTIALLY IMPLEMENTED |

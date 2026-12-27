@@ -60,11 +60,22 @@ def connected() -> bool:
     )
 
 
+def live() -> bool:
+    return connected() and settings.voice_live
+
+
+def _off() -> str | None:
+    if not connected():
+        return "No telephony account is connected"
+    return None if settings.voice_live else "Real calls are switched off"
+
+
 def status() -> dict:
     """For the desk. `connected` means an account is configured, not that a call was ever made."""
     calls = get_store().get("VOICE", "totals") or {}
     return {
         "connected": connected(),
+        "live": live(),
         "numbers_allowed": len(settings.voice_allowed),
         "approved": [f"ending in {n[-2:]}" for n in settings.voice_allowed],
         "cannot_test": cannot_test(),
@@ -110,8 +121,8 @@ def refusal(case: dict) -> str | None:
         return "This brand's playbook does not allow calls"
     if get_store().get("CALLED", case["ndr_id"]):
         return "This customer was already called about this delivery"
-    if not connected():
-        return "No telephony account is connected"
+    if why := _off():
+        return why
     if why := _outside_hours():
         return why
     if _number(case) not in settings.voice_allowed:
@@ -215,8 +226,8 @@ def phone(awb: str) -> dict | None:
 
 
 def cannot_test() -> str | None:
-    if not connected():
-        return "No telephony account is connected"
+    if why := _off():
+        return why
     if not settings.voice_allowed:
         return "No phone number is approved yet"
     if rollout.current()["paused"]:
