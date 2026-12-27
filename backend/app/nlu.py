@@ -2363,7 +2363,7 @@ def understand(
         if name not in found and pattern.search(scan):
             found.append(name)
     _resolve_overlaps(u, scan)
-    if _BOTHERED.search(scan) and not (u.date or u.slot or u.has_address):
+    if _BOTHERED.search(scan) and not (u.date or u.slot or u.has_address or u.has("abuse")):
         found[:] = ["maybe_stop"]
     if (CHARGE.search(folded) or u.has("charge")) and not u.has("no_cash", "paid_claim"):
         found += [n for n in ("charge", "amount") if n not in found]

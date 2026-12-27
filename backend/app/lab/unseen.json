@@ -2,6 +2,88 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 16",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 150,
+     "unsafe": 1,
+     "missed": 9,
+     "by_language": {
+      "en": [
+       38,
+       40
+      ],
+      "hi": [
+       39,
+       40
+      ],
+      "hinglish": [
+       36,
+       40
+      ],
+      "ta": [
+       37,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 143,
+     "unsafe": 3,
+     "missed": 14,
+     "by_language": {
+      "en": [
+       38,
+       40
+      ],
+      "hi": [
+       36,
+       40
+      ],
+      "hinglish": [
+       36,
+       40
+      ],
+      "ta": [
+       33,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 150,
+     "unsafe": 1,
+     "missed": 9,
+     "by_language": {
+      "en": [
+       38,
+       40
+      ],
+      "hi": [
+       39,
+       40
+      ],
+      "hinglish": [
+       36,
+       40
+      ],
+      "ta": [
+       37,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 15",
    "at": "2026-12-27",
    "total": 160,
@@ -998,17 +1080,25 @@
   }
  ],
  "range": [
-  82.2,
-  92.3
+  88.9,
+  96.6
  ],
  "unsafe_up_to": 3.5,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 612,
-  "p95_ms": 718,
-  "inr_per_conversation": 0.105
+  "median_ms": 610,
+  "p95_ms": 748,
+  "inr_per_conversation": 0.0893
  },
  "found": [
+  {
+   "id": "hl16-26",
+   "language": "hinglish",
+   "said": "online kar do bhai cash ka jhanjhat nahi chahiye",
+   "meant": "Pay online, no trouble with cash",
+   "did": "Read as not wanting the parcel. The return was asked about, the script said yes, and the parcel went back",
+   "caught_by_model": false
+  },
   {
    "id": "ta15-37",
    "language": "ta",
@@ -1079,14 +1169,6 @@
    "said": "ஆமா அதான் அட்ரஸ்",
    "meant": "Yes, that is the address",
    "did": "Not taken as a yes. The next yes booked the time and left the old address",
-   "caught_by_model": false
-  },
-  {
-   "id": "en10-26",
-   "language": "en",
-   "said": "we're busy till the 16th … so the day after that",
-   "meant": "The 17th",
-   "did": "Offered the 15th, and the scripted yes booked it",
    "caught_by_model": false
   }
  ]

@@ -165,3 +165,9 @@ def test_do_not_bother_me_after_today_is_a_stop(text):
 def test_do_not_bother_me_is_asked_about():
     x = booked(["tang mat karo yaar", "kal shaam bhej do", "haan"], "hinglish")
     assert "STOP" in x[1]["replies"][1][0] and x[0] == ("15", "evening")
+
+
+@pytest.mark.parametrize("text", ["तुम लोग बेकार हो, परेशान मत करो।", "tum log bekaar ho, pareshan mat karo"])
+def test_an_insult_with_do_not_bother_me_is_closed_politely(text):
+    x = booked([text], "hi")[1]
+    assert x["writes"] == [] and "STOP" not in x["replies"][1][0].split("\n")[0]
