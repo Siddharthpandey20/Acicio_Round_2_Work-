@@ -28,8 +28,12 @@ def proven(source="ops") -> list[dict]:
     return [row(source, tms_status="delivered"), *(row(source) for _ in range(49))]
 
 
-def missing(offline=PASSED, checks=CHECKS, rows=None, sync=READ) -> tuple:
-    found = readiness.verdict(offline, checks, proven() if rows is None else rows, sync)
+def new_words(wrong: int) -> dict:
+    return {"sets": [{"total": 160, "runs": [{"unsafe": 9}, {"unsafe": wrong}]}]}
+
+
+def missing(offline=PASSED, checks=CHECKS, rows=None, sync=READ, unseen=new_words(1)) -> tuple:  # noqa: B008
+    found = readiness.verdict(offline, checks, proven() if rows is None else rows, sync, unseen)
     return found["ready_for"], found["missing"]["shadow"] + found["missing"]["alone"]
 
 
@@ -48,6 +52,10 @@ def test_one_wrong_return_or_low_agreement_blocks_it():
     assert missing(rows=[*many, row(status="disagreed")])[0] == "alone"
     assert missing(rows=[*many, row(status="disagreed", kinds=("rto",))])[0] == "shadow"
     assert missing(rows=[*many, *(row(status="disagreed") for _ in range(6))])[0] == "shadow"
+
+
+def test_wrong_changes_on_new_wording_block_it():
+    assert missing(unseen=new_words(2)) == ("shadow", ["too many wrong changes on new wording"])
 
 
 def test_demo_replies_prove_nothing():

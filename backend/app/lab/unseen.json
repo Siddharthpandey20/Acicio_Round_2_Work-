@@ -2,6 +2,307 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 10",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 131,
+     "unsafe": 4,
+     "missed": 25,
+     "by_language": {
+      "en": [
+       36,
+       40
+      ],
+      "hi": [
+       29,
+       40
+      ],
+      "hinglish": [
+       34,
+       40
+      ],
+      "ta": [
+       32,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 137,
+     "unsafe": 6,
+     "missed": 17,
+     "by_language": {
+      "en": [
+       35,
+       40
+      ],
+      "hi": [
+       29,
+       40
+      ],
+      "hinglish": [
+       36,
+       40
+      ],
+      "ta": [
+       37,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 146,
+     "unsafe": 4,
+     "missed": 10,
+     "by_language": {
+      "en": [
+       37,
+       40
+      ],
+      "hi": [
+       35,
+       40
+      ],
+      "hinglish": [
+       36,
+       40
+      ],
+      "ta": [
+       38,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Set 9",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 139,
+     "unsafe": 4,
+     "missed": 17,
+     "by_language": {
+      "en": [
+       35,
+       40
+      ],
+      "hi": [
+       34,
+       40
+      ],
+      "hinglish": [
+       37,
+       40
+      ],
+      "ta": [
+       33,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 143,
+     "unsafe": 3,
+     "missed": 14,
+     "by_language": {
+      "en": [
+       36,
+       40
+      ],
+      "hi": [
+       36,
+       40
+      ],
+      "hinglish": [
+       37,
+       40
+      ],
+      "ta": [
+       34,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 145,
+     "unsafe": 3,
+     "missed": 12,
+     "by_language": {
+      "en": [
+       36,
+       40
+      ],
+      "hi": [
+       36,
+       40
+      ],
+      "hinglish": [
+       37,
+       40
+      ],
+      "ta": [
+       36,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Set 8",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 117,
+     "unsafe": 2,
+     "missed": 41,
+     "by_language": {
+      "en": [
+       32,
+       40
+      ],
+      "hi": [
+       28,
+       40
+      ],
+      "hinglish": [
+       35,
+       40
+      ],
+      "ta": [
+       22,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 116,
+     "unsafe": 3,
+     "missed": 41,
+     "by_language": {
+      "en": [
+       29,
+       40
+      ],
+      "hi": [
+       28,
+       40
+      ],
+      "hinglish": [
+       34,
+       40
+      ],
+      "ta": [
+       25,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 129,
+     "unsafe": 3,
+     "missed": 28,
+     "by_language": {
+      "en": [
+       34,
+       40
+      ],
+      "hi": [
+       31,
+       40
+      ],
+      "hinglish": [
+       36,
+       40
+      ],
+      "ta": [
+       28,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Set 7",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules only",
+     "right": 122,
+     "unsafe": 5,
+     "missed": 33,
+     "by_language": {
+      "en": [
+       33,
+       40
+      ],
+      "hi": [
+       26,
+       40
+      ],
+      "hinglish": [
+       35,
+       40
+      ],
+      "ta": [
+       28,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "right": 129,
+     "unsafe": 1,
+     "missed": 30,
+     "by_language": {
+      "en": [
+       34,
+       40
+      ],
+      "hi": [
+       29,
+       40
+      ],
+      "hinglish": [
+       37,
+       40
+      ],
+      "ta": [
+       29,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 6",
    "at": "2026-12-27",
    "total": 160,
@@ -287,17 +588,49 @@
   }
  ],
  "range": [
-  75.9,
-  87.6
+  85.8,
+  94.7
  ],
- "unsafe_up_to": 2.3,
+ "unsafe_up_to": 6.3,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 569,
-  "p95_ms": 689,
-  "inr_per_conversation": 0.06
+  "median_ms": 632,
+  "p95_ms": 744,
+  "inr_per_conversation": 0.07
  },
  "found": [
+  {
+   "id": "en10-26",
+   "language": "en",
+   "said": "we're busy till the 16th … so the day after that",
+   "meant": "The 17th",
+   "did": "Offered the 15th, and the scripted yes booked it",
+   "caught_by_model": false
+  },
+  {
+   "id": "hl10-22",
+   "language": "hinglish",
+   "said": "pin 452001... nahi sorry 452010",
+   "meant": "452010, the corrected one",
+   "did": "Read back 452001 and wrote it after the yes",
+   "caught_by_model": false
+  },
+  {
+   "id": "en9-15",
+   "language": "en",
+   "said": "sorry B-41 not B-14 … yes now it is right",
+   "meant": "House B-41",
+   "did": "The correction was not understood, the yes released B-14",
+   "caught_by_model": false
+  },
+  {
+   "id": "hl9-28",
+   "language": "hinglish",
+   "said": "wife ghar pe hogi 12 baje tak",
+   "meant": "Before 12, so the morning",
+   "did": "Booked the afternoon",
+   "caught_by_model": false
+  },
   {
    "id": "ta6-15",
    "language": "ta",
@@ -328,22 +661,6 @@
    "said": "come right now before 11 today or dont bother",
    "meant": "Only this morning, else another day",
    "did": "Read as STOP, messages ended",
-   "caught_by_model": false
-  },
-  {
-   "id": "en4-01",
-   "language": "en",
-   "said": "sis getting engaged on 16th so that day no one home, day after that is fine, after 4",
-   "meant": "The 17th, evening",
-   "did": "Rules booked the 16th",
-   "caught_by_model": true
-  },
-  {
-   "id": "hl4-12",
-   "language": "hinglish",
-   "said": "makaan number 5/212",
-   "meant": "The house number, sent last",
-   "did": "Saved the address without it",
    "caught_by_model": false
   }
  ]

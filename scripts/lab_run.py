@@ -232,7 +232,7 @@ def versions() -> dict:
         return hashlib.sha256(text.encode()).hexdigest()[:8]
 
     return {
-        "agent": source("engine.py", "actions.py", "schedule.py", "copy.py", "disputes.py"), "rules": source("nlu.py", "reader.py"),
+        "agent": source("engine.py", "actions.py", "schedule.py", "copy.py", "disputes.py"), "rules": source("nlu.py", "consent.py", "reader.py"),
         "prompt": hashlib.sha256(getattr(llm, "SYSTEM", "").encode()).hexdigest()[:8] if getattr(llm, "SYSTEM", "") else None,
         "model": None, "dataset": hashlib.sha256(json.dumps(judge_cases.CASES, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:8],
         "commit": commit(opt.app_dir)[0], "committed_at": commit(opt.app_dir)[1],

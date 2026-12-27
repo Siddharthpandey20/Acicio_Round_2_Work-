@@ -4,21 +4,26 @@ About 15 minutes. Open the public demo in one tab and the signed-in desk in anot
 
 **In one sentence:** when a cash-on-delivery attempt fails, the agent asks the customer what went wrong, gets a clear yes to one exact change, writes it to Dellivery's TMS, and says "done" only when the TMS has accepted it.
 
-## Nine things to show
+## Twelve things to show
 
-| | Show | Do | Say |
+Each one can be repeated. The first eight fill 12 minutes, the rest answer questions. "Live" writes to Dellivery's TMS sandbox, "sealed" runs in our simulator and cannot reach a real shipment.
+
+| | Show | Do | What you see |
 |---|---|---|---|
-| 1 | **A failed delivery, end to end** (2 min) | `/demo`, "Nobody at the door", English: *Not tomorrow, the day after, in the evening*, then *yes*. Open TMS receipts | "Not tomorrow" rules a day out, it is not a refusal. The receipt is the sandbox's own answer. "Booked" came after it |
-| 2 | **Hindi or Tamil script** (1 min) | Same scene: कल नहीं, परसों शाम को आइए, then हाँ, सही है. Or நாளை வேண்டாம், நாளை மறுநாள் மாலை வாங்க, then ஆமா, சரி | The language can change in the middle of a chat. No native speaker has reviewed the texts yet |
-| 3 | **A disputed attempt** (2 min) | Demo: *main ghar par tha, koi aaya hi nahi*. Then the desk: Queue, Disputes, open one | Both versions side by side, what is missing (call log, location, photo), and a person decides. We never call the courier a liar |
-| 4 | **A wrong re-schedule, caught** (2 min) | Agent Lab, Incident drill | The model reads "tomorrow evening will be difficult" as a yes, on purpose. Nothing is sent, because the model cannot release a change |
-| 5 | **The TMS booked, but its answer was lost** (1 min) | Agent Lab, Results, case "Booked, but the answer is lost" | Same idempotency key again, then read back. One booking, never two |
-| 6 | **A person takes over** (1 min) | Open a shipment, Take over, write, Hand back | The agent is silent meanwhile. The desk sees the number only while it has the conversation, and that is recorded |
-| 7 | **How good is it, honestly** (2 min) | Agent Lab, Unseen conversations, then Compare versions | See below. This is the page to spend time on |
-| 8 | **Shadow, assisted, automated** (1 min) | FDE Studio, then Readiness report | More freedom needs passing checks. One button stops everything |
-| 9 | **What to do in week one** (2 min) | Readiness report, "Proposed first week" | Ready for shadow on one brand. Not ready to run alone, and the page says why |
+| 1 | **New wording, any language** · live | `/demo`, "Nobody at the door", let the judge type. Or: *We're busy till <day after tomorrow>, so the day after that, around 11* | It counts to the right day and reads it back. No template. If it is unsure, it asks again |
+| 2 | **What it understood** · live | Same page, the panel next to the chat | Intent, day, slot, what is missing, which reader was used, how sure it was |
+| 3 | **A wrong re-schedule, stopped** · sealed | Agent Lab, Incident drill | A scripted model reads "tomorrow evening will be difficult" as a yes. Nothing is sent, because the model cannot release a change |
+| 4 | **The TMS booked, but its answer was lost** · sealed | Agent Lab, Results, case "Booked, but the answer is lost" | Same idempotency key again, then read back. One booking |
+| 5 | **Never two bookings** · live | After a booking in the demo: *actually make it the day after* | No second booking. It goes to a person, because the sandbox would silently replace the first |
+| 6 | **A disputed attempt** · live | Demo: *main ghar par tha, koi aaya hi nahi*. Then Queue, Disputes | Both versions side by side, what is missing (call log, location, photo), a person decides. We never call the courier a liar |
+| 7 | **A person takes over** · live | Open a shipment, Take over, write, Hand back | The agent is silent meanwhile. The number is visible only while they have the conversation, and that is recorded |
+| 8 | **How good is it, honestly** | Agent Lab, Unseen conversations | See below. Spend the most time here |
+| 9 | **Pincode check** · live | Send an address with 999999 | The TMS says no, the agent asks for another. The sandbox accepts nearly every other pincode |
+| 10 | **A new brand without code** | Playbooks: languages, tone, reminder, what the agent may change, when a person is asked. Preview, publish, roll back | The preview plays six conversations under the new rules. "By first name" changes the greeting |
+| 11 | **Shadow, assisted, automated** | FDE Studio, then Readiness report | More freedom needs passing checks. One button stops everything. Today: ready for shadow, not ready to run alone |
+| 12 | **Week one, and what it could prove** | Readiness report, "Proposed first week", and the [pilot plan](PILOT_PLAN.md) | Half the parcels stay on today's process. The difference is the impact. There is no number before that |
 
-**If there is time.** Pincode: send an address with 999999, the agent asks the TMS and refuses it (the sandbox accepts nearly every other pincode). Call: "What if nobody replies?" in the demo plays one reminder and one call. It is a rehearsal in the browser. No phone rings, and no real call has ever been placed.
+**Phone call, a rehearsal:** "What if nobody replies?" in the demo plays one reminder and one call in the browser. No phone rings, and no real call has ever been placed. With a provider account, FDE Studio can ring one approved phone ([steps](DEPLOYMENT.md#a-real-phone-call)).
 
 ## One finding from the data
 
@@ -30,7 +35,7 @@ About 15 minutes. Open the public demo in one tab and the signed-in desk in anot
 |---|---|---|---|
 | Meaning of a message | advises | decides | |
 | Day, slot, pincode allowed | | checks | has the last word |
-| Release a change | never | after a clear yes | |
+| Release a change | never alone. For an unusual yes both readers must agree, and never for a return | after a clear yes | |
 | "It is booked" | never | never | only this |
 | Words the customer reads | one checked opening sentence | everything else | |
 
@@ -38,14 +43,16 @@ Before a message goes to the model, code removes names, numbers, addresses and e
 
 ## How good is it
 
-The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote six new sets, and we ran each one once **before** fixing anything.
+The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote ten sets, and we ran each one once **before** fixing anything.
 
 | First run, rules and Gemini | Right | Wrong change | Missed |
 |---|---|---|---|
-| Set 6, newest, 160 conversations | 132 (83%) | 0 | 28 |
-| Set 5, 160 conversations | 143 (89%) | 1 | 16 |
+| Set 10, newest, 160 conversations | 146 (91%) | 4 | 10 |
+| Set 9, 160 conversations | 145 (91%) | 3 | 12 |
+| Set 8, 160 conversations | 129 (81%) | 3 | 28 |
+| Sets 8 to 10 with the release before | 387 of 480 (81%), now 420 (88%) | 10, still 10 | 83, now 50 |
 
-Rules alone: 123 and 137. "Missed" means asked again or left to the desk, so it costs time, not a wrong delivery. The wrong one: *"come right now before 11 today or dont bother"* was read as STOP. Set 6 came out lower than set 5 although the agent had improved. We show that too: it is what new wording does.
+"Missed" means asked again or left to the desk. It costs time, not a wrong delivery. "Wrong" is the number to talk about: about 2 in 100, and the new build did not lower it. It understands more people, but each new set brought a new kind of mistake. *"We're busy till the 16th, so the day after that"* was offered as the 15th. The agent read it back, and the tester's script said yes without looking. A real customer may notice. We have not measured that, so it counts as wrong.
 
 **What we learned on the way**
 
@@ -62,7 +69,7 @@ Rules alone: 123 and 137. "Missed" means asked again or left to the desk, so it 
 Let us look. Decisions shows what was written, who read it and what released it. I take over so the agent stops, ask the hub to correct the booking and tell the customer. The pilot goes back to assisted. The sentence becomes a test, so we see at once if it returns.
 
 **"Can you promise it never happens?"**
-No. In the last 320 new conversations one change was wrong, and the true rate could be up to about 2%. That is why we start in shadow, with one brand.
+No. In the last 320 new conversations seven changes were wrong, about 2 in 100, and the true rate could be up to 4%. Every one was read back to the customer first. That is why we start in shadow, with one brand, where your team makes every change.
 
 **"So 20 are resolved. Are they delivered?"**
 No. It means your TMS accepted a change. Delivered is counted apart, and stays "Not measurable yet" until your TMS reports it.

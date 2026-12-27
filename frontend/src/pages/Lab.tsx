@@ -126,7 +126,7 @@ function UnseenView() {
     { label: 'Model cost', value: `₹${u.model.inr_per_conversation}`, note: 'per conversation, at list price' },
   ]
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:min-w-0">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:min-w-0">
       <Panel title={latest.name} note="newest, first run" action={<Hint left>{u.about} No real customer and no native speaker wrote them.</Hint>}>
         <Score ok={best.right} of={latest.total} label={`Ended with exactly the agreed change. ${best.reader}`} />
         <p className="text-muted mt-3 text-sm">A larger set like this one would land between {u.range[0]}% and {u.range[1]}%.</p>

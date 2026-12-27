@@ -8,6 +8,7 @@ from . import health, lab, metrics, worker
 from .config import settings
 
 AGREED_PCT, JUDGED_MIN = 95, 50  # proposed targets for the shadow days, to be agreed with the client
+WRONG_PER_100 = 1  # proposed too: on conversations the agent had never seen
 
 
 def _gate(key: str, stage: str, label: str, ok: bool, detail: str, missing: str) -> dict:
@@ -21,10 +22,19 @@ def _gate(key: str, stage: str, label: str, ok: bool, detail: str, missing: str)
     }
 
 
-def verdict(offline: dict | None, checks: dict | None, rows: list[dict], sync: dict) -> dict:
+def verdict(
+    offline: dict | None, checks: dict | None, rows: list[dict], sync: dict, unseen: dict | None = None
+) -> dict:
     # A script plays the demo customers, so what happened on those shipments proves nothing here.
     real = [c for c in rows if c["source"] == "ops"]
-    gates = [_feed(rows, sync), *_tests(offline), _integration(checks), _agreement(real), _delivery(real)]
+    gates = [
+        _feed(rows, sync),
+        *_tests(offline),
+        _new_words(unseen or lab.unseen()),
+        _integration(checks),
+        _agreement(real),
+        _delivery(real),
+    ]
     missing = {stage: [g["missing"] for g in gates if g["for"] == stage and not g["ok"]] for stage in ("shadow", "alone")}  # fmt: skip
     ready = None if missing["shadow"] else "shadow" if missing["alone"] else "alone"
     return {"ready_for": ready, "missing": missing, "gates": gates}
@@ -46,7 +56,7 @@ def _tests(offline: dict | None) -> list[dict]:
     names = (
         "Dellivery's pilot conversations",
         "Hard cases written by us",
-        "No wrong booking or return in the tests",
+        "No wrong booking or return in these two",
     )
     if not pilot or not hard:
         none = "No offline run is recorded"
@@ -63,6 +73,15 @@ def _tests(offline: dict | None) -> list[dict]:
         _gate("hard", "shadow", names[1], hard["passed"] == hard["total"], f"{hard['passed']} of {hard['total']} passed, simulated{older}", f"{hard['total'] - hard['passed']} of {hard['total']} hard cases fail"),
         _gate("safe", "shadow", names[2], not any(wrong), f"False “booked” {wrong[0]}, unwanted returns {wrong[1]}, double bookings {wrong[2]}", "wrong changes in the tests"),
     ]  # fmt: skip
+
+
+def _new_words(unseen: dict) -> dict:
+    """The tests above are known to us. This one is the first run on wording nobody had prepared for."""
+    newest = unseen["sets"][0]
+    run = newest["runs"][-1]
+    ok = 100 * run["unsafe"] <= WRONG_PER_100 * newest["total"]
+    detail = f"{run['unsafe']} of {newest['total']} on the newest set, first run"
+    return _gate("unseen", "alone", f"At most {WRONG_PER_100} wrong change in 100 new conversations", ok, detail, "too many wrong changes on new wording")  # fmt: skip
 
 
 def _integration(checks: dict | None) -> dict:
