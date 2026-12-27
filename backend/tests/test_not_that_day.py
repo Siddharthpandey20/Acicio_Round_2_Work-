@@ -81,9 +81,7 @@ def test_the_rider_coming_back_is_not_a_return(text):
     assert play([text, "yes"])["writes"] == []
 
 
-@pytest.mark.parametrize(
-    "text", ["return it", "he can return it", "will he return it to the seller"]
-)
+@pytest.mark.parametrize("text", ["return it", "he can return it", "will he return it to the seller"])
 def test_a_return_is_still_a_return(text):
     assert "refuse" in nlu.understand(text, TODAY).intents
 
