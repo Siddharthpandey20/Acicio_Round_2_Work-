@@ -1,9 +1,18 @@
 """Runtime configuration. Everything is read from the environment once."""
 
 import os
+import re
 import sys
 import traceback
 from dataclasses import dataclass, field
+
+
+def _phones(listed: str) -> tuple[str, ...]:
+    """ "98765 43210, +91-..." as people write them, in the one form that is dialled. Anything else is left out."""
+    numbers = (re.sub(r"\D", "", n) for n in listed.split(","))
+    return tuple(
+        f"+91{n[-10:]}" for n in numbers if len(n) == 10 or (len(n) in (11, 12) and n[:-10] in ("0", "91"))
+    )
 
 
 def _flag(name: str, default: bool) -> bool:
@@ -66,11 +75,7 @@ class Settings:
     twilio_account_sid: str = field(default_factory=lambda: os.getenv("TWILIO_ACCOUNT_SID", ""))
     twilio_auth_token: str = field(default_factory=lambda: os.getenv("TWILIO_AUTH_TOKEN", ""))
     voice_from: str = field(default_factory=lambda: os.getenv("VOICE_FROM", ""))
-    voice_allowed: tuple[str, ...] = field(
-        default_factory=lambda: tuple(
-            n.strip() for n in os.getenv("VOICE_ALLOWED_NUMBERS", "").split(",") if n.strip()
-        )
-    )
+    voice_allowed: tuple[str, ...] = field(default_factory=lambda: _phones(os.getenv("VOICE_ALLOWED", "")))
     voice_daily_limit: int = field(default_factory=lambda: int(os.getenv("VOICE_DAILY_LIMIT", "20")))
 
     run_worker: bool = field(default_factory=lambda: _flag("RUN_WORKER", True))

@@ -60,8 +60,8 @@ No real call has been placed. The call flow is built and tested against a stand-
 
 1. Open a Twilio trial account with your own Indian mobile and verify that number. A trial can call only verified numbers and plays a trial notice first ([source](https://www.twilio.com/docs/usage/trials/try-out-voice))
 2. Take the trial number. In Voice, Settings, Geo permissions, allow India. The caller number will not be Indian ([source](https://www.twilio.com/en-us/guidelines/in/voice))
-3. Add the GitHub secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `VOICE_FROM` (the trial number) and `VOICE_ALLOWED` (your mobile, and only that)
-4. Run "Deploy to AWS". FDE Studio then shows the call channel as connected, and only numbers on that list can be called
+3. Add the GitHub secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `VOICE_FROM` (the trial number) and `VOICE_ALLOWED` (your mobile, and only that), and the variable `PUBLIC_URL` (the address of the app)
+4. Run "Deploy to AWS". FDE Studio, "Phone line", then shows **Ring this phone**. It calls a number on that list about a practice parcel, at most 5 times an hour, and only between 10:00 and 19:00
 
 **2. Calls to customers** need more than a key:
 

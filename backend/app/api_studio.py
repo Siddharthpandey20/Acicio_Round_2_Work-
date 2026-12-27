@@ -20,8 +20,10 @@ from . import (
     throttle,
     voice,
 )
+from .api_chat import new_demo_case
 from .api_ops import Desk, _load, _run, shipment
 from .auth import require_ops
+from .config import settings
 from .lab_cases import CASES, CATEGORIES
 from .store import lock
 from .tms import TMSClient, TMSError, unwrap
@@ -328,6 +330,27 @@ def run_checks(name: Desk):
     if not throttle.take("checks", "all", 20, 3600):
         raise HTTPException(429, "The checks use the TMS rate limit that customers need. Try again later.")
     return health.run(name)
+
+
+class TestCall(BaseModel):
+    number: Annotated[int, Field(ge=0, le=50)] = 0  # which approved number. Never the number itself
+    language: Literal["en", "hi", "hinglish", "ta"] = "en"
+
+
+@router.post("/studio/test-call")
+def test_call(body: TestCall, name: Desk):
+    """Rings an approved phone about a practice parcel, so the owner can hear the agent before any customer does."""
+    if why := voice.cannot_test():
+        raise HTTPException(409, why)
+    if body.number >= len(settings.voice_allowed):
+        raise HTTPException(404, "No such approved number")
+    if not throttle.take("test-calls", "all", 5, 3600):
+        raise HTTPException(429, "At most 5 test calls an hour")
+    case = new_demo_case("CUSTOMER_NOT_REACHABLE", body.language)
+    call = _run(voice.test_call, case, settings.voice_allowed[body.number], name)
+    if not call:
+        raise HTTPException(409, "The call was not placed. The daily limit may be reached")
+    return {"awb": case["awb"], "status": call["status"]}
 
 
 @router.post("/studio/gate")

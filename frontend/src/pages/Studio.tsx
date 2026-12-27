@@ -26,6 +26,29 @@ export const Coverage = ({ c }: { c: Checks }) => c.coverage.length > 0 && (
   ))}</ul>
 )
 
+/** Rings the owner's own phone, about a practice parcel. Shown only when an account and an approved number exist. */
+function TestCall({ v }: { v: PhoneLine }) {
+  const toast = useToast()
+  const queries = useQueryClient()
+  const [number, setNumber] = useState(0)
+  const [language, setLanguage] = useState('en')
+  const call = useMutation({
+    mutationFn: () => api<{ awb: string; status: string }>('/ops/studio/test-call', { body: { number, language } }),
+    onSuccess: (r) => { toast(r.status === 'ringing' ? 'The phone should ring now' : 'The provider did not place the call', r.status === 'ringing' ? undefined : 'error'); queries.invalidateQueries({ queryKey: ['studio'] }) },
+    onError: (e) => toast(e.message, 'error'),
+  })
+  return (
+    <div className="my-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="Approved phone" className="field w-auto" value={number} onChange={(e) => setNumber(Number(e.target.value))}>{v.approved.map((n, i) => <option key={n + i} value={i}>Phone {n}</option>)}</select>
+        <select aria-label="Language of the call" className="field w-auto" value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">English</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
+        <Button small variant="secondary" busy={call.isPending} disabled={!!v.cannot_test} onClick={() => call.mutate()}><PhoneCall size={14} /> Ring this phone</Button>
+      </div>
+      <p className="text-muted mt-1 text-sm">{v.cannot_test ?? 'A real call about a practice parcel. No customer is involved, and the provider charges for it.'}</p>
+    </div>
+  )
+}
+
 /** The phone line as the server reports it now. It is configuration, so it needs no check to be shown. */
 const Phone = ({ v }: { v: PhoneLine }) => (
   <div className="border-line mt-4 flex items-start gap-3 border-t pt-4">
@@ -33,6 +56,7 @@ const Phone = ({ v }: { v: PhoneLine }) => (
     <div className="min-w-0 flex-1">
       <p className="flex flex-wrap items-center justify-between gap-x-3"><span className="text-ink font-medium">Phone line</span><Status tone={v.connected ? 'ok' : 'neutral'}>{v.connected ? 'Provider connected' : 'Not connected'}</Status></p>
       <p className="text-muted text-sm">{v.connected ? `One call after an unanswered reminder, ${v.hours[0]}:00 to ${v.hours[1]}:00, at most ${num(v.daily_limit)} a day. ${num(v.numbers_allowed)} approved ${v.numbers_allowed === 1 ? 'number' : 'numbers'}.` : 'Calls are rehearsed in the browser until a provider account is added.'}</p>
+      {v.connected && v.numbers_allowed > 0 && <TestCall v={v} />}
       <p className="text-muted text-sm">{num(v.phone_calls)} phone {v.phone_calls === 1 ? 'call' : 'calls'} placed, {num(v.browser_calls)} browser {v.browser_calls === 1 ? 'rehearsal' : 'rehearsals'}</p>
     </div>
   </div>

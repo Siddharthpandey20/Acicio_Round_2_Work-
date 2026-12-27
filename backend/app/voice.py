@@ -67,6 +67,8 @@ def status() -> dict:
     return {
         "connected": connected(),
         "numbers_allowed": len(settings.voice_allowed),
+        "approved": [f"ending in {n[-2:]}" for n in settings.voice_allowed],
+        "cannot_test": cannot_test(),
         "hours": [FIRST_HOUR, LAST_HOUR],
         "daily_limit": settings.voice_daily_limit,
         "phone_calls": calls.get("phone", 0),
@@ -99,11 +101,12 @@ def refusal(case: dict) -> str | None:
     """Why this customer may not be phoned now, or None. Every reason is checked again under the lock."""
     if why := _nothing_to_say(case):
         return why
-    if case["source"] != "ops":
+    ours = case["flags"].get("test_call")  # a practice parcel, made for a phone on the approved list
+    if case["source"] != "ops" and not ours:
         return "Test and demo customers are never phoned"
-    if rollout.mode_for(case) == "paused":
+    if rollout.current()["paused"] or rollout.mode_for(case) == "paused":
         return "Automation is switched off"
-    if cases.brand(case["brand"])["voice"] != "after_silence":
+    if cases.brand(case["brand"])["voice"] != "after_silence" and not ours:
         return "This brand's playbook does not allow calls"
     if get_store().get("CALLED", case["ndr_id"]):
         return "This customer was already called about this delivery"
@@ -199,6 +202,33 @@ def phone(awb: str) -> dict | None:
             _count("phone")
         _save(call)
         return call
+
+
+def cannot_test() -> str | None:
+    if not connected():
+        return "No telephony account is connected"
+    if not settings.voice_allowed:
+        return "No phone number is approved yet"
+    if rollout.current()["paused"]:
+        return "Automation is switched off"
+    if not FIRST_HOUR <= now_ist().hour < LAST_HOUR:
+        return f"Calls are made from {FIRST_HOUR}:00 to {LAST_HOUR}:00"
+    return None
+
+
+def test_call(case: dict, number: str, name: str) -> dict | None:
+    """Ring a phone on the approved list about a practice parcel in the TMS sandbox. No customer is involved.
+    Every other rule stays: one call for each parcel, the hours, the daily limit, the stop button."""
+    awb = case["awb"]
+    with lock(awb):
+        case = cases.get(awb)
+        case["private"] = cases.seal({**cases.private(case), "phone": number})
+        case["flags"]["test_call"] = True
+        case["reminder_sent_at"] = iso()  # there is nobody to remind
+        case["next_reminder_at"] = None
+        cases.event(case, name, "call_placed", "Test call to an approved phone requested")
+        cases.save(case)
+    return phone(awb)
 
 
 _client: httpx.Client | None = None

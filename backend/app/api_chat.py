@@ -123,17 +123,11 @@ def _demo_key(refused: str | None = None) -> str:
     return crypto.decrypt(saved["key"])
 
 
-@router.post("/demo")
-def demo(body: DemoRequest, request: Request):
-    """Create a fresh failed delivery in the TMS sandbox and open the chat as its customer."""
-    who = throttle.client(request)
-    if not (
-        throttle.take("demo", who, DEMOS_PER_HOUR, 3600) and throttle.count("demo", ALL_DEMOS_PER_HOUR, 3600)
-    ):
-        raise HTTPException(429, "That is a lot of demo chats. Please try again in an hour.")
+def new_demo_case(reason: str, language: str) -> dict:
+    """A fresh failed delivery in the demo tenant of the TMS sandbox, with the first message sent."""
 
     def create(key: str) -> dict:
-        return tms.TMSClient(key).new_sandbox_ndr(body.reason, body.language, "Demo Customer")
+        return tms.TMSClient(key).new_sandbox_ndr(reason, language, "Demo Customer")
 
     try:
         key = _demo_key()
@@ -148,6 +142,19 @@ def demo(body: DemoRequest, request: Request):
         engine.start(case)
     except (tms.TMSError, LockTimeout) as exc:
         raise HTTPException(503, "The TMS sandbox did not answer. Please try again.") from exc
+    return case
+
+
+@router.post("/demo")
+def demo(body: DemoRequest, request: Request):
+    """Create a fresh failed delivery in the TMS sandbox and open the chat as its customer."""
+    who = throttle.client(request)
+    if not (
+        throttle.take("demo", who, DEMOS_PER_HOUR, 3600) and throttle.count("demo", ALL_DEMOS_PER_HOUR, 3600)
+    ):
+        raise HTTPException(429, "That is a lot of demo chats. Please try again in an hour.")
+
+    case = new_demo_case(body.reason, body.language)
     return {"conversation_id": case["conversation_id"]}
 
 

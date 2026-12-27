@@ -180,7 +180,7 @@ export interface Studio {
   voice: PhoneLine
 }
 /** `connected` means a provider account is configured. The counts are calls that were really started. */
-export interface PhoneLine { connected: boolean; numbers_allowed: number; hours: [number, number]; daily_limit: number; phone_calls: number; browser_calls: number }
+export interface PhoneLine { connected: boolean; numbers_allowed: number; approved: string[]; cannot_test: string | null; hours: [number, number]; daily_limit: number; phone_calls: number; browser_calls: number }
 export interface Readiness {
   checks: Checks | null
   rollout: Rollout

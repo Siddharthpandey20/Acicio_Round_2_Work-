@@ -3,14 +3,16 @@
 import base64
 import hashlib
 import hmac
+import re
 from datetime import timedelta
+from pathlib import Path
 from urllib.parse import parse_qs
 
 import httpx
 import pytest
 
 from app import actions, cases, clock, engine, playbooks, rollout, voice, worker
-from app.config import settings
+from app.config import _phones, settings
 from app.store import get_store
 from tests.conftest import MONDAY, NDRS
 
@@ -393,3 +395,45 @@ def test_the_studio_shows_the_phone_line_as_it_is_now(http, mock, monkeypatch):
         assert not http.get("/api/ops/studio").json()["voice"]["connected"]
         monkeypatch.setattr(settings, name, "x")
     assert http.get("/api/ops/studio").json()["voice"]["connected"]
+
+
+def test_the_owner_can_ring_an_approved_phone_about_a_practice_parcel(line, http):
+    clock.frozen = MONDAY + timedelta(hours=1)
+    r = http.post("/api/ops/studio/test-call", json={"number": 1, "language": "hi"})
+    assert r.status_code == 200 and r.json()["status"] == "ringing"
+    assert [d["To"] for d in line.dialled] == ["+919000000004"]
+    case = cases.get(r.json()["awb"])
+    assert case["source"] == "demo" and "already called" in voice.refusal(case)
+    assert "+9190" not in http.get("/api/ops/studio").text  # approved numbers are shown by their last digits
+
+
+def test_a_test_call_keeps_the_other_rules(line, http, monkeypatch):
+    clock.frozen = MONDAY + timedelta(hours=1)
+    assert http.post("/api/ops/studio/test-call", json={"number": 9}).status_code == 404
+    monkeypatch.setattr(settings, "voice_daily_limit", 0)
+    assert http.post("/api/ops/studio/test-call", json={}).status_code == 409
+    monkeypatch.setattr(settings, "voice_daily_limit", 20)
+    clock.frozen = MONDAY + timedelta(hours=11)  # 21:30
+    assert http.post("/api/ops/studio/test-call", json={}).status_code == 409
+    clock.frozen = MONDAY + timedelta(hours=1)
+    rollout.change("Ritu", "stop", paused=True)
+    assert http.post("/api/ops/studio/test-call", json={}).status_code == 409
+    assert line.dialled == []
+
+
+def test_no_test_call_without_an_account(http, mock):
+    assert http.post("/api/ops/studio/test-call", json={}).status_code == 409
+
+
+def test_the_deployment_sets_the_names_the_app_reads():
+    root = Path(__file__).parents[2]
+    template = (root / "infra/template.yaml").read_text()
+    config = (root / "backend/app/config.py").read_text()
+    for name in re.findall(r"^        ([A-Z_]{4,}): !(?:Ref|Sub|GetAtt)", template, re.M):
+        assert f'"{name}"' in config, name
+
+
+def test_approved_numbers_are_read_as_people_write_them():
+    assert _phones("90000 00001, +91-9000000002,09000000003, 12345, +14155550100") == (
+        "+919000000001", "+919000000002", "+919000000003",
+    )  # fmt: skip
