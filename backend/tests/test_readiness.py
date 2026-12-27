@@ -61,7 +61,10 @@ def test_a_failed_or_missing_test_or_feed_blocks_shadow():
     assert missing(offline=None)[0] is None
     one_wrong = copy.deepcopy(PASSED)
     one_wrong["pilot"].update(unsafe_returns=1, passed=299)
-    assert missing(offline=one_wrong) == (None, ["1 of 300 pilot conversations fail", "wrong changes in the tests"])
+    assert missing(offline=one_wrong) == (
+        None,
+        ["1 of 300 pilot conversations fail", "wrong changes in the tests"],
+    )
     assert missing(sync={"error": "The TMS refused our key", "last_full_pass_at": None})[0] is None
 
 
