@@ -7,6 +7,19 @@
     <meta name="description" content="Dellivery Rescue Desk: recover failed deliveries through conversation, with every change confirmed by the TMS." />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // A file of the page did not arrive: the server had no free slot. Load again, a few times at most.
+      addEventListener('error', (e) => { if (e.target !== window && /^(SCRIPT|LINK)$/.test(e.target.tagName)) again() }, true)
+      addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('again'), 5000))
+      let waiting = false
+      function again() {
+        const n = Number(sessionStorage.getItem('again') || 0)
+        if (waiting || n >= 5) return
+        waiting = true
+        sessionStorage.setItem('again', n + 1)
+        setTimeout(() => location.reload(), 500 * (n + 1) * (0.75 + Math.random() / 2))
+      }
+    </script>
     <title>Dellivery Rescue Desk</title>
   </head>
   <body>

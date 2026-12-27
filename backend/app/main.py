@@ -1,7 +1,11 @@
 """Application entry point: API, background worker and the built console."""
 
+import base64
+import hashlib
 import hmac
 import logging
+import mimetypes
+import re
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -60,12 +64,6 @@ async def invalid(_: Request, exc: RequestValidationError):
 
 
 # Everything the pages need is served from here. No other site may be called, framed or posted to.
-CSP = (
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
-    "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-)
-
-
 @app.middleware("http")
 async def headers(request: Request, call_next):
     response = await call_next(request)
@@ -123,17 +121,39 @@ DIST = (
 )
 
 
+def _own_scripts() -> str:
+    """The page has one small inline script. Its hash allows exactly that one, and no other."""
+    page = DIST / "index.html"
+    inline = re.findall(r"<script>(.*?)</script>", page.read_text("utf-8"), re.S) if page.is_file() else []
+    return "".join(
+        f" 'sha256-{base64.b64encode(hashlib.sha256(x.encode()).digest()).decode()}'" for x in inline
+    )
+
+
+CSP = (
+    f"default-src 'self'; script-src 'self'{_own_scripts()}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+    "font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
 @app.get("/{path:path}", include_in_schema=False)
-def console(path: str):
+def console(path: str, request: Request):
     if path.startswith("api/"):
         raise StarletteHTTPException(404)
     target = (DIST / path).resolve()
     if path and target.is_relative_to(DIST.resolve()) and target.is_file():
-        immutable = path.startswith("assets/")
-        return FileResponse(
-            target,
-            headers={"Cache-Control": "public, max-age=31536000, immutable" if immutable else "no-cache"},
+        # Each file costs one of the account's few parallel Lambda runs, so browsers keep what they can.
+        keep = (
+            "public, max-age=31536000, immutable" if path.startswith("assets/") else "public, max-age=86400"
         )
+        headers = {"Cache-Control": keep if path != "index.html" else "no-cache"}
+        packed = target.with_name(target.name + ".gz")
+        if packed.is_file():
+            headers["Vary"] = "Accept-Encoding"
+            if "gzip" in request.headers.get("accept-encoding", ""):
+                kind = mimetypes.guess_type(target.name)[0]
+                return FileResponse(packed, media_type=kind, headers={**headers, "Content-Encoding": "gzip"})
+        return FileResponse(target, headers=headers)
     index = DIST / "index.html"
     if not index.is_file():
         return JSONResponse(

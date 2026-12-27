@@ -9,25 +9,25 @@ import '@fontsource-variable/noto-sans-tamil'
 import './index.css'
 
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { StrictMode, Suspense, lazy } from 'react'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import { ApiError } from './api'
 import { Layout } from './Layout'
+import Analytics from './pages/Analytics'
 import { ChatPage } from './pages/Chat'
+import Demo from './pages/Demo'
+import Intelligence from './pages/Intelligence'
+import Lab from './pages/Lab'
 import Landing from './pages/Landing'
 import { Overview } from './pages/Overview'
+import Playbooks from './pages/Playbooks'
 import { Queue } from './pages/Queue'
+import Report from './pages/Report'
+import Studio from './pages/Studio'
 import { Empty, ToastHost } from './ui'
 import { Workspace } from './pages/Workspace'
 
-const Analytics = lazy(() => import('./pages/Analytics'))
-const Intelligence = lazy(() => import('./pages/Intelligence'))
-const Lab = lazy(() => import('./pages/Lab'))
-const Playbooks = lazy(() => import('./pages/Playbooks'))
-const Studio = lazy(() => import('./pages/Studio'))
-const Report = lazy(() => import('./pages/Report'))
-const Demo = lazy(() => import('./pages/Demo'))
 
 const client: QueryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -47,7 +47,6 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={client}>
       <ToastHost>
         <BrowserRouter>
-          <Suspense>
             <Routes>
               <Route index element={<Landing />} />
               <Route path="/chat/:id" element={<ChatPage />} />
@@ -75,7 +74,6 @@ createRoot(document.getElementById('root')!).render(
                 />
               </Route>
             </Routes>
-          </Suspense>
         </BrowserRouter>
       </ToastHost>
     </QueryClientProvider>

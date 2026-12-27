@@ -158,6 +158,47 @@ def to_change(folded: str) -> frozenset[str]:
     return frozenset(kind for kind, grammar in _TO_CHANGE.items() if grammar.fullmatch(text))
 
 
+# A yes in words the grammar does not know: "yes go", "haan beta khush raho", "ஆமா ராசா". Rules alone ask again.
+# If the reply opens or closes with a clear yes and nothing in it objects, limits, asks or names something new, then a
+# model that also reads a plain yes settles it. Neither can do it alone, and never for a return.
+_CLEAR_YES = _one(
+    r"""yes+|yeah|yep|yup|ok+|okay|sure|correct|right|confirm(?:ed)?|absolutely|definitely|of course|perfect|go ahead|haa+n?|hanji|haanji|ji haan|bilkul|zaroor|sahi hai|theek hai|thik hai
+|aama+|aamaam|aamam|seri|sari|seringa|हां|जी|जी हां|बिल्कुल|जरूर|ठीक है|सही है|ஆம்|ஆமா|ஆமாம்|ஆமாங்க|சரி|சரிங்க|கரெக்ட்|கண்டிப்பா"""
+)
+_OPENS_WITH_YES = re.compile(rf"(?:(?:{_one(_POLITE)}) )*(?:{_CLEAR_YES})(?= |$)")
+_ENDS_WITH_YES = re.compile(rf"(?:^| )(?:{_CLEAR_YES})(?: (?:{_one(_POLITE)}))*$")
+_OBJECTS = re.compile(
+    nlu.fold(
+        r"""(?<![a-z'])(?:no|not|non|none|never|nope|nah|neither|nor|without|cannot|\w+n't|dont|cant|wont|isnt|doesnt|didnt|if|unless|but|only|except|though|although|however|until|till|provided
+|when|whenever|while|once|after|before|first|then|later|instead|rather|or|maybe|perhaps|may|might|probably|possibly|guess|think|suppose|hope|wish|wait|hold|stop|leave|forget|cancel\w*|return\w*|refund\w*|refus\w*|reject\w*
+|what|which|who|whom|whose|why|how|where|wrong|incorrect|mistake|change\w*|different|another|other|else|new|old|check\w*|ask\w*|confirm with|tell|told|talk|call\w*|phone|decid\w*|busy|out of|travel\w*|also|plus|early|earlier|late|free|discount|offer|less|last time|previous\w*|like you|money|pay|paid|cash|amount|price|open|see|already
+|nahi+|nahin|nhi|nai|nay|na|mat|mt|bina|agar|par|pr|lekin|magar|toh?|tabhi|jab|jabtak|tab|warna|varna|ya|shayad|sayad|pehle|pahle|phir|fir|baad|ruko|ruk|rukiye|kya|kyu|kyun|kyon|kaun|kon|kaunsa|konsa|kaise|kese|kab|kaha|kahan|kitna|kitne|galat|galt|badal\w*|badl\w*|dusra|dusri|dusre|doosra|doosri|alag|naya|nayi|purana|purani|puch\w*|pooch\w*|bata\w*|wapas|wapis|vapas|sirf|bas|bus|paisa|paise|abhi|aur|bhi|dekh\w*|soch\w*|bol\w*|pi[ck]h?hl\w*|jaise|laut\w*|gaadi
+|illa+|illai|illainga|illana|vendam|venam|venda|vena|aana+|aanal|aanaa|mattum|appuram|apuram|apram|piragu|munnadi|enna|yenna|yaru|yaar|eppo|epo|enga|evlo|evalo|yean|yen|thappu|maathu\w*|maatha\w*|maathi|kettu|kekkanum|paathu|irunga|iru|kooda|vera|vere|pudhu|pazhaya|kaasu|sol\w*|pona|maari|maathiri|pes\w*|paar\w*|paath\w*|paak\w*)(?![a-z])
+|नहीं|नही|मत|ना(?= |$)|न(?= |$)|बिना|अगर|यदि|पर(?= |$)|लेकिन|मगर|किंतु|परंतु|तो(?= |$)|तभी|जब|तब|वरना|या(?= |$)|शायद|पहले|फिर|बाद|रुक|क्या|क्यों|कौन|कैसे|कब|कहां|कितन|गलत|बदल|दूसर|अलग|नया|नई|पुरान|पूछ|बता|वापस|सिर्फ|केवल|बस(?= |$)|पैस|अभी|और(?= |$)|भी(?= |$)|देख|सोच|बोल|पिछल|जैसे|लौट
+|இல்ல|இல்லை|வேண்டா|வேணா|ஆனா|ஆனால்|மட்டும்|அப்புறம்|அப்பறம்|பிறகு|முன்னாடி|முன்பு|முதல்ல|என்ன|யார்|யாரு|எப்போ|எப்ப|எங்க|எவ்வள|எவ்ளோ|ஏன்|தப்பு|தவறு|மாத்த|மாத்து|மாற்ற|மாற்று|கேட்|பாத்து|பார்த்து|இருங்க(?= |$)|கூட(?= |$)|வேற|புது|பழைய|காசு|பணம்|சொல்|பேசு|பேசி|பாரு|பாக்க|போன |மாதிரி|மாரி|ரிட்டர்|திருப்பி|கேன்ச|னா(?= |$)|\S+(?:னா|ன்னா|லன்னா|ால்)(?= |$)|\S+ணுமா""".replace(
+            "\n", ""
+        )
+    )
+)
+
+
+_BRINGS = re.compile(rf"(?:^| )(?:{_one(_COME)})(?= |$)")
+
+
+def near_yes(folded: str) -> frozenset[str]:
+    """Which questions a reply may be a yes to, when it has friendly words around the yes that the grammar does not
+    know. Not enough on its own: the caller also needs the model to read a plain yes."""
+    if _unclear(folded) or re.search(r"\d", folded):
+        return frozenset()
+    text = _plain(nlu.NO_PROBLEM.sub(" yes ", nlu.respell(folded)))
+    if not text or len(text.split()) > 14 or _OBJECTS.search(text):
+        return frozenset()
+    if not (_OPENS_WITH_YES.match(text) or _ENDS_WITH_YES.search(text)):
+        return frozenset()
+    # "Yes, bring it" says little about a new address or about paying online.
+    return frozenset({"slot"} if _BRINGS.search(text) else _TO_CHANGE)
+
+
 def to_return(folded: str) -> bool:
     if _unclear(folded):
         return False

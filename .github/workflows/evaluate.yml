@@ -3,6 +3,9 @@
 name: Agent evaluation
 on:
   workflow_dispatch:
+    inputs:
+      sets: { description: "Conversation sets, separated by spaces", default: "set3.jsonl set4.jsonl set5.jsonl set6.jsonl set7.jsonl" }
+      baseline: { description: "Also play the same sets through the code of this commit", default: "" }
 permissions:
   contents: read
 concurrency: { group: evaluate, cancel-in-progress: true }
@@ -12,10 +15,22 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - run: pip install -q -r backend/requirements.txt
-      - run: python scripts/evaluate.py set3.jsonl set4.jsonl set5.jsonl set6.jsonl
-      - env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python scripts/evaluate.py set3.jsonl set4.jsonl set5.jsonl set6.jsonl --model --record answers.json --print-record
+      - name: Rules alone
+        env: { SETS: "${{ inputs.sets }}" }
+        run: python scripts/evaluate.py $SETS
+      - name: Rules and Gemini
+        env: { SETS: "${{ inputs.sets }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: python scripts/evaluate.py $SETS --model --record answers.json --print-record
+      - name: The same sets, code of the baseline commit
+        if: inputs.baseline != ''
+        env: { SETS: "${{ inputs.sets }}", BASELINE: "${{ inputs.baseline }}", GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: |
+          git worktree add -q --detach ../baseline "$BASELINE"
+          cp backend/tests/heldout/*.jsonl ../baseline/backend/tests/heldout/
+          cd ../baseline
+          python scripts/evaluate.py $SETS | sed 's/^/BASELINE rules /'
+          python scripts/evaluate.py $SETS --model --record "$GITHUB_WORKSPACE/answers.json" | sed 's/^/BASELINE model /'

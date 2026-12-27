@@ -16,6 +16,7 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 grep -vE '^(boto3|uvicorn)' backend/requirements.txt > build/requirements.txt # boto3 ships with Lambda
 python3 -m pip install -q -r build/requirements.txt -t "$OUT" --platform manylinux2014_x86_64 --only-binary=:all: --python-version 3.13 --implementation cp
 cp -r backend/app "$OUT/app" && cp -r frontend/dist "$OUT/dist"
+gzip -9 -k "$OUT"/dist/assets/*.js "$OUT"/dist/assets/*.css # sent as they are to browsers that accept it
 find "$OUT" -name __pycache__ -prune -exec rm -rf {} +
 fi
 [ "${BUILD_ONLY:-}" ] && { du -sh "$OUT"; exit 0; }

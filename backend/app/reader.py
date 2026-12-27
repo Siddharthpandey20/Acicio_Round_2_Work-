@@ -3,14 +3,15 @@
     message -> rules (our process, sees everything) -> privacy filter -> model -> checks -> agreed reading
 
 The model adds meaning the rules miss and can stop a doubtful yes. It can never add a yes: a
-reading that would release a TMS write always needs the rules, which are deterministic.
+reading that would release a TMS write always needs the rules, which are deterministic. If the yes comes with
+words the rules do not know, both are needed: no objection found by the rules, and a plain yes read by the model.
 """
 
 import re
 from dataclasses import replace
 from datetime import date, timedelta
 
-from . import llm, nlu
+from . import consent, llm, nlu
 from .nlu import ADDRESS_WORDS, PLACE_WORDS, Understanding, fold
 
 RELEASES_A_WRITE = {"yes", "refuse", "not_ordered", "prepaid", "opt_out"}
@@ -41,10 +42,15 @@ _TIMEISH = re.compile(
 )
 
 
-def worth_asking(text: str, u: Understanding, expecting: str | None) -> bool:
+PLAIN = {"yes", "thanks", "greeting"}
+
+
+def worth_asking(text: str, u: Understanding, expecting: str | None, unusual_yes: bool = False) -> bool:
     """Skip the model for STOP, for short plain answers, and for anything that may hold an address."""
     if u.has("opt_out") or u.has_address:
         return False
+    if unusual_yes:
+        return True
     folded = fold(text)
     if expecting and (re.search(r"\d", folded) or ADDRESS_WORDS.search(folded) or PLACE_WORDS.search(folded)):
         return False
@@ -63,12 +69,29 @@ def read(
 ) -> tuple[Understanding, llm.Opinion | None]:
     """The agreed reading, and what the model said if it was asked. `asked` is the change we are waiting for
     a yes on: {"rto": bool, "date": …, "slot": …}, or None when no yes is expected."""
-    if not worth_asking(text, rules, expecting):
+    # Two readers for a yes in unusual words: the rules see a yes and nothing against it, the model must agree.
+    unusual = frozenset()
+    if (
+        asked
+        and not asked.get("rto")
+        and not rules.agrees
+        and rules.has("yes")
+        and set(rules.intents) <= PLAIN
+    ):
+        unusual = consent.near_yes(fold(text))
+    if not worth_asking(text, rules, expecting, bool(unusual)):
         return rules, None
-    opinion = llm.ask(nlu.for_llm(text, known, rules), today, question, reason)
+    shown = nlu.for_llm(text, known, rules)
+    opinion = llm.ask(shown, today, question, reason)
     if not opinion.reading:
         return rules, opinion
     agreed = agree(rules, opinion.reading, fold(text), today, asked)
+    said = set(opinion.reading.intents)
+    if unusual and "[" not in shown and "yes" in said <= PLAIN and opinion.reading.confidence >= 0.9:
+        agreed.agrees, agreed.intents = unusual, list(rules.intents)
+        agreed.note = (
+            "A yes in unusual words. The rules found nothing against it, and the model read a plain yes too."
+        )
     agreed.why = tidy_note(opinion.reading.why)
     agreed.opening = safe_opening(opinion.reading.opening, agreed.language or opinion.reading.language)
     return agreed, opinion

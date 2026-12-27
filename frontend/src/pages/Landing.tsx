@@ -1,7 +1,6 @@
 import { ArrowRight, Check, DoorClosed, MessagesSquare, ShieldCheck, Truck } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { useSession } from '../api'
 import { Wordmark, buttonClass, cx } from '../ui'
 
 const STEPS = [
@@ -15,14 +14,22 @@ const AREAS = [
   { title: 'Recovery Intelligence', text: 'Why parcels fail, and what the courier data hides.', points: ['Failure, language and time patterns', 'Disputed attempts with evidence', 'Exposure, marked as an estimate'], shot: 'intelligence', alt: 'Recovery Intelligence with exposure and failure patterns' },
   { title: 'Agent Lab and FDE Studio', text: 'Prove a change in a simulator, then roll it out step by step.', points: ['Replay every test conversation', 'Shadow, assisted, automated', 'Rollback and emergency stop'], shot: 'studio', alt: 'FDE Studio with the rollout track and integration checks' },
 ]
-const Shot = ({ name, alt, eager, className }: { name: string; alt: string; eager?: boolean; className?: string }) => (
-  <img src={`/shots/${name}.webp`} alt={alt} width={2880} height={1800} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} className={cx('border-line-2 block h-auto w-full rounded-lg border', className)} />
-)
+// The pictures below the fold are fetched when they come near, one screen at a time.
+const Shot = ({ name, alt, eager, className }: { name: string; alt: string; eager?: boolean; className?: string }) => {
+  const ref = useRef<HTMLImageElement>(null)
+  const [near, setNear] = useState(!!eager)
+  useEffect(() => {
+    if (near || !ref.current) return
+    const seen = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setNear(true) }, { rootMargin: '300px' })
+    seen.observe(ref.current)
+    return () => seen.disconnect()
+  }, [near])
+  return <img ref={ref} src={near ? `/shots/${name}.webp` : undefined} alt={alt} width={2880} height={1800} fetchPriority={eager ? 'high' : undefined} className={cx('border-line-2 block h-auto w-full rounded-lg border', className)} />
+}
 
 export default function Landing() {
-  const { data: me } = useSession()
   useEffect(() => { document.title = 'Dellivery Rescue Desk' }, [])
-  const desk = me ? 'Open the desk' : 'Sign in'
+  const desk = 'Open the desk'
   const wrap = 'mx-auto w-full max-w-[76rem] px-5 sm:px-8'
   return (
     <div className="bg-card">
