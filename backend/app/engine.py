@@ -500,9 +500,21 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
     if case["state"] == COLLECTING_ADDRESS and draft and not (reading.intents or reading.has_address):
         if cases.unseal(draft).get("line1") and (part := nlu.bare_landmark(text)):
             reading.line1, reading.intents, reading.confidence = part, ["address"], 0.8
+    if draft and case["state"] == CONFIRMING and not (reading.intents or reading.has_address):
+        shown = nlu.fold(" ".join(str(v) for v in cases.unseal(draft).values()))
+        if any(n not in shown for n in re.findall(r"\d+", nlu.fold(text))):
+            # A number we did not understand, about an address we just read back. Never ask for a yes to the old one.
+            reading.intents, reading.confidence = ["change_address"], 0.8
     if not reading.line1 and (who := nlu.hand_to(text)) is not None:
         case["flags"]["hand_to"] = who
 
+    if offered := nlu.choices(text, today):
+        case["choices"] = offered
+    elif (offered := case.get("choices")) and not reading.slot and reading.date in offered:
+        reading.slot = offered[reading.date]  # "the day after, then": in the morning, as they said
+    elif offered and reading.slot and not reading.date:
+        if len(days := [d for d, slot in offered.items() if slot == reading.slot]) == 1:
+            reading.date = days[0]
     off = {d.isoformat() for d in nlu.turned_down(nlu.fold(text), today)[0]}
     if off:  # "any day except Tuesday and Thursday": do not offer those again
         case["days_off"] = sorted(off | set(case.get("days_off") or []))
@@ -572,7 +584,14 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("opt_out") or (asked_stop and u.intents == ["yes"]):
         return _opt_out(case)
 
-    if u.has("maybe_stop") and len(u.intents) == 1:
+    if u.has("maybe_stop") and set(u.intents) <= {
+        "maybe_stop",
+        "refuse",
+        "no",
+        "complaint",
+        "abuse",
+        "hesitate",
+    }:
         case["flags"]["asked_stop"] = True
         return [say("stop_check", lang)]
     if asked_stop and set(u.intents) <= {"no", "yes", "thanks"} and case["state"] in cases.ACTIVE:
@@ -801,7 +820,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             case["reason"] == "ADDRESS_ISSUE" and not case["outcomes"]
         ):
             return _ask(case, COLLECTING_ADDRESS, say("ask_address", lang))
-        return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang)))
+        return _ask_when(case)
     if u.has("status"):
         return [_status(case)]
     if u.has("amount"):
@@ -823,7 +842,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         # "I never ordered this" ... "yes, correct": not a wish for a delivery. Ask about the return.
         return _refuse(case, "Customer says they did not order it", allowed)
     if u.has("yes", "keep_cash", "call_first") and case["state"] in (WAITING, COLLECTING_SLOT):
-        return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang)))
+        return _ask_when(case)
     if u.has("no") and case["state"] == WAITING and case["reason"] == "CUSTOMER_REFUSED":
         return _refuse(case, "Customer does not want the parcel", allowed)
     if u.has("no") and case["state"] == COLLECTING_SLOT and case["outcomes"]:
@@ -902,7 +921,12 @@ def _swap_number(case: dict, draft: dict, new: str, old: str) -> None:
         wrong, right = (
             (old, new) if re.search(rf"(?i)(?<!\w){re.escape(old)}(?!\w)", line or "") else (new, old)
         )
-        fixed = re.sub(rf"(?i)(?<!\w){re.escape(wrong)}(?!\w)", right, line or "", count=1)
+        fixed = re.sub(
+            rf"(?i)(?<!\w){re.escape(wrong)}(?!\w)",
+            lambda m, new=right: new.upper() if m.group().isupper() else new,
+            line or "",
+            count=1,
+        )
         if line and fixed != line:
             draft["line1"] = fixed
             if pincode and not draft.get("bad"):
@@ -1031,6 +1055,15 @@ def _days(lang: str, slot: str | None = None, off: list[str] | None = None) -> s
 
 
 # Collect, validate, confirm ---------------------------------------------------------------------------
+
+
+def _ask_when(case: dict) -> list[str]:
+    """Ask for the time, or only for the part of it that is still missing."""
+    want = (case["pending"] or {}).get("reattempt")
+    if isinstance(want, dict) and (want.get("date") or want.get("slot")):
+        return _advance(case)
+    lang = case["language"]
+    return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang, off=case.get("days_off"))))
 
 
 def _advance(case: dict) -> list[str]:

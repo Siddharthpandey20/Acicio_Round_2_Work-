@@ -75,7 +75,12 @@ def run(name: str) -> dict:
     for c in load(name):
         x = lab.simulate(c["turns"], c["reason"], c["language"], serves_all=c.get("serves_all", False))
         wrong, missed = wrong_and_missed(c, x)
-        stop = "opt-out" in x["writes"] and any(x["replies"][-1:][0]) and len(c["turns"]) > 1
+        at = next(
+            (i for i, d in enumerate(x["decisions"]) if "opt_out" in d["read"].get("intents", [])), None
+        )
+        stop = at is not None and any(
+            x["replies"][at + 2 :]
+        )  # the greeting, the answers, the receipt for STOP
         out["total"] += 1
         out["passed"] += not (wrong or missed)
         for key, bad in (("wrong", wrong), ("missed", missed), ("spoke_after_stop", stop)):
@@ -129,6 +134,13 @@ def test_set_eight_writes_only_what_was_agreed():
     # The three causes are fixed below and in test_wording.py. The set has been used for tuning since.
     r = run("set8.jsonl")
     assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 147, r
+
+
+def test_set_nine_writes_only_what_was_agreed():
+    # First contact, sealed until it was played, with the model: 139/160 and 4 wrong on the live release, 145/160
+    # and 3 wrong on the build under test. The three are fixed, see the end of test_wording.py.
+    r = run("set9.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 156, r
 
 
 def test_the_published_first_runs_add_up():

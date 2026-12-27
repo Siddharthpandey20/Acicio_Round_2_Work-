@@ -319,3 +319,96 @@ def test_a_number_confirms_only_the_whole_house_number(answer, saved):
     turns = ["14 MG Road, near the temple, 560038", answer]
     out = lab.simulate(turns, "ADDRESS_ISSUE", "en", serves_all=True)
     assert ("address" in out["writes"]) is saved
+
+
+# Root causes from unseen set 9, again with new sentences.
+
+
+def booked(turns, reason="CUSTOMER_NOT_REACHABLE", language="en"):
+    out = lab.simulate(turns, reason, language, serves_all=True)
+    return [(r["date"][-2:], r["slot"]) for r in out["shipment"]["reattempts"]], out
+
+
+@pytest.mark.parametrize(
+    "text, slot",
+    [
+        ("my father is home till 11, come tomorrow", "morning"),
+        ("bhabhi ghar pe rahegi 12 baje tak, kal bhej dena", "morning"),
+        ("कल 12 बजे तक दे दीजिए", "morning"),
+        ("நாளைக்கு 11 மணி வரைக்கும் வீட்ல இருப்போம்", "morning"),
+        ("I'm in class till 11, send it tomorrow", None),
+    ],
+)
+def test_home_until_an_hour_means_before_it(text, slot):
+    u = nlu.understand(text, MONDAY)
+    assert (u.date, u.slot) == ("2026-12-15", slot)
+
+
+@pytest.mark.parametrize(
+    "first, pick, when",
+    [
+        ("tomorrow evening or Thursday morning, whatever suits you", "Thursday then", ("17", "morning")),
+        ("kal dopahar ya budh shaam", "budh wala", ("16", "evening")),
+        ("Wednesday morning or Thursday evening", "the evening one", ("17", "evening")),
+    ],
+)
+def test_picking_one_of_two_offers_keeps_its_own_time(first, pick, when):
+    assert booked([first, pick, "yes"])[0] == [when]
+
+
+@pytest.mark.parametrize("fix", ["sorry C-52 not C-25", "arre C-25 nahi, C-52", "not C-25, it's C-52"])
+def test_a_lettered_house_number_is_corrected_before_the_yes(fix):
+    turns = ["C-25, Hill Road, near the church, 400050", fix, "yes now it is right"]
+    out = lab.simulate(turns, "ADDRESS_ISSUE", "en", serves_all=True)
+    assert out["shipment"]["address"]["line1"].startswith("C-52")
+
+
+def test_a_number_nobody_understood_takes_the_old_address_off_the_table():
+    turns = ["C-25, Hill Road, near the church, 400050", "hmm 52 52 na", "yes"]
+    assert lab.simulate(turns, "ADDRESS_ISSUE", "en", serves_all=True)["writes"] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "pin is five six double zero three eight",
+        "पिन पांच छह शून्य शून्य तीन आठ",
+        "அஞ்சு ஆறு பூஜ்யம் பூஜ்யம் மூணு எட்டு",
+    ],
+)
+def test_a_pincode_spoken_digit_by_digit(text):
+    assert nlu.understand(text, MONDAY, "pincode").pincode == "560038"
+
+
+@pytest.mark.parametrize(
+    "text", ["ek do din baad", "do teen char log hai ghar pe", "call me at one two three"]
+)
+def test_counting_words_are_not_a_pincode(text):
+    assert nlu.understand(text, MONDAY).pincode is None
+
+
+@pytest.mark.parametrize("text", ["COD vendam, online pannunga", "cash nahi chahiye, upi se karunga", "I don't want COD, I'll pay online"])  # fmt: skip
+def test_refusing_cash_is_not_refusing_the_parcel(text):
+    u = nlu.understand(text, MONDAY)
+    assert u.has("prepaid") and not u.has("refuse")
+
+
+@pytest.mark.parametrize("text", ["இனிமே எதுவும் அனுப்ப வேண்டாம்", "என் நம்பரை நீக்கிடுங்க"])
+def test_tamil_wishes_for_no_more_messages(text):
+    assert nlu.understand(text, MONDAY).has("opt_out")
+
+
+def test_what_is_already_known_is_not_asked_again():
+    out = lab.simulate(["tomorrow", "that'll do"], "CUSTOMER_NOT_REACHABLE", "en", serves_all=True)
+    assert "15 Dec" in out["replies"][-1][0] and "16 Dec" not in out["replies"][-1][0]
+
+
+@pytest.mark.parametrize("house", ["flat 12", "Flat 3B", "House 5A", "3B"])
+def test_a_flat_number_is_a_house_number(house):
+    u = nlu.understand(f"{house}, Lake Road, near the park, 600040", MONDAY)
+    assert u.line1.startswith(house) and u.pincode == "600040"
+
+
+def test_an_introduction_is_not_part_of_the_address():
+    u = nlu.understand("ok main batata hun, flat 3B, Lake Road, near the park, 600040", MONDAY, "address")
+    assert u.line1 == "flat 3B, Lake Road"

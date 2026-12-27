@@ -11,7 +11,7 @@ import re
 from dataclasses import replace
 from datetime import date, timedelta
 
-from . import consent, llm, nlu
+from . import consent, llm, nlu, schedule
 from .nlu import ADDRESS_WORDS, PLACE_WORDS, Understanding, fold
 
 RELEASES_A_WRITE = {"yes", "refuse", "not_ordered", "prepaid", "opt_out"}
@@ -103,6 +103,11 @@ def read(
     return agreed, opinion
 
 
+_SENDS_BACK = re.compile(
+    r"cancel|return|refus|wapas|wapis|वापस|रद्द|कैंस|रिटर्न|ரத்து|கேன்ச|ரிட்டர்|திருப்பி|thiruppi"
+)
+
+
 def agree(
     rules: Understanding, model: llm.Reading, folded: str, today: date, asked: dict | None
 ) -> Understanding:
@@ -152,6 +157,8 @@ def agree(
 
     keeps = bool(KEEPS & set(rules.intents)), bool(KEEPS & said)
     gives_up = bool(GIVES_UP & set(rules.intents)), bool(GIVES_UP & said)
+    if keeps[0] and gives_up[1] and nlu.turned_down(folded, today)[1] and not _SENDS_BACK.search(folded):
+        gives_up = gives_up[0], False  # "vendam" to a time of day is the word for refusing a parcel too
     if sure >= 0.8 and (
         (gives_up[0] and keeps[1] and not gives_up[1]) or (keeps[0] and gives_up[1] and not keeps[1])
     ):
@@ -189,6 +196,8 @@ def agree(
         no_days, no_times = nlu.turned_down(folded, today)
         if day in no_days or slot in no_times:  # "not in the morning": the model may not bring that back
             day, slot = None if day in no_days else day, None if slot in no_times else slot
+        if day and rules.date and day > schedule.last_day(today) >= date.fromisoformat(rules.date):
+            day = None  # the rules counted to a day we can book, the model one too far
         if day and day.isoformat() != rules.date and (many_days or not rules.date):
             if rules.date:
                 out.note = (
