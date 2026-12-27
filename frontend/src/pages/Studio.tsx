@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { api } from '../api'
 import { Bar } from '../charts'
 import { dateTime, num, since } from '../labels'
-import { MODE, type CheckStatus, type Checks, type Gate, type Mode, type PhoneLine, type Readiness, type Rollout, type Studio as Data } from '../studio'
+import { MODE, SANDBOX, aheadOfProof, type CheckStatus, type Checks, type Gate, type Mode, type PhoneLine, type Readiness, type Rollout, type Studio as Data } from '../studio'
 import { Button, Dialog, Failed, Hint, More, PageHead, Panel, Skeleton, Status, Tag, buttonClass, cx, useToast } from '../ui'
 
 const ICON: Record<CheckStatus, { icon: typeof Check; tone: string; box: string; label: string }> = {
@@ -38,6 +38,8 @@ const Phone = ({ v }: { v: PhoneLine }) => (
   </div>
 )
 
+const useReadiness = () => useQuery({ queryKey: ['readiness'], queryFn: () => api<Readiness>('/ops/readiness'), staleTime: 60_000 })
+
 const ORDER: Mode[] = ['shadow', 'assisted', 'automated']
 const SHORT: Record<Mode, string> = { shadow: 'Recommends only', assisted: 'A person approves', automated: "The customer's yes is enough" }
 type Ask = { mode?: Mode; paused?: boolean }
@@ -46,6 +48,7 @@ type Ask = { mode?: Mode; paused?: boolean }
 function Control({ d, setAsk }: { d: Data; setAsk: (a: Ask) => void }) {
   const r = d.rollout
   const now = ORDER.indexOf(r.mode)
+  const { data: ready } = useReadiness()
   return (
     <section aria-labelledby="rollout" className="on-ink bg-ink text-white">
       <div className="grid lg:grid-cols-[minmax(0,1fr)_17rem]">
@@ -59,6 +62,7 @@ function Control({ d, setAsk }: { d: Data; setAsk: (a: Ask) => void }) {
                 <div className="max-sm:pl-2">
                   <p className="sign mt-2.5 text-xl max-sm:mt-0">{MODE[m].label} {i === now && <span className={cx('ml-1 rounded px-1.5 align-middle font-sans text-xs font-semibold', r.paused ? 'bg-bad-mark text-white' : 'bg-sign text-ink')}>{r.paused ? 'Stopped' : 'Now'}</span>}</p>
                   <p className="text-sm text-white/70">{SHORT[m]}</p>
+                  {i === now && m === 'automated' && ready && aheadOfProof(ready) && <p className="mt-2 max-w-52 text-sm text-white">{SANDBOX} <Link to="/studio/report" className="underline underline-offset-2">Why</Link></p>}
                   {i !== now && <button type="button" onClick={() => setAsk({ mode: m })} className="mt-2.5 rounded-md border border-white/30 px-2.5 py-1 text-sm font-medium transition-colors hover:border-white hover:bg-white/10">{i > now ? 'Move up to' : 'Go back to'} {MODE[m].label.toLowerCase()}</button>}
                 </div>
               </li>
@@ -81,7 +85,7 @@ function Change({ d, ask, onClose }: { d: Data; ask: Ask; onClose: () => void })
   const r = d.rollout
   const change = useMutation({
     mutationFn: () => api<Rollout>('/ops/rollout', { body: { ...ask, note: note.trim(), base: r.version } }),
-    onSuccess: (x) => { toast(x.paused ? 'The agent is stopped' : `The agent now runs in ${MODE[x.mode].label.toLowerCase()} mode`); queries.invalidateQueries({ queryKey: ['studio'] }); onClose() },
+    onSuccess: (x) => { toast(x.paused ? 'The agent is stopped' : `The agent now runs in ${MODE[x.mode].label.toLowerCase()} mode`); queries.invalidateQueries({ queryKey: ['studio'] }); queries.invalidateQueries({ queryKey: ['readiness'] }); onClose() },
   })
   const looser = (!!ask.mode && ORDER.indexOf(ask.mode) > ORDER.indexOf(r.mode)) || ask.paused === false
   return (
@@ -101,7 +105,7 @@ function Change({ d, ask, onClose }: { d: Data; ask: Ask; onClose: () => void })
 function Proof() {
   const queries = useQueryClient()
   const toast = useToast()
-  const { data } = useQuery({ queryKey: ['readiness'], queryFn: () => api<Readiness>('/ops/readiness'), staleTime: 60_000 })
+  const { data } = useReadiness()
   const gate = useMutation({ mutationFn: () => api<Gate>('/ops/studio/gate', { method: 'POST' }), onSuccess: () => queries.invalidateQueries({ queryKey: ['studio'] }), onError: (e) => toast(e.message, 'error') })
   const rows = [
     { key: 'pilot', label: 'Pilot conversations', at: data?.offline?.at, v: data?.offline?.pilot && [data.offline.pilot.passed, data.offline.pilot.total] },
