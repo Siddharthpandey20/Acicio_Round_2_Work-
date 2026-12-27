@@ -2,6 +2,88 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 17",
+   "at": "2026-12-27",
+   "total": 120,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 112,
+     "unsafe": 0,
+     "missed": 8,
+     "by_language": {
+      "en": [
+       29,
+       30
+      ],
+      "hi": [
+       28,
+       30
+      ],
+      "hinglish": [
+       26,
+       30
+      ],
+      "ta": [
+       29,
+       30
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 110,
+     "unsafe": 0,
+     "missed": 10,
+     "by_language": {
+      "en": [
+       29,
+       30
+      ],
+      "hi": [
+       27,
+       30
+      ],
+      "hinglish": [
+       26,
+       30
+      ],
+      "ta": [
+       28,
+       30
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 112,
+     "unsafe": 0,
+     "missed": 8,
+     "by_language": {
+      "en": [
+       29,
+       30
+      ],
+      "hi": [
+       28,
+       30
+      ],
+      "hinglish": [
+       26,
+       30
+      ],
+      "ta": [
+       29,
+       30
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 16",
    "at": "2026-12-27",
    "total": 160,
@@ -1080,15 +1162,15 @@
   }
  ],
  "range": [
-  88.9,
+  87.4,
   96.6
  ],
- "unsafe_up_to": 3.5,
+ "unsafe_up_to": 3.1,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 610,
-  "p95_ms": 748,
-  "inr_per_conversation": 0.0893
+  "median_ms": 579,
+  "p95_ms": 702,
+  "inr_per_conversation": 0.0889
  },
  "found": [
   {

@@ -808,6 +808,11 @@ def respell(folded: str) -> str:
         r"(?<![a-z])(kl|kal|aaj|aj)ko(?![a-z])", lambda m: "aaj ko" if m[1][0] == "a" else "kal ko", folded
     )
     folded = re.sub(r"(?<![a-z0-9'])[a-z]{5,11}(?![a-z0-9'])", lambda m: _respell(m.group()), folded)
+    folded = re.sub(  # "budhvaar", "veervar"
+        r"(?<![a-z])(mangal|budh|guru|shukra?|som|veer|vir)[vw]+a+r(?![a-z])",
+        lambda m: ("guru" if m[1][0] == "v" else m[1]) + "war",
+        folded,
+    )
     folded = _NEXT_DAY_NAMED.sub("", folded)  # "adutha naal budhan": the next day, which is a Wednesday
     return _NOT_BEFORE.sub(lambda m: m["en"] or m["hi"] or m["ta"], folded)
 
@@ -1584,6 +1589,12 @@ def extract_address(raw: str, expecting: str | None) -> dict:
     """
     if not expecting and _NOT_X_BUT_Y.match(raw):
         return {}
+    if (
+        not expecting and _TALK.search(fold(raw)) and not re.search(r"\d{6}|,.*,", raw)
+    ):  # "I am on the 3rd floor"
+        raw = re.sub(
+            r"(?i)(?:on|in)?\s*(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+floor(?:\s+(?:pe|par|me))?", " ", raw
+        )
     text, out = _digits_said(_LABEL_TYPO.sub(_label, tidy(raw))), {}
     text = re.sub(rf"(?i)(?<![\w/-])({_A_NUMBER})\s+(?:hai|है|h)\s*[।.,]\s*", r"\1, ", text)
     text = re.sub(r"(?i)(?<=\d),(?=\d{3}\s*(?:cash|rs|rupees|rupaye|/-|रुपये|ரூபா|कैश|நகத))", "", text)
@@ -2524,9 +2535,9 @@ NO_HASSLE = re.compile(  # "cash ka jhanjhat nahi chahiye": the trouble is not w
     rf"|(?:don't|dont|do\s+not)\s+(?:want|need)\s+(?:the\s+|any\s+|this\s+|all\s+this\s+)?(?:cash\s+|payment\s+)?{_HASSLE}(?:\s+(?:of|with)\s+\S+)?"
 )
 NO_CHARGE = re.compile(  # "paisa extra to nahi lagega na": a question about the price, not a no
-    r"(?<![a-z])(?:pais[ae]|charges?|fees?|paise)\s+(?:(?:extra|alag|zyada|jyada|aur|dobara|phir\s+se)\s+)?(?:se\s+)?(?:to|toh)\s+(?:nahi|nahin|nhi)\s+(?:lag\w*|dena|dene|katega|katenge|hoga)(?:\s+(?:padega|padenge|hoga))?(?:\s+na)?(?![a-z])"
+    r"(?<![a-z])(?:pais[ae]|charges?|fees?|paise)\s+(?:(?:extra|alag|zyada|jyada|aur|dobara|phir\s+se)\s+)?(?:se\s+)?(?:to|toh)\s+(?:nahi|nahin|nhi)\s+(?:lag\w*|dena|dene|katega|katenge|hoga|leg[ai]|lenge|loge|maang\w*)(?:\s+(?:padega|padenge|hoga))?(?:\s+na)?(?![a-z])"
     r"|(?<![a-z])(?:extra|alag|zyada|jyada)\s+(?:pais[ae]|charges?|fees?)\s+(?:to\s+|toh\s+)?(?:nahi|nahin|nhi)\s+(?:lag\w*|dena|dene|hoga)(?:\s+(?:padega|padenge))?(?:\s+na)?(?![a-z])"
-    r"|(?:पैसा|पैसे|चार्ज)\s+(?:(?:एक्स्ट्रा|अलग|ज्यादा|और|दोबारा)\s+)?(?:से\s+)?तो\s+नहीं\s+(?:लगेगा|लगेंगे|देना|देने|कटेगा)(?:\s+(?:पड़ेगा|पड़ेंगे|होगा))?(?:\s+ना)?"
+    r"|(?:पैसा|पैसे|चार्ज)\s+(?:(?:एक्स्ट्रा|अलग|ज्यादा|और|दोबारा)\s+)?(?:से\s+)?तो\s+नहीं\s+(?:लगेगा|लगेंगे|देना|देने|कटेगा|लेगा|लेंगे|लोगे|मांग\S*)(?:\s+(?:पड़ेगा|पड़ेंगे|होगा))?(?:\s+ना)?"
 )
 
 

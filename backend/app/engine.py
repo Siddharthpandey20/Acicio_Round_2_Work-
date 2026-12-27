@@ -1498,7 +1498,7 @@ def _look_again(case: dict) -> list[str] | None:
     want = pending.get("reattempt") or {}
     if want and lastlook.clock_objects(cases.unseal(case.get("chat")).get("lines", []), want["slot"]):
         case["flags"]["looked"] = change
-        title = "The hour the customer wrote is not in this part of the day. Asked once more"
+        title = "Held back: the hour the customer wrote is not in this part of the day"
         cases.event(case, "system", "last_look", title, ok=False)
         return _ask(case, CONFIRMING, f"{say('look_again', lang)}\n\n{_summary(case)}")
     opinion = lastlook.ask_model(case, change)

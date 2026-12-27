@@ -185,6 +185,19 @@ def test_set_fifteen():
     assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 152, r
 
 
+def test_set_sixteen():
+    # 160 conversations. First contact, sealed, with the model: 150/160 and 1 wrong. "Cash ka jhanjhat nahi chahiye"
+    # was taken for not wanting the parcel. The live release had exactly the same result.
+    r = run("set16.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 159, r
+
+
+def test_set_seventeen():
+    # 120 conversations. First contact, sealed, with the model: 112/120 and none wrong, like the live release.
+    r = run("set17.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 117, r
+
+
 def test_the_published_first_runs_add_up():
     for one in lab.unseen()["sets"]:
         assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))
