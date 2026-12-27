@@ -13,6 +13,8 @@ Parameters:
   TwilioAuthToken: { Type: String, NoEcho: true, Default: "" }
   VoiceFrom: { Type: String, Default: "" }
   VoiceAllowed: { Type: String, NoEcho: true, Default: "" }
+  VoiceHours: { Type: String, Default: "10-19" }
+  VoiceTrial: { Type: String, Default: "false" }
   PublicUrl: { Type: String, Default: "", Description: "This app's own address, for the phone provider." }
   TmsBaseUrl: { Type: String, Default: "https://d2fx6o52qv8n2b.cloudfront.net" }
   TmsFallbackUrl: { Type: String, Default: "https://em6eedf3kv.ap-south-1.awsapprunner.com", Description: The sandbox address used before. Its keys still work. }
@@ -40,6 +42,8 @@ Globals:
         TWILIO_AUTH_TOKEN: !Ref TwilioAuthToken
         VOICE_FROM: !Ref VoiceFrom
         VOICE_ALLOWED: !Ref VoiceAllowed
+        VOICE_HOURS: !Ref VoiceHours
+        VOICE_TRIAL: !Ref VoiceTrial
         PUBLIC_URL: !Ref PublicUrl
 
 Resources:

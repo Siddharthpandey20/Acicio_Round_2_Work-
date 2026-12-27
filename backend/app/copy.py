@@ -599,6 +599,18 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Iski jagah hum is time aa sakte hain.",
         "ta": "அதற்குப் பதிலாக இந்த நேரத்தில் வரலாம்.",
     },
+    "call_wait": {
+        "en": "One moment, please.",
+        "hi": "एक मिनट रुकिए।",
+        "hinglish": "Ek minute rukiye.",
+        "ta": "ஒரு நிமிடம் காத்திருங்கள்.",
+    },
+    "call_later": {
+        "en": "This is taking longer than usual. We will message you in the chat. Goodbye.",
+        "hi": "इसमें थोड़ा समय लग रहा है। हम आपको चैट पर बताएँगे। नमस्ते।",
+        "hinglish": "Isme thoda time lag raha hai. Hum aapko chat par batayenge. Namaste.",
+        "ta": "இதற்குச் சற்று நேரம் ஆகிறது. சாட்டில் தெரிவிக்கிறோம். வணக்கம்.",
+    },
     "call_bye": {
         "en": "Thank you. Goodbye.",
         "hi": "नमस्ते।",

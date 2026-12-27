@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import re
+import threading
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -11,8 +12,8 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 
-from app import actions, cases, clock, engine, playbooks, rollout, voice, worker
-from app.config import _phones, settings
+from app import actions, api_voice, cases, clock, engine, playbooks, rollout, voice, worker
+from app.config import _hours, _phones, settings
 from app.store import get_store
 from tests.conftest import MONDAY, NDRS
 
@@ -437,3 +438,68 @@ def test_approved_numbers_are_read_as_people_write_them():
     assert _phones("90000 00001, +91-9000000002,09000000003, 12345, +14155550100") == (
         "+919000000001", "+919000000002", "+919000000003",
     )  # fmt: skip
+
+
+# A trial account --------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def trial(line, monkeypatch):
+    monkeypatch.setattr(settings, "voice_trial", True)
+    monkeypatch.setattr(api_voice, "TRIAL_PATIENCE_S", 0.3)
+    return line
+
+
+def test_a_trial_call_sends_only_what_a_trial_accepts(trial):
+    voice.phone(silent())
+    assert set(trial.dialled[0]) == {"To", "From", "Url", "StatusCallback"}
+
+
+def test_a_slow_turn_on_a_trial_waits_on_the_line_and_is_handled_once(http, trial, monkeypatch):
+    base = f"/api/voice/twilio/{voice.phone(silent())['id']}"
+    provider(http, f"{base}/answer")
+    handled, go, real = [], threading.Event(), engine.handle
+
+    def slow(*args, **kwargs):
+        handled.append(args)
+        go.wait(10)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(engine, "handle", slow)
+    held = provider(http, f"{base}/turn/1", SpeechResult="Wednesday evening")
+    assert "One moment" in held.text and f"{base}/turn/1/wait/1</Redirect>" in held.text
+    again = provider(http, f"{base}/turn/1/wait/1")
+    assert "One moment" not in again.text and f"{base}/turn/1/wait/2</Redirect>" in again.text
+    go.set()
+    monkeypatch.setattr(api_voice, "TRIAL_PATIENCE_S", 5)
+    ready = provider(http, f"{base}/turn/1/wait/2")
+    assert "Wednesday" in ready.text and f"{base}/turn/2" in ready.text
+    assert len(handled) == 1
+
+
+def test_a_trial_call_that_stays_slow_ends_politely(http, trial):
+    base = f"/api/voice/twilio/{voice.phone(silent())['id']}"
+    provider(http, f"{base}/answer")
+    last = provider(http, f"{base}/turn/1/wait/{voice.MAX_WAITS}")
+    assert "<Hangup/>" in last.text and "in the chat" in last.text
+
+
+def test_the_wait_must_be_signed_too(http, trial):
+    base = f"/api/voice/twilio/{voice.phone(silent())['id']}"
+    assert http.post(f"{base}/turn/1/wait/1", data={}).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("raw", "hours"),
+    [("10-19", (10, 19)), ("0-24", (0, 24)), ("19-10", (10, 19)), ("", (10, 19)), ("9-25", (10, 19)), ("all", (10, 19))],
+)  # fmt: skip
+def test_calling_hours_fall_back_to_the_safe_ones(raw, hours):
+    assert _hours(raw) == hours
+
+
+def test_wider_hours_allow_a_late_call(line, monkeypatch):
+    awb = silent()
+    clock.frozen = MONDAY + timedelta(hours=12)
+    assert voice.phone(awb) is None
+    monkeypatch.setattr(settings, "voice_hours", (0, 24))
+    assert voice.phone(awb)["status"] == "ringing"

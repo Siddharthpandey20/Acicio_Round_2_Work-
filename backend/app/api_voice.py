@@ -1,5 +1,8 @@
 """Voice endpoints: the provider's webhooks, which must be signed, and the browser call of the public demo."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as NotYet
 from typing import Annotated
 from urllib.parse import parse_qsl
 
@@ -12,6 +15,9 @@ from .api_chat import find
 from .config import settings
 from .engine import NotAllowed
 from .store import LockTimeout
+
+TRIAL_PATIENCE_S = 3.0  # a trial line hangs up after 5 seconds, the way there and back included
+_slow = ThreadPoolExecutor(max_workers=8, thread_name_prefix="call")
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 
@@ -121,7 +127,28 @@ def _twilio_turn(call_id: str, n: int, form: dict) -> Response:
         sure = float(form["Confidence"]) if form.get("Confidence") else None
     except ValueError:
         sure = None
-    out = _run(voice.heard, call_id, n, form.get("SpeechResult", ""), form.get("Digits", ""), sure)
+    said = (call_id, n, form.get("SpeechResult", ""), form.get("Digits", ""), sure)
+    if not settings.voice_trial:
+        return _xml(call_id, _run(voice.heard, *said))
+    try:
+        return _xml(call_id, _slow.submit(voice.heard, *said).result(timeout=TRIAL_PATIENCE_S))
+    except (NotYet, LockTimeout):  # the turn goes on, and its answer is stored for the next question
+        return Response(voice.hold(call_id, n, 0), media_type="text/xml")
+
+
+@router.post("/twilio/{call_id}/turn/{n}/wait/{waited}", include_in_schema=False)
+async def twilio_wait(call_id: str, n: int, waited: int, request: Request):
+    await _signed_form(request, f"{call_id}/turn/{n}/wait/{waited}")
+    return await _in_thread(_twilio_wait, call_id, n, waited)
+
+
+def _twilio_wait(call_id: str, n: int, waited: int) -> Response:
+    _phone_call(call_id)
+    until = time.monotonic() + TRIAL_PATIENCE_S
+    while not (out := voice.answered(call_id, n)):
+        if time.monotonic() > until:
+            return Response(voice.hold(call_id, n, waited), media_type="text/xml")
+        time.sleep(0.2)
     return _xml(call_id, out)
 
 

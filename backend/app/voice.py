@@ -29,8 +29,8 @@ from .store import get_store, lock
 
 log = logging.getLogger("rescue.voice")
 
-FIRST_HOUR, LAST_HOUR = 10, 19  # IST, for the client's legal team to confirm
 MAX_TURNS, MAX_SILENCES = 12, 2
+TRIAL_MAX_TURNS, MAX_WAITS = 6, 3  # a trial call follows 10 links: 1 greeting, 6 answers, 3 waits
 ONE_CALL = "One call is all a customer gets for one failed delivery"
 TMS_DEADLINE_S = 11  # the phone provider hangs up on an answer that takes 15 seconds
 ENDED = {"completed", "no_answer", "declined", "failed", "machine", "unknown"}
@@ -68,7 +68,7 @@ def status() -> dict:
         "numbers_allowed": len(settings.voice_allowed),
         "approved": [f"ending in {n[-2:]}" for n in settings.voice_allowed],
         "cannot_test": cannot_test(),
-        "hours": [FIRST_HOUR, LAST_HOUR],
+        "hours": list(settings.voice_hours),
         "daily_limit": settings.voice_daily_limit,
         "phone_calls": calls.get("phone", 0),
         "browser_calls": calls.get("browser", 0),
@@ -111,11 +111,16 @@ def refusal(case: dict) -> str | None:
         return "This customer was already called about this delivery"
     if not connected():
         return "No telephony account is connected"
-    if not FIRST_HOUR <= now_ist().hour < LAST_HOUR:
-        return f"Calls are made from {FIRST_HOUR}:00 to {LAST_HOUR}:00"
+    if why := _outside_hours():
+        return why
     if _number(case) not in settings.voice_allowed:
         return "This number is not on the approved list"
     return None
+
+
+def _outside_hours() -> str | None:
+    first, last = settings.voice_hours
+    return None if first <= now_ist().hour < last else f"Calls are made from {first}:00 to {last}:00"
 
 
 def _number(case: dict) -> str:
@@ -174,13 +179,18 @@ def phone(awb: str) -> dict | None:
         call = _new(case, "phone")
         _save(call)
         base = f"{settings.public_url}/api/voice/twilio/{call['id']}"
+        extra = (
+            {}
+            if settings.voice_trial
+            else {"Timeout": "25", "TimeLimit": "240", "MachineDetection": "Enable"}
+        )
         try:
             res = _http().post(
                 f"https://api.twilio.com/2010-04-01/Accounts/{settings.twilio_account_sid}/Calls.json",
                 auth=(settings.twilio_account_sid, settings.twilio_auth_token),
                 data={
                     "To": _number(case), "From": settings.voice_from, "Url": f"{base}/answer", "StatusCallback": f"{base}/status",
-                    "Timeout": "25", "TimeLimit": "240", "MachineDetection": "Enable",
+                    **extra,
                 },
             )  # fmt: skip
             placed = "ringing" if res.status_code < 300 else "failed" if res.status_code < 500 else "unknown"
@@ -210,8 +220,8 @@ def cannot_test() -> str | None:
         return "No phone number is approved yet"
     if rollout.current()["paused"]:
         return "Automation is switched off"
-    if not FIRST_HOUR <= now_ist().hour < LAST_HOUR:
-        return f"Calls are made from {FIRST_HOUR}:00 to {LAST_HOUR}:00"
+    if why := _outside_hours():
+        return why
     return None
 
 
@@ -328,7 +338,9 @@ def heard(call_id: str, n: int, speech: str = "", digits: str = "", confidence: 
         if gave_address or case["state"] in ("COLLECTING_ADDRESS", "COLLECTING_LANDMARK"):
             _leave_address_to_chat(case)
             return _say(case, [say("call_address", lang), say("call_bye", lang)], end="completed")
-        if _finished(case) or n >= MAX_TURNS:
+        if _finished(case) or n >= (
+            TRIAL_MAX_TURNS if settings.voice_trial and call["line"] == "phone" else MAX_TURNS
+        ):
             return _say(case, [*lines, say("call_bye", lang)], end="completed")
         return _say(case, lines)
 
@@ -499,6 +511,26 @@ def signed(url: str, form: dict[str, str], signature: str) -> bool:
         hmac.new(settings.twilio_auth_token.encode(), text.encode(), hashlib.sha1).digest()
     )
     return bool(settings.twilio_auth_token) and hmac.compare_digest(want, signature.encode())
+
+
+def hold(call_id: str, n: int, waited: int) -> str:
+    """The answer is not ready and the line will not wait. Say so once, then let it ask for the same turn again."""
+    call = get_store().get("CALL", call_id)
+    lang = SPOKEN[cases.get(call["awb"])["language"]]
+    if waited >= MAX_WAITS:
+        # What was agreed is on record. The worker finishes it and the chat tells the customer how it went.
+        return twiml(call_id, {"say": [say("call_later", lang)], "locale": LOCALE[lang], "end": True})
+    voice = f"<Say language={quoteattr(LOCALE[lang])} voice={quoteattr(TWILIO_VOICE[lang])}>"
+    line = "" if waited else f"{voice}{escape(say('call_wait', lang))}</Say>"
+    url = escape(f"{settings.public_url}/api/voice/twilio/{call_id}/turn/{n}/wait/{waited + 1}")
+    return f'<?xml version="1.0" encoding="UTF-8"?><Response>{line}<Pause length="1"/><Redirect>{url}</Redirect></Response>'
+
+
+def answered(call_id: str, n: int) -> dict | None:
+    """The answer to a turn that has been worked out, or None."""
+    call = get_store().get("CALL", call_id)
+    done = next((t for t in call["turns"] if t["n"] == n), None)
+    return cases.unseal(done["answer"]) if done else None
 
 
 def twiml(call_id: str, out: dict) -> str:
