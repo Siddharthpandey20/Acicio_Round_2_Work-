@@ -6,6 +6,7 @@ import logging
 import os
 from functools import lru_cache
 from pathlib import Path
+from uuid import uuid4
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -23,13 +24,18 @@ def _key() -> bytes:
     # Local development: generate once and keep it beside the database.
     path = Path(settings.sqlite_path).parent / "app.key"
     path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        with os.fdopen(fd, "wb") as fh:
+    if not path.exists():
+        # Written in full under another name first: a second process or thread must never read half a key.
+        draft = path.with_name(f"app.key.{uuid4().hex}")
+        with os.fdopen(os.open(draft, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as fh:
             fh.write(Fernet.generate_key())
-        log.warning("APP_ENCRYPTION_KEY not set: generated a local key at %s", path)
-    except FileExistsError:
-        pass
+        try:
+            os.link(draft, path)
+            log.warning("APP_ENCRYPTION_KEY not set: generated a local key at %s", path)
+        except FileExistsError:
+            pass
+        finally:
+            draft.unlink()
     return path.read_bytes().strip()
 
 

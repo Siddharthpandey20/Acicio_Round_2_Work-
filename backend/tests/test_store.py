@@ -40,3 +40,19 @@ def test_store(db):
     assert len(db.query("a")) == 3 and db.query("a", "b#") == [{"x": 1}]
     db.delete("a", "2")
     assert db.get("a", "2") is None
+
+
+def test_threads_that_start_together_share_one_key(tmp_path, monkeypatch):
+    """A reader once saw the key file before its writer had filled it."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app import crypto
+
+    monkeypatch.setattr(crypto.settings, "encryption_key", "")
+    for n in range(40):
+        (tmp_path / str(n)).mkdir()
+        monkeypatch.setattr(crypto.settings, "sqlite_path", str(tmp_path / str(n) / "app.db"))
+        with ThreadPoolExecutor(8) as pool:
+            keys = set(pool.map(lambda _: crypto._key.__wrapped__(), range(8)))
+        assert len(keys) == 1 and len(keys.pop()) == 44
+        assert [p.name for p in (tmp_path / str(n)).iterdir()] == ["app.key"]
