@@ -18,7 +18,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 | Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
 | Unseen conversations | `python scripts/evaluate.py set6.jsonl --model` | Newest set, first run: 132 of 160 right, no wrong change. See M3 |
 | Pilot replay | `python scripts/lab_run.py …` | 300 of 300, no double booking, no write without a key. Simulated TMS with 10% failed calls and 10% lost answers |
-| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 17 to 18 right depending on the run, rules alone 12. Median 0.7 s |
+| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 16 to 18 right depending on the run, rules alone 12. Median 0.7 s |
 | Browser | Playwright on a local copy | Every page at 1440, 1280 and 390 wide: no sideways scrolling, no console errors |
 
 ## Summary
@@ -31,7 +31,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 | M4 Write-back and timeline | 15 | VERIFIED | A booked slot is changed by a person, not by the agent |
 | M5 Operations console | 15 | VERIFIED, except rescued % | The data behind the signed-in pages was checked live, how they look only on a local copy. Rescue rate needs delivery data |
 | M6 Safety | 10 | VERIFIED | STOP in unusual words can be missed |
-| Engineering | 15 | VERIFIED | One shared desk passcode |
+| Engineering | 15 | VERIFIED | One shared desk passcode. The AWS account still has a new account's limit on parallel requests, see [deployment](DEPLOYMENT.md#checklist) |
 | Bonus: pincode check | | VERIFIED | |
 | Bonus: Hindi and Tamil script | | VERIFIED | |
 | Bonus: outbound voice | | PARTIALLY IMPLEMENTED | Adapter and call flow tested, playable in the browser. No provider account, so no phone has ever rung |
