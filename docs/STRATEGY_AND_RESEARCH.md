@@ -1,6 +1,6 @@
 # Strategy and research
 
-Collected 26 December 2026. **Official**: read on the organiser's page. **Evidence**: published elsewhere, linked. Items marked † come from a search extract, because the page itself could not be opened. **Reading**: our own conclusion.
+Collected 26 and 27 December 2026. **Official**: read on the organiser's page. **Evidence**: published elsewhere, linked. Items marked † come from a search extract, because the page itself could not be opened. **Reading**: our own conclusion.
 
 ## What is judged
 
@@ -20,6 +20,16 @@ No earlier edition, winner list or judge comment was found, so nothing here clai
 Evidence: OpenAI describes the role as owning "discovery, technical scoping, system design, build, and production rollout" with the customer's teams [†](https://openai.com/careers/forward-deployed-engineer-london-london-uk/). The [tau-bench paper](https://arxiv.org/abs/2406.12045) † shows why one good run is weak proof: agents that pass once often fail when the same task is repeated.
 
 Reading: show the scope and what was left out, tests as a gate before each release, a staged rollout with numeric stop conditions, impact against a comparison group, and configuration per brand instead of code per brand.
+
+## How others test an agent that writes
+
+| What they say | What we do |
+|---|---|
+| Check what the agent did, not what it said, by reading the record afterwards ([Redpanda](https://www.redpanda.com/blog/test-criteria-before-an-ai-agent-write-to-your-systems) †) | Our tests score what reached the TMS and ignore the chat. The live check reads each shipment back |
+| Test refusals and guard the write itself ([SABER](https://arxiv.org/abs/2512.07850) † treats steps that change data as the ones to protect) | One module may write. It needs a stored key, a passed check and a yes to that exact change |
+| Start where a person approves each change, and count each approval as a test result (Redpanda †) | Shadow and assisted modes. The desk's agree or disagree is a condition for running alone |
+
+Reading: we found no agreed measure for "changed the wrong thing". We publish our own, about 2 in 100 new conversations, and the readiness report asks for at most 1 before the agent may run alone. It fails that condition today.
 
 ## What the market already does
 
