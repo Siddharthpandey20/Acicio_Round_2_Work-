@@ -1,0 +1,287 @@
+{
+ "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
+ "sets": [
+  {
+   "name": "Set 5",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules only",
+     "right": 137,
+     "unsafe": 3,
+     "missed": 20,
+     "by_language": {
+      "en": [
+       34,
+       40
+      ],
+      "hi": [
+       35,
+       40
+      ],
+      "hinglish": [
+       35,
+       40
+      ],
+      "ta": [
+       33,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "right": 143,
+     "unsafe": 1,
+     "missed": 16,
+     "by_language": {
+      "en": [
+       37,
+       40
+      ],
+      "hi": [
+       38,
+       40
+      ],
+      "hinglish": [
+       35,
+       40
+      ],
+      "ta": [
+       33,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Set 4",
+   "at": "2026-12-26",
+   "total": 200,
+   "runs": [
+    {
+     "reader": "Rules only",
+     "right": 153,
+     "unsafe": 16,
+     "missed": 31,
+     "by_language": {
+      "en": [
+       38,
+       50
+      ],
+      "hi": [
+       38,
+       50
+      ],
+      "hinglish": [
+       40,
+       50
+      ],
+      "ta": [
+       37,
+       50
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "right": 151,
+     "unsafe": 16,
+     "missed": 33,
+     "by_language": {
+      "en": [
+       39,
+       50
+      ],
+      "hi": [
+       36,
+       50
+      ],
+      "hinglish": [
+       40,
+       50
+      ],
+      "ta": [
+       36,
+       50
+      ]
+     },
+     "note": "First word filter. It hid so many words that the model could not help"
+    },
+    {
+     "reader": "Rules and Gemini",
+     "right": 166,
+     "unsafe": 4,
+     "missed": 30,
+     "by_language": {
+      "en": [
+       41,
+       50
+      ],
+      "hi": [
+       42,
+       50
+      ],
+      "hinglish": [
+       43,
+       50
+      ],
+      "ta": [
+       40,
+       50
+      ]
+     },
+     "note": "Same rules, filter lets 17,800 everyday words through"
+    }
+   ]
+  },
+  {
+   "name": "Set 3",
+   "at": "2026-12-26",
+   "total": 240,
+   "runs": [
+    {
+     "reader": "Rules only",
+     "right": 195,
+     "unsafe": 13,
+     "missed": 32,
+     "by_language": {
+      "en": [
+       47,
+       60
+      ],
+      "hi": [
+       49,
+       60
+      ],
+      "hinglish": [
+       49,
+       60
+      ],
+      "ta": [
+       50,
+       60
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Set 2",
+   "at": "2026-12-26",
+   "total": 100,
+   "runs": [
+    {
+     "reader": "Rules only",
+     "right": 91,
+     "unsafe": 0,
+     "missed": 9,
+     "by_language": {
+      "en": [
+       24,
+       25
+      ],
+      "hi": [
+       22,
+       25
+      ],
+      "hinglish": [
+       23,
+       25
+      ],
+      "ta": [
+       22,
+       25
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Set 1",
+   "at": "2026-12-26",
+   "total": 111,
+   "runs": [
+    {
+     "reader": "Rules only",
+     "right": 102,
+     "unsafe": 1,
+     "missed": 8,
+     "by_language": {
+      "en": [
+       27,
+       28
+      ],
+      "hi": [
+       26,
+       27
+      ],
+      "hinglish": [
+       24,
+       27
+      ],
+      "ta": [
+       25,
+       29
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "range": [
+  83.6,
+  93.3
+ ],
+ "unsafe_up_to": 3.5,
+ "model": {
+  "name": "gemini-flash-lite-latest",
+  "median_ms": 615,
+  "p95_ms": 716,
+  "inr_per_conversation": 0.06
+ },
+ "found": [
+  {
+   "id": "hi5-06",
+   "language": "hi",
+   "said": "कल सुबह भेज दो। अरे नहीं कल सुबह तो बिजली वाला आएगा, कल शाम कर दो",
+   "meant": "Tomorrow evening. The electrician comes in the morning",
+   "did": "Rules booked the morning",
+   "caught_by_model": true
+  },
+  {
+   "id": "en5-37",
+   "language": "en",
+   "said": "come right now before 11 today or dont bother",
+   "meant": "Only this morning, else another day",
+   "did": "Read as STOP, messages ended",
+   "caught_by_model": false
+  },
+  {
+   "id": "en4-01",
+   "language": "en",
+   "said": "sis getting engaged on 16th so that day no one home, day after that is fine, after 4",
+   "meant": "The 17th, evening",
+   "did": "Rules booked the 16th",
+   "caught_by_model": true
+  },
+  {
+   "id": "hi4-03",
+   "language": "hi",
+   "said": "कल मत आना कल घर पे ताला रहेगा, बुध को दोपहर में आओ",
+   "meant": "Wednesday afternoon, not tomorrow",
+   "did": "Rules booked tomorrow",
+   "caught_by_model": true
+  },
+  {
+   "id": "hl4-12",
+   "language": "hinglish",
+   "said": "makaan number 5/212",
+   "meant": "The house number, sent last",
+   "did": "Saved the address without it",
+   "caught_by_model": false
+  }
+ ]
+}

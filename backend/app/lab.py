@@ -302,6 +302,12 @@ def _shipped() -> tuple[dict, ...]:
 
 
 @lru_cache
+def unseen() -> dict:
+    """First runs on conversation sets nobody had tuned for, as recorded by scripts/evaluate.py."""
+    return json.loads((SHIPPED / "unseen.json").read_text(encoding="utf-8"))
+
+
+@lru_cache
 def pilot_traces() -> dict[str, dict]:
     """The 300 pilot conversations as the current offline run played them, already masked."""
     path = SHIPPED / "pilot-traces.json"

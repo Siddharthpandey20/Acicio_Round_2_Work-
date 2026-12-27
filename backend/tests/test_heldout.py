@@ -109,6 +109,15 @@ def test_set_five_writes_only_what_was_agreed():
     assert r["passed"] == r["total"] == 160, r
 
 
+def test_the_published_first_runs_add_up():
+    for one in lab.unseen()["sets"]:
+        assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))
+        for r in one["runs"]:
+            assert r["right"] + r["unsafe"] + r["missed"] == one["total"]
+            assert sum(ok for ok, _ in r["by_language"].values()) == r["right"]
+            assert sum(n for _, n in r["by_language"].values()) == one["total"]
+
+
 if __name__ == "__main__":
     for name in ("set1.jsonl", "set2.jsonl", "set3.jsonl", "set4.jsonl", "set5.jsonl"):
         print(name, run(name))

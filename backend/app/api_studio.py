@@ -111,6 +111,11 @@ class RunRequest(BaseModel):
     use_model: bool = False
 
 
+@router.get("/lab/unseen")
+def lab_unseen():
+    return lab.unseen()
+
+
 @router.post("/lab/runs")
 def start_run(body: RunRequest, name: Desk):
     if body.use_model:

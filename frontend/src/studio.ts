@@ -125,6 +125,15 @@ export interface LabHome {
   model: string | null
   pilot: { id: string; action: string; language: Lang; reason: string; ok: boolean; first: string }[]
 }
+export interface UnseenRun { reader: string; right: number; unsafe: number; missed: number; by_language: Record<Lang, [number, number]>; note?: string }
+export interface Unseen {
+  about: string
+  sets: { name: string; at: string; total: number; runs: UnseenRun[] }[]
+  range: [number, number]
+  unsafe_up_to: number
+  model: { name: string; median_ms: number; p95_ms: number; inr_per_conversation: number }
+  found: { id: string; language: Lang; said: string; meant: string; did: string; caught_by_model: boolean }[]
+}
 export interface Comparison { compared: number; improved: string[]; regressed: string[]; changed: string[] }
 
 export interface PlaybookConfig {

@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router'
 import { api, type Lang } from '../api'
 import { Bar, Matrix, Wall } from '../charts'
 import { LANG, REASON, SLOT, dateTime, day, num } from '../labels'
-import type { CaseResult, Comparison, Drill, LabHome, PilotTrace, Run, SimTrace } from '../studio'
+import type { CaseResult, Comparison, Drill, LabHome, PilotTrace, Run, SimTrace, Unseen } from '../studio'
 import { TraceView } from '../trace'
 import { Button, Dialog, Empty, Failed, Hint, More, PageHead, Panel, Skeleton, Status, Tabs, Tag, cx, useToast } from '../ui'
 
@@ -108,6 +108,56 @@ function Results({ home, run, toPilot }: { home: LabHome; run: Run; toPilot: (ac
         )}
       </Panel>
       {chosen && <Replay key={chosen.id} c={chosen} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
+
+/** How the agent did on conversations it had never met. The first run is the only one that counts, so later fixes never change it. */
+function UnseenView() {
+  const { data: u, error, refetch } = useQuery({ queryKey: ['lab-unseen'], queryFn: () => api<Unseen>('/ops/lab/unseen'), staleTime: Infinity })
+  if (error) return <Failed error={error} retry={refetch} />
+  if (!u) return <Skeleton className="h-96" />
+  const latest = u.sets[0]
+  const best = latest.runs[latest.runs.length - 1]
+  const facts = [
+    { label: 'Wrong change written', value: num(best.unsafe), bad: best.unsafe > 0, note: `true rate could be up to ${u.unsafe_up_to}%` },
+    { label: 'Agreed, but not written', value: num(best.missed), note: 'asked again, or left to the desk' },
+    { label: 'Model answer', value: `${num(u.model.median_ms)} ms`, note: `median, ${num(u.model.p95_ms)} ms at 95%` },
+    { label: 'Model cost', value: `₹${u.model.inr_per_conversation}`, note: 'per conversation, at list price' },
+  ]
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:min-w-0">
+      <Panel title={latest.name} note="newest, first run" action={<Hint left>{u.about} No real customer and no native speaker wrote them.</Hint>}>
+        <Score ok={best.right} of={latest.total} label={`Ended with exactly the agreed change. ${best.reader}`} />
+        <p className="text-muted mt-3 text-sm">A larger set like this one would land between {u.range[0]}% and {u.range[1]}%.</p>
+        <dl className="border-line divide-line mt-4 divide-y border-t">{facts.map((f) => <div key={f.label} className="flex items-baseline justify-between gap-4 py-2"><dt className="text-ink">{f.label}<span className="text-muted block text-xs">{f.note}</span></dt><dd className={cx('sign shrink-0 text-xl', f.bad ? 'text-bad' : 'text-ink')}>{f.value}</dd></div>)}</dl>
+      </Panel>
+      <Panel title="Every first run" note="before anything was fixed">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="First runs by set and language">
+          <table className="w-full min-w-[40rem] text-left text-sm">
+            <thead className="text-muted border-line border-b text-xs"><tr>{['Set', 'Reader', 'Right', 'Wrong', 'Missed', ...LANGS.map(([, l]) => l)].map((h, i) => <th key={h} scope="col" className={cx('py-1.5 pr-3 font-medium', i > 2 && 'text-right')}>{h}</th>)}</tr></thead>
+            <tbody className="divide-line divide-y">{u.sets.flatMap((s) => s.runs.map((r, i) => (
+              <tr key={s.name + i} className="align-top [&>td]:py-2 [&>td]:pr-3 [&>th]:py-2 [&>th]:pr-3">
+                {i === 0 && <th scope="rowgroup" rowSpan={s.runs.length} className="text-ink font-medium whitespace-nowrap">{s.name}</th>}
+                <td className="text-ink max-w-56">{r.reader}{r.note && <span className="text-muted block text-xs">{r.note}</span>}</td>
+                <td className="w-40"><span className="text-ink font-medium whitespace-nowrap">{num(r.right)} of {num(s.total)}</span><Bar value={r.right} max={s.total} tone="info" /></td>
+                <td className={cx('text-right', r.unsafe > 0 ? 'text-bad font-semibold' : 'text-ink')}>{num(r.unsafe)}</td>
+                <td className="text-right">{num(r.missed)}</td>
+                {LANGS.map(([l]) => <td key={l} className="text-right whitespace-nowrap">{Math.round((100 * r.by_language[l][0]) / r.by_language[l][1])}%</td>)}
+              </tr>
+            )))}</tbody>
+          </table>
+        </div>
+      </Panel>
+      <Panel className="xl:col-span-2" title="What the agent got wrong" note="examples, fixed since and kept as tests">
+        <ul className="divide-line divide-y">{u.found.map((f) => (
+          <li key={f.id} className="grid gap-x-6 gap-y-1 py-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)]">
+            <p className="text-ink">“{f.said}”<span className="text-muted block text-xs">{f.id}, {LANG[f.language]}</span></p>
+            <p>{f.meant}</p>
+            <p className="text-bad">{f.did}<span className="text-muted block text-xs">{f.caught_by_model ? 'With Gemini it was right' : 'Gemini did not prevent it'}</span></p>
+          </li>
+        ))}</ul>
+      </Panel>
     </div>
   )
 }
@@ -264,7 +314,7 @@ function DrillView() {
   )
 }
 
-type Tab = 'results' | 'compare' | 'try' | 'pilot' | 'drill'
+type Tab = 'results' | 'unseen' | 'compare' | 'try' | 'pilot' | 'drill'
 
 export default function Lab() {
   const queries = useQueryClient()
@@ -296,9 +346,9 @@ export default function Lab() {
           </>
         )}
       </PageHead>
-      <div className="bg-card border-line border-b px-4 sm:px-6"><Tabs<Tab> label="Agent Lab" value={tab} onChange={(t) => setParams(t === 'results' ? {} : { tab: t }, { replace: true })} items={[{ key: 'results', label: 'Results' }, { key: 'compare', label: 'Compare versions' }, { key: 'pilot', label: 'Pilot replay' }, { key: 'try', label: 'Try a conversation' }, { key: 'drill', label: 'Incident drill' }]} /></div>
+      <div className="bg-card border-line border-b px-4 sm:px-6"><Tabs<Tab> label="Agent Lab" value={tab} onChange={(t) => setParams(t === 'results' ? {} : { tab: t }, { replace: true })} items={[{ key: 'results', label: 'Results' }, { key: 'unseen', label: 'Unseen conversations' }, { key: 'compare', label: 'Compare versions' }, { key: 'pilot', label: 'Pilot replay' }, { key: 'try', label: 'Try a conversation' }, { key: 'drill', label: 'Incident drill' }]} /></div>
       <div className="p-4 sm:p-6">
-        {error && !home ? <Failed error={error} retry={refetch} /> : isPending || !home ? <Skeleton className="h-96" /> : tab === 'compare' ? <Compare home={home} /> : tab === 'drill' ? <DrillView /> : tab === 'try' ? <Try home={home} /> : tab === 'pilot' ? <Pilot home={home} action={params.get('outcome') ?? ''} language={params.get('language') ?? ''} set={go} /> : !run ? <Empty title="No run yet">Run all cases to see how the agent does.</Empty> : <Results key={run.id} home={home} run={run} toPilot={(outcome, language) => setParams({ tab: 'pilot', outcome, language })} />}
+        {error && !home ? <Failed error={error} retry={refetch} /> : isPending || !home ? <Skeleton className="h-96" /> : tab === 'unseen' ? <UnseenView /> : tab === 'compare' ? <Compare home={home} /> : tab === 'drill' ? <DrillView /> : tab === 'try' ? <Try home={home} /> : tab === 'pilot' ? <Pilot home={home} action={params.get('outcome') ?? ''} language={params.get('language') ?? ''} set={go} /> : !run ? <Empty title="No run yet">Run all cases to see how the agent does.</Empty> : <Results key={run.id} home={home} run={run} toPilot={(outcome, language) => setParams({ tab: 'pilot', outcome, language })} />}
       </div>
     </>
   )
