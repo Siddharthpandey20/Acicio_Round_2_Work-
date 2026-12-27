@@ -678,6 +678,15 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         case["pending"] = None if turned_down else {k: v for k, v in pending.items() if k != "rto"} or None
         return _ask(case, WAITING, say("q_refused", lang))
 
+    asks = u.has("question", "call_first") and not u.has("yes", "no", "hesitate")
+    if (
+        case["state"] == CONFIRMING
+        and asks
+        and case["flags"].get("hand_to")
+        and set(u.intents) <= {"question", "wants", "call_first"}
+    ):
+        # "Can my watchman take it?" before the yes. The change is read back again right after the answer.
+        return [f"{say('wish_noted', lang)}\n\n{_summary(case)}"]
     if case["booking"] and set(u.intents) & {"for_courier", "call_first"} and not u.has("address", "reattempt", "refuse", "human"):  # fmt: skip
         cases.event(case, "agent", "understood", f"Wish for the courier, not promised: {_wishes(case)}")
         return [f"{say('wish_noted', lang)}\n\n{_booked_text(case)}"]
@@ -738,8 +747,9 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             time = (
                 {"slot": want["slot"]} if u.other_day and want.get("slot") else {}
             )  # "I meant Wednesday, not tomorrow"
-            case["pending"] = {**kept, "reattempt": {"date": u.date, **time}} if u.date else kept or None
-            if u.date:
+            day = u.date or (want.get("date") if u.not_slot and u.not_slot == want.get("slot") else None)
+            case["pending"] = {**kept, "reattempt": {"date": day, **time}} if day else kept or None
+            if day:  # "no, not the morning": the day stays
                 return _advance(case)
             return _ask(case, COLLECTING_SLOT, _when(case))
 

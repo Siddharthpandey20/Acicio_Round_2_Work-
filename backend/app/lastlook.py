@@ -77,11 +77,13 @@ _CLOCK = re.compile(r"(?<![\d:.])(1[0-2]|[1-9])(?:[:.][0-5]\d)?\s*([ap])\.?m(?![
 
 
 def clock_objects(chat: list[dict], slot: str) -> bool:
-    """They wrote "9 pm" and nothing about a morning, and the change is for the morning. Or the other way round."""
+    """They wrote "9 pm" and nothing about a morning, and the change is for the morning. Or any other half of the day."""
     said = " ".join(nlu.fold(x["said"]) for x in chat)
     hours = {(int(h) % 12) + (12 if half == "p" else 0) for h, half in _CLOCK.findall(said)}
     if not hours or nlu.SLOT_WORDS[slot].search(said):
         return False
+    if slot == "afternoon":
+        return min(hours) >= 17 or max(hours) < 10
     return min(hours) >= 16 if slot == "morning" else slot == "evening" and max(hours) < 12
 
 

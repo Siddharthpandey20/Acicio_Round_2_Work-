@@ -18,7 +18,7 @@ Each one can be repeated. The first eight fill 12 minutes, the rest answer quest
 | 6 | **A disputed attempt** · live | Demo: *main ghar par tha, koi aaya hi nahi*. Then Queue, Disputes | Both versions side by side, what is missing (call log, location, photo), a person decides. We never call the courier a liar |
 | 7 | **A person takes over** · live | Open a shipment, Take over, write, Hand back | The agent is silent meanwhile. The number is visible only while they have the conversation, and that is recorded |
 | 8 | **How good is it, honestly** | Agent Lab, Unseen conversations | See below. Spend the most time here |
-| 9 | **Pincode check** · live | Send an address with 999999 | The TMS says no, the agent asks for another. The sandbox accepts nearly every other pincode |
+| 9 | **Pincode check** · live | Send an address with 999999 | The TMS says no, the agent asks for another. The sandbox also refuses many real city pincodes: 411001, 400001, 110001 and 560001 are not serviceable, 411045, 400013, 560066 and 600042 are (asked on 27 December) |
 | 10 | **A new brand without code** | Playbooks: languages, tone, reminder, what the agent may change, when a person is asked. Preview, publish, roll back | The preview plays six conversations under the new rules. "By first name" changes the greeting |
 | 11 | **Shadow, assisted, automated** | FDE Studio, then Readiness report | More freedom needs passing checks. One button stops everything. Today: ready for shadow, not ready to run alone |
 | 12 | **Week one, and what it could prove** | Readiness report, "Proposed first week", and the [pilot plan](PILOT_PLAN.md) | Half the parcels stay on today's process. The difference is the impact. There is no number before that |

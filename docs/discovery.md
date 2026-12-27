@@ -45,7 +45,7 @@ The 300 conversations are templates, so our 300 of 300 is a regression test. Acc
 
 A booked re-attempt is not a rescue. The sandbox never reports a delivery, so the console shows booked re-attempts and calls the rescue rate "not measurable yet".
 
-**Desk minutes decide the cost.** On assumed inputs, messages and model cost about ₹3 per rescue and the desk brings it to ₹8. A 5-minute call to every silent customer makes it ₹61, so silent customers are a ranked list with a cut-off.
+**Desk minutes decide the cost.** On assumed inputs, messages and model cost about ₹3 per rescue and the desk brings it to ₹8. A 5-minute call to every silent customer makes it ₹61, so silent customers are a ranked list with a cut-off. The console shows a higher cost per change (about ₹12) in the demo, because there all 2,000 customers were messaged and only 37 have replied.
 
 ## Scope
 
