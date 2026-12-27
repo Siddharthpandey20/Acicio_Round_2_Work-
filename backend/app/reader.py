@@ -37,8 +37,13 @@ _DAYISH = re.compile(
     + "|".join(p.pattern for p in (*(p for _, p in nlu.DAY_WORDS), *nlu.WEEKDAYS, *nlu.MONTHS))
 )
 _TIMEISH = re.compile(
-    r"\d|early|late|after|before|office|work|school|lunch|dinner|breakfast|sun\b|sunset|jaldi|baad|pehle|khane|बाद|पहले|ऑफिस|பிறகு|முன்|வேலை|"
-    + "|".join(p.pattern for p in nlu.SLOT_WORDS.values())
+    r"\d|quarter|half|clock|noon|\bbaj|बज|மணி|early|late|after|before|office|work|school|lunch|dinner|breakfast|sun\b|sunset|jaldi|baad|pehle|khane|बाद|पहले|ऑफिस|பிறகு|முன்|வேலை|"
+    + "|".join(
+        (
+            *(p.pattern for p in nlu.SLOT_WORDS.values()),
+            rf"(?<![\w\u0900-\u0bff])(?!(?:ek|do|एक|दो|ஒரு)(?!\w))(?:{nlu._HOUR_WORD})(?![\w\u0900-\u0bff])",
+        )
+    )
 )
 
 

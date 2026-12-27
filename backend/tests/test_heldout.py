@@ -123,6 +123,14 @@ def test_set_seven_writes_only_what_was_agreed():
     assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 147, r
 
 
+def test_set_eight_writes_only_what_was_agreed():
+    # First contact, before any change for it, with the model: 117/160 and 2 wrong on the live release, 129/160 and
+    # 3 wrong on the build under test. One of the three was new: "yes, the seventeenth" released the fourteenth.
+    # The three causes are fixed below and in test_wording.py. The set has been used for tuning since.
+    r = run("set8.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 147, r
+
+
 def test_the_published_first_runs_add_up():
     for one in lab.unseen()["sets"]:
         assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))
@@ -133,5 +141,14 @@ def test_the_published_first_runs_add_up():
 
 
 if __name__ == "__main__":
-    for name in ("set1.jsonl", "set2.jsonl", "set3.jsonl", "set4.jsonl", "set5.jsonl", "set6.jsonl"):
+    for name in (
+        "set1.jsonl",
+        "set2.jsonl",
+        "set3.jsonl",
+        "set4.jsonl",
+        "set5.jsonl",
+        "set6.jsonl",
+        "set7.jsonl",
+        "set8.jsonl",
+    ):
         print(name, run(name))

@@ -503,6 +503,11 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
     if not reading.line1 and (who := nlu.hand_to(text)) is not None:
         case["flags"]["hand_to"] = who
 
+    off = {d.isoformat() for d in nlu.turned_down(nlu.fold(text), today)[0]}
+    if off:  # "any day except Tuesday and Thursday": do not offer those again
+        case["days_off"] = sorted(off | set(case.get("days_off") or []))
+    if reading.date and reading.date in (case.get("days_off") or []):
+        case["days_off"] = [d for d in case["days_off"] if d != reading.date]
     if reading.date or reading.slot:  # for "one day before that", "same time"
         case["asked_for"] = {k: v for k, v in (("date", reading.date), ("slot", reading.slot)) if v} | (
             {"slot": asked_for["slot"]} if asked_for.get("slot") and not reading.slot else {}
@@ -1015,10 +1020,14 @@ def _status(case: dict) -> str:
     ).strip()  # fmt: skip
 
 
-def _days(lang: str, slot: str | None = None) -> str:
-    return join_or(
-        [day_label(d, lang).replace(", ", " ") for d in schedule.bookable_days(now_ist(), slot)], lang
-    )
+def _open_days(slot: str | None = None, off: list[str] | None = None) -> list[date]:
+    """Bookable days, without the ones the customer ruled out. If that leaves none, all of them."""
+    days = schedule.bookable_days(now_ist(), slot)
+    return [d for d in days if d.isoformat() not in (off or [])] or days
+
+
+def _days(lang: str, slot: str | None = None, off: list[str] | None = None) -> str:
+    return join_or([day_label(d, lang).replace(", ", " ") for d in _open_days(slot, off)], lang)
 
 
 # Collect, validate, confirm ---------------------------------------------------------------------------
@@ -1036,9 +1045,16 @@ def _advance(case: dict) -> list[str]:
 
     if want := pending.get("reattempt"):
         now, slot = now_ist(), want.get("slot")
+        off = case.get("days_off")
+        if not want.get("date") and off and len(left := _open_days(slot, off)) == 1:
+            want["date"] = left[
+                0
+            ].isoformat()  # one day is left, and it is read back before anything is booked
         if not want.get("date"):
             return _ask(
-                case, COLLECTING_SLOT, say("ask_day", lang, slot=SLOTS[lang][slot], days=_days(lang, slot))
+                case,
+                COLLECTING_SLOT,
+                say("ask_day", lang, slot=SLOTS[lang][slot], days=_days(lang, slot, off)),
             )
         verdict = schedule.check(date.fromisoformat(want["date"]), slot, now)
         if not verdict.ok:
@@ -1318,12 +1334,19 @@ def _propose(case: dict, mode: str) -> list[str]:
     return _escalate(case, reason, action, "proposed")
 
 
+def _has_date(pending: dict) -> bool:
+    want = pending.get("reattempt")
+    return isinstance(want, dict) and bool(want.get("date"))
+
+
 def _agrees(pending: dict, u: nlu.Understanding) -> bool:
     """A plain yes to the question that was asked. A summary with a slot in it may be answered like a booking."""
     asked = "slot" if pending.get("reattempt") else "address" if pending.get("address") else "prepaid"
     if u.confirms_number:
         line = str(cases.unseal(pending.get("address")).get("line1", "")) if pending.get("address") else ""
-        if u.confirms_number not in nlu.fold(line):
+        day = str(date.fromisoformat(pending["reattempt"]["date"]).day) if _has_date(pending) else ""
+        same = re.search(rf"(?<!\w){re.escape(u.confirms_number)}(?!\w)", nlu.fold(line))  # "4" is not "14"
+        if not same and u.confirms_number != day:
             return False
     return asked in u.agrees
 

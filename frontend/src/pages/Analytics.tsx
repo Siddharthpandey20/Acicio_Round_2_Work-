@@ -80,8 +80,8 @@ export default function Analytics() {
   if (!d.total) return <>{head}<Empty title="Nothing to analyse yet">Numbers appear once shipments are read from the TMS.</Empty></>
   const c = d.cost
   const parts = [
-    { key: 'messages', label: `Messages, ${num(c.messages)} × ${inr(c.message_unit_inr)}`, how: 'price assumed', inr: c.message_inr },
-    { key: 'llm', label: `Language model, ${num(c.tokens[0] + c.tokens[1])} tokens`, how: 'tokens measured', inr: c.llm_inr },
+    { key: 'messages', label: `Messages, ${num(c.messages)} × ${inr(c.message_unit_inr)}`, how: 'assumed price', inr: c.message_inr },
+    { key: 'llm', label: c.tokens[0] ? `Language model, ${num(c.tokens[0] + c.tokens[1])} tokens` : 'Language model', how: 'measured', inr: c.llm_inr },
     { key: 'calls', label: `Phone calls, ${num(c.calls)}`, how: c.calls ? 'see the provider’s bill' : 'no provider connected', inr: c.calls ? null : 0 },
   ]
   return (

@@ -79,7 +79,7 @@ CLAIMS: dict[str, tuple[str, set[str] | None, re.Pattern]] = {
         {"ADDRESS_ISSUE"},
         _(
             r"\b(?:my\s+|the\s+|this\s+)?address\s+(?:is|was)\s+(?:given\s+)?(?:absolutely |completely |perfectly |already |totally )?(?:correct(?:ly)?|right|fine|complete|perfect|full|ok|okay)\b|nothing\s+(?:is\s+)?wrong\s+(?:with|in)\s+(?:my\s+|the\s+)?address|address\s+(?:me|mein)\s+(?:koi\s+)?galti\s+(?:nahi|nhi)|gave (?:the |my )?(?:full|correct|complete|right) address|same address\b.*\balways"
-            r"|(?:address|pata)\s+(?:to\s+|toh\s+|bilkul\s+|ekdu?a?m\s+)*(?:sahi|theek|thik|poora|pura)\s+(?:hai|h|tha|hi|diya)\b|(?:पता|एड्रेस)\s+(?:तो\s+|बिल्कुल\s+|एकदम\s+)*(?:सही|ठीक|पूरा)\s+(?:है|था|ही)|முகவரி\s+(?:\S+\s+)?(?:சரியா|சரி\s*தான்)|address\s+correct\s+(?:dhan|than)"
+            r"|(?:address|pata)\s+(?:to\s+|toh\s+|bilkul\s+|ekdu?a?m\s+)*(?:sahi|theek|thik|poora|pura)\s+(?:hai|h|tha|hi|diya)\b|(?:address|pata|ghar)\s+(?:to\s+|toh\s+)?(?:sahi|theek|thik)\s+(?:hi\s+)?(?:likha|diya|dala)\b|(?:पता|एड्रेस|घर)\s+(?:तो\s+)?(?:सही|ठीक)\s+(?:ही\s+)?(?:लिखा|दिया|डाला)|(?:पता|एड्रेस)\s+(?:तो\s+|बिल्कुल\s+|एकदम\s+)*(?:सही|ठीक|पूरा)\s+(?:है|था|ही)|முகவரி\s+(?:\S+\s+)?(?:சரியா|சரி\s*தான்)|address\s+correct\s+(?:dhan|than)"
         ),
     ),
 }

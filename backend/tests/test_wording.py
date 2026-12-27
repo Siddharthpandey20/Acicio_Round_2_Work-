@@ -210,3 +210,112 @@ def test_cannot_pay_online_is_not_a_wish_to(text):
 def test_when_they_arrive_or_pray_is_not_the_delivery_time(text, day, slot):
     u = nlu.understand(text, MONDAY)
     assert (u.date, u.slot) == (f"2026-12-{day}", slot) and not u.has_address
+
+
+# Root causes from unseen set 8. The sentences are new; the kinds of mistake are the ones found.
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["ஆமா பதினஞ்சு தான்", "haan pandrah ko", "yes the fifteenth", "yes fifteen it is", "हां सोलह को", "ஆமா பதினாறு", "yes five o clock"],
+)  # fmt: skip
+def test_a_number_in_words_is_never_a_yes_to_another_day(monkeypatch, text):
+    out = read_yes(monkeypatch, text, reading(["yes"]))
+    assert not out.agrees or out.date or out.slot
+
+
+@pytest.mark.parametrize(
+    "text, day, slot",
+    [
+        ("இன்னைக்கு 14 தானே? அப்போ ரெண்டு நாள் கழிச்சு காலைல", 16, "morning"),
+        ("aaj 14 hai na? to parso shaam ko", 16, "evening"),
+        ("kal subah das-gyarah baje", 15, "morning"),
+        ("नौ-दस बजे कल", 15, "morning"),
+        ("कल चार के बाद वाला", 15, "evening"),
+        ("काल्ह साँझ के", 15, "evening"),
+        ("परसों भोरे", 16, "morning"),
+        ("நாளைக்கு வெள்ளனவே", 15, "morning"),
+        ("naalaiku 4 ku mela", 15, "evening"),
+        ("kal 12 baje se pehle", 15, "morning"),
+        ("Tomorrow, but not morning and not evening", 15, "afternoon"),
+        ("கலைல 10 மனிக்கு நாளைகு", 15, "morning"),
+        ("aaj aur kal chhod ke, budh ko dopahar me", 16, "afternoon"),
+    ],
+)
+def test_times_as_people_say_them(text, day, slot):
+    u = nlu.understand(text, MONDAY)
+    assert (u.date, u.slot) == (f"2026-12-{day}", slot) and not u.has_address
+
+
+@pytest.mark.parametrize(
+    "text", ["विहान जी के यहाँ से", "मेरी दुकान नौ नंबर गली में है", "do dost aayenge", "ek kaam karo"]
+)
+def test_ordinary_words_are_not_times(text):
+    u = nlu.understand(text, MONDAY)
+    assert u.date is None and not (u.slot and "विहान" not in text)
+
+
+@pytest.mark.parametrize(
+    "text, swap",
+    [
+        ("arre 21/3 nahi, 12/3", ("12/3", "21/3")),
+        ("not 21/3, it's 12/3", ("12/3", "21/3")),
+        ("15/12 nahi, 16/12", None),  # two delivery days
+    ],
+)
+def test_a_corrected_house_number_with_a_slash(text, swap):
+    assert nlu.understand(text, MONDAY).swap == swap
+
+
+def test_a_house_number_is_not_a_landmark():
+    u = nlu.understand("எண் 27", MONDAY, "landmark")
+    assert u.landmark is None and "27" in u.line1
+    assert nlu.understand("லேண்ட்மார்க் எதுவும் கிடையாது", MONDAY, "landmark").no_landmark
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I don't want to hear from you guys again",
+        "mera number apni list se hata do",
+        "मेरा नंबर अपने सिस्टम से हटा दीजिए",
+    ],
+)
+def test_never_contact_me_again_in_other_words(text):
+    assert nlu.understand(text, MONDAY).has("opt_out")
+
+
+@pytest.mark.parametrize("text", ["I want to hear from the delivery boy", "mera number list me galat hai"])
+def test_these_are_not_opt_outs(text):
+    assert not nlu.understand(text, MONDAY).has("opt_out")
+
+
+def test_days_ruled_out_are_not_offered_again():
+    out = lab.simulate(["morning, but not on Tuesday"], "CUSTOMER_NOT_REACHABLE", "en", serves_all=True)
+    asked = " ".join(out["replies"][-1])
+    assert "Wednesday" in asked and "Tuesday" not in asked
+
+
+def test_the_one_day_left_is_read_back_before_it_is_booked():
+    first = "any day except Tuesday and Thursday, and I can't do today. mornings only"
+    assert lab.simulate([first], "CUSTOMER_NOT_REACHABLE", "en", serves_all=True)["writes"] == []
+    out = lab.simulate([first, "yes"], "CUSTOMER_NOT_REACHABLE", "en", serves_all=True)
+    assert out["shipment"]["reattempts"][0]["date"] == "2026-12-16"
+
+
+@pytest.mark.parametrize("text", ["yes 16", "aama 16", "haan 16"])
+def test_yes_with_another_date_does_not_book_the_first(text):
+    out = lab.simulate(["today evening", text], "CUSTOMER_NOT_REACHABLE", "en", serves_all=True)
+    assert out["shipment"]["reattempts"] == []
+
+
+def test_yes_with_the_same_date_books_it():
+    out = lab.simulate(["today evening", "yes 14"], "CUSTOMER_NOT_REACHABLE", "en", serves_all=True)
+    assert out["shipment"]["reattempts"][0]["date"] == "2026-12-14"
+
+
+@pytest.mark.parametrize("answer, saved", [("yes 14", True), ("yes 4", False)])
+def test_a_number_confirms_only_the_whole_house_number(answer, saved):
+    turns = ["14 MG Road, near the temple, 560038", answer]
+    out = lab.simulate(turns, "ADDRESS_ISSUE", "en", serves_all=True)
+    assert ("address" in out["writes"]) is saved
