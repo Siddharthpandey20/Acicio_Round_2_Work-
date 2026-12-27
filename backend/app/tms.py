@@ -314,9 +314,6 @@ class TMSClient:
             "POST", f"/v1/shipments/{awb}/{WRITE_PATHS[kind]}", json=payload, idempotency_key=idempotency_key
         )
 
-    def register_webhook(self, url: str, idempotency_key: str) -> TMSResult:
-        return self._request("POST", "/v1/webhooks", json={"url": url}, idempotency_key=idempotency_key)
-
 
 WRITE_PATHS = {
     "reattempt": "reattempt",

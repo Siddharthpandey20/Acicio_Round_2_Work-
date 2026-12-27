@@ -106,7 +106,7 @@ def test_slot_buttons_send_text_the_agent_understands(ready):
         hint = ready.get(f"/api/chat/{case['conversation_id']}").json()["hint"]
         day = hint["days"][1]
         for slot in day["slots"]:
-            u = nlu.understand(f"{day['label']}, {slot['label']}", cases.today_ist())
+            u = nlu.understand(f"{day['label']}, {slot['label']}", clock.now_ist().date())
             assert (u.date, u.slot) == (day["date"], slot["key"])
 
 

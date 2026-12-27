@@ -1,4 +1,4 @@
-import type { Decision, EvalReport, Lang, Overview, Slot } from './api'
+import type { Decision, Lang, Overview, Slot } from './api'
 
 export type Mode = 'shadow' | 'assisted' | 'automated'
 export type Verdict = 'customer_supported' | 'courier_supported' | 'not_established'
@@ -199,7 +199,6 @@ export interface Ready {
   missing: Record<'shadow' | 'alone', string[]>
   gates: { key: string; for: 'shadow' | 'alone'; label: string; ok: boolean; detail: string }[]
 }
-export type { EvalReport }
 
 export const MODE: Record<Mode, { label: string; text: string }> = {
   shadow: { label: 'Shadow', text: 'The agent talks and recommends. Nothing it decides reaches the TMS.' },
@@ -209,9 +208,6 @@ export const MODE: Record<Mode, { label: string; text: string }> = {
 /** This deployment lets the agent run alone although the gates for that are not met. */
 export const aheadOfProof = (d: Readiness) => d.rollout.mode === 'automated' && d.verdict.ready_for !== 'alone'
 export const SANDBOX = 'Sandbox demo. A client starts in Shadow.'
-export const PROPOSAL: Record<Proposal['status'], string> = {
-  open: 'Waiting for a decision', approved: 'Approved and sent', rejected: 'Rejected', agreed: 'Desk agreed', disagreed: 'Desk disagreed', superseded: 'Withdrawn',
-}
 export const VERDICT: Record<Verdict, string> = {
   customer_supported: 'The evidence supports the customer', courier_supported: "The evidence supports the courier's reason", not_established: 'Cannot be established from the evidence',
 }

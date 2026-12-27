@@ -17,13 +17,12 @@ import hmac
 import logging
 import re
 import secrets
-from datetime import timedelta
 from xml.sax.saxutils import escape, quoteattr
 
 import httpx
 
 from . import cases, engine, rollout, throttle, tms
-from .clock import iso, now_ist, parse_iso, utcnow
+from .clock import iso, now_ist
 from .config import log_failure, settings
 from .copy import say
 from .store import get_store, lock
@@ -480,11 +479,6 @@ def after_silence(awb: str) -> bool:
     except Exception:
         log_failure(log, "could not place a call")
         return False
-
-
-def close_stale(call: dict) -> None:
-    if call["status"] not in ENDED and utcnow() - parse_iso(call["at"]) > timedelta(minutes=15):
-        finish(call["id"], "unknown")
 
 
 # Twilio ----------------------------------------------------------------------------------------------------------

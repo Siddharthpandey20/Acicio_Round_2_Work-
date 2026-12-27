@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { REASON, day, num, type Tone } from './labels'
-import { cx, toneFill } from './ui'
+import { cx } from './ui'
 
 const FILL: Record<Tone | 'ink' | 'soft', string> = { neutral: 'bg-line-2', info: 'bg-info-mark', ok: 'bg-ok-mark', warn: 'bg-warn-mark', bad: 'bg-bad-mark', ink: 'bg-ink-3', soft: 'bg-line' }
 export type Fill = keyof typeof FILL
@@ -177,8 +177,6 @@ export function Funnel({ total, contacted, replied, after }: { total: Step; cont
     </>
   )
 }
-
-export const Dot = ({ tone }: { tone: Tone }) => <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', toneFill(tone))} />
 
 /** Attempts by hour of the day. The night hours are marked. */
 export function Hours({ hours }: { hours: number[] }) {

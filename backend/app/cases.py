@@ -488,7 +488,3 @@ def dispute_open(case: dict) -> bool:
 
 def _span(minutes: int) -> str:
     return f"{minutes} min" if minutes < 90 else f"{minutes // 60} h"
-
-
-def today_ist():
-    return now_ist().date()
