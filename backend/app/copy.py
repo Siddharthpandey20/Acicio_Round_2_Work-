@@ -411,6 +411,12 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Yahan discount ya refund nahi diya ja sakta.",
         "ta": "இங்கே தள்ளுபடியோ பணத்தைத் திருப்பித் தருவதோ இயலாது.",
     },
+    "charge": {
+        "en": "I have no extra charge on record for another attempt{pay}.",
+        "hi": "दोबारा डिलीवरी के लिए मेरे रिकॉर्ड में कोई अतिरिक्त शुल्क नहीं है{pay}।",
+        "hinglish": "Dobara delivery ke liye mere record mein koi extra charge nahi hai{pay}.",
+        "ta": "மீண்டும் டெலிவரி செய்ய கூடுதல் கட்டணம் எதுவும் என் பதிவில் இல்லை{pay}.",
+    },
     "exchange": {
         "en": "An exchange is handled by the seller, so I cannot arrange it here. I can deliver this parcel or return it. {question}",
         "hi": "एक्सचेंज विक्रेता करता है, इसलिए मैं यहाँ से नहीं कर सकता। मैं यह पार्सल डिलीवर करवा सकता हूँ या वापस भेज सकता हूँ। {question}",

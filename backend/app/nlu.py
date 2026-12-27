@@ -1458,6 +1458,12 @@ AMOUNT = rx(
     r"(?:what|whats|what's)\s+(?:is\s+)?(?:the\s+|my\s+)?(?:total\s+|cod\s+|exact\s+|final\s+|bill\s+)?(?:amount|bill|cost)",
     "how much", "what amount", "total amount", "price", "kitna", "kitne", "kitni", "कितना", "कितने", "कितनी", "எவ்வளவு", "evlo", "evvalavu",
 )  # fmt: skip
+_FEE = r"(?:charges?|chages?|fees?|paisa|paise|pais[ae]|money|cost|amount|पैसे|पैसा|चार्ज|शुल्क|பணம்|காசு|kaasu|kasu|panam|சார்ஜ்|கட்டணம்)"
+CHARGE = re.compile(  # does another attempt cost anything? A fact, not a request for money off
+    rf"(?i)(?:extra|additional|any|more|alag|aur|double|dobara|phir|re-?delivery|delivery|अलग|एक्स्ट्रा|और|फिर|डिलीवरी|கூடுதல்|எக்ஸ்ட்ரா|தனியா|டெலிவரி)\s+(?:(?:se|for|delivery|redelivery|ka|का|से|koi|कोई|ku|க்கு)\s+)*{_FEE}"
+    rf"|(?:is|will|would) (?:it|this|that|redelivery|the (?:next|second|new) (?:attempt|delivery))(?: be)? (?:free|chargeable|charged)|free (?:hai|है) (?:kya|na|क्या|ना)|(?:do|will) (?:you|they|i) (?:charge|have to pay (?:extra|again|more))"
+    rf"|(?:charges?|चार्ज|சார்ஜ்) (?:lag\w*|hog\w*|hai|लग\w*|होग\w*|iruk\w*|varum\w*|இருக்\w*|வரும\w*|ஆகு\w*)"
+)
 IDENTITY = rx(
     "who are you", "who is this", r"why\s+(?:are you|you)\s+(?:messag|text|contact)\w*", "how did you get my number", "are you a bot", "are you a robot", "is this a scam", "is this real", "fraud", "genuine", "kaun ho", "aap kaun", "kaun bol", "bot ho",
     "நீங்க யாரு", "நீங்கள் யாரு", "யாரு நீங்க", "யாரு பேசு", "aap kon", "kon ho",
@@ -1744,6 +1750,10 @@ def understand(
         if name not in found and pattern.search(scan):
             found.append(name)
     _resolve_overlaps(u, scan)
+    if CHARGE.search(folded) and not u.has("no_cash", "paid_claim"):
+        found += [n for n in ("charge", "amount") if n not in found]
+        if not re.search(r"discount|refund|cashback|coupon|compens|\d\s*%", folded):
+            found[:] = [n for n in found if n != "promise"]
 
     if expecting == "landmark" and not u.has_address:
         if BARE_NO.search(folded):

@@ -768,14 +768,12 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
                 return _booked_again(case, slot_info)
             _merge(case, reattempt={**((case["pending"] or {}).get("reattempt") or {}), **slot_info})
         case["unclear_count"] = 0
-        if u.has("promise"):  # "if I pay online, do I get a discount?"
-            cases.event(case, "agent", "guardrail", "No discount or refund offered", ok=True)
+        if u.has("promise", "charge"):  # "if I pay online, do I get a discount?"
+            answer = _charge(case) if u.has("charge") else say("no_offer", lang)
+            if u.has("promise"):
+                cases.event(case, "agent", "guardrail", "No discount or refund offered", ok=True)
             first, *rest = _advance(case)
-            return (
-                [say("no_offer", lang) + "\n\n" + first.strip(), *rest]
-                if isinstance(first, str)
-                else [first, *rest]
-            )
+            return [answer + "\n\n" + first.strip(), *rest] if isinstance(first, str) else [first, *rest]
         return _advance(case)
 
     if (
@@ -788,6 +786,9 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         return _ask(case, WAITING, say("q_cod", lang))
     if u.has("change_address"):
         return _ask(case, COLLECTING_ADDRESS, say("ask_address", lang))
+    if u.has("charge"):
+        rest = _booked_text(case) if case["booking"] else _aside(case)
+        return [(_charge(case) + "\n\n" + rest.strip()).strip()]
     if u.has("promise"):
         cases.event(case, "agent", "guardrail", "No discount or refund offered", ok=True)
         if (
@@ -1034,11 +1035,19 @@ def _stop_in_tms(case: dict, background: bool = False) -> None:
     case["flags"]["stop_unsent"] = held
 
 
+def _to_pay(case: dict) -> str:
+    to_pay = case["payment_mode"] == "COD" and case["amount"]
+    return PAY[case["language"]].format(amount=case["amount"]) if to_pay else ""
+
+
+def _charge(case: dict) -> str:
+    return say("charge", case["language"], pay=_to_pay(case))
+
+
 def _status(case: dict) -> str:
     lang = case["language"]
     question = _booked_text(case) if case["booking"] else _aside(case)
-    to_pay = case["payment_mode"] == "COD" and case["amount"]
-    pay = PAY[lang].format(amount=case["amount"]) if to_pay else ""
+    pay = _to_pay(case)
     return say(
         "status", lang, brand=case["brand"], item=case["item"], pay=pay, question=question
     ).strip()  # fmt: skip

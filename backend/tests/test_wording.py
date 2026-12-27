@@ -423,3 +423,29 @@ def test_an_address_is_read_whole_and_nothing_else_with_it(house, street, end, w
     assert (u.line1, u.landmark, u.pincode) == (f"{house}, {street}", "SBI ATM", "560038")
     assert (u.date, u.slot) == when
     assert street.split()[0] not in nlu.redact(text, u=u)
+
+
+@pytest.mark.parametrize(
+    "language, first, ask, yes",
+    [
+        ("en", "tomorrow evening", "is it free of charge?", "yes"),
+        ("en", "tomorrow evening", "any extra charge for redelivery", "yes"),
+        ("hinglish", "kal shaam", "extra paise lagenge kya?", "haan"),
+        ("hi", "कल शाम", "दोबारा डिलीवरी का चार्ज लगेगा क्या?", "हाँ"),
+        ("ta", "நாளைக்கு சாயங்காலம்", "extra charge irukka?", "aama"),
+    ],
+)
+def test_a_question_about_charges_gets_an_answer(language, first, ask, yes):
+    out = lab.simulate([first, ask, yes], "CUSTOMER_NOT_REACHABLE", language, serves_all=True)
+    said = out["replies"][2][0]
+    assert any(
+        w in said for w in ("no extra charge", "extra charge nahi", "अतिरिक्त शुल्क नहीं", "கூடுதல் கட்டணம் எதுவும்")
+    )
+    assert "15" in said and out["writes"] == ["reattempt"]
+
+
+@pytest.mark.parametrize(
+    "text", ["extra discount do toh lunga", "give me my money back", "I have no cash", "aur paise nahi hai"]
+)
+def test_wanting_money_is_not_a_question_about_charges(text):
+    assert not nlu.understand(text, MONDAY).has("charge")
