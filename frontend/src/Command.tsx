@@ -22,7 +22,8 @@ const GO: { label: string; hint: string; to: string }[] = [
   { label: 'Incident drill', hint: 'Agent Lab', to: '/lab?tab=drill' },
   { label: 'Try a conversation', hint: 'Agent Lab', to: '/lab?tab=try' },
   { label: 'Playbooks', hint: 'Page', to: '/playbooks' },
-  { label: 'Rollout and emergency stop', hint: 'FDE Studio', to: '/studio' },
+  { label: 'Emergency stop', hint: 'FDE Studio', to: '/studio#rollout' },
+  { label: 'Rollout', hint: 'FDE Studio', to: '/studio' },
   { label: 'Readiness report', hint: 'FDE Studio', to: '/studio/report' },
 ]
 
@@ -37,7 +38,7 @@ export function Command({ onClose }: { onClose: () => void }) {
   useEffect(() => { const t = setTimeout(() => setQ(text.trim()), 180); return () => clearTimeout(t) }, [text])
   const { data } = useQuery({ queryKey: ['find', q], queryFn: () => api<QueuePage>(`/ops/shipments?${new URLSearchParams({ view: 'all', scope: 'all', per_page: '6', q })}`), enabled: q.length > 1 })
   const found = q.length > 1 ? (data?.rows ?? []).slice(0, 6) : []
-  const pages = GO.filter((g) => `${g.label} ${g.hint}`.toLowerCase().includes(text.trim().toLowerCase())).slice(0, text ? 5 : 16)
+  const pages = GO.filter((g) => `${g.label} ${g.hint}`.toLowerCase().includes(text.trim().toLowerCase())).slice(0, text ? 5 : 17)
   const items = [
     ...found.map((r) => ({ key: r.awb, to: `/shipments/${r.awb}`, body: <><Package size={15} className="text-muted shrink-0" aria-hidden="true" /><span className="text-ink font-mono text-sm">{r.awb}</span><span className="text-muted min-w-0 flex-1 truncate text-sm">{r.name_masked}, {r.city} · {REASON[r.reason]}</span><span className="text-sm max-sm:hidden"><StateOf r={r} /></span></> })),
     ...(found.length && data!.total > found.length ? [{ key: 'all', to: `/queue?${new URLSearchParams({ view: 'all', scope: 'all', q })}`, body: <span className="text-ink">All {data!.total.toLocaleString('en-IN')} matching shipments</span> }] : []),

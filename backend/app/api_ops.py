@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator
 
 from . import cases, engine, insight, intelligence, llm, metrics, playbooks, rollout, schedule, voice, worker
@@ -28,7 +28,14 @@ def _row(c: dict) -> dict:
         "next_reminder_at", "tms_status",
     )  # fmt: skip
     row = {k: c[k] for k in keep}
-    row.update(next_action=cases.next_step(c), priority=cases.priority(c), done=cases.is_done(c))
+    row.update(
+        status=cases.status(c),
+        next_action=cases.next_step(c),
+        priority=cases.priority(c),
+        done=cases.is_done(c),
+        waiting_since=cases.waiting_since(c),
+        dispute_open=cases.dispute_open(c),
+    )
     return row
 
 
@@ -46,45 +53,55 @@ def session(name: Desk):
 
 @router.get("/overview")
 def overview(scope: Literal["pilot", "eval", "demo", "all"] = "pilot"):
-    return metrics.overview(scope)
+    now = rollout.current()
+    stopped = {k: now[k] for k in ("by", "at", "note")} if now["paused"] else None
+    return {**metrics.overview(scope), "stopped": stopped}
+
+
+def _steps(c: dict) -> set[str]:
+    """What the step filter matches. A parcel nobody has answered for is "no reply yet", whatever we asked."""
+    now = cases.status(c)
+    return {now} if now == "no_reply" else {now, c["state"]}
 
 
 VIEWS = {
     "all": lambda c: True,
+    # Every shipment is in exactly one of these six, so they add up to "all".
+    **{t: (lambda c, t=t: cases.tab(c) == t) for t in dict.fromkeys(cases.TAB.values())},
+    # The rest are lists across the tabs.
     "open": lambda c: not cases.is_done(c),
-    "desk": lambda c: bool(c["needs_human"] or c["takeover"]),
-    "waiting": lambda c: c["state"] in cases.ACTIVE and not c["needs_human"] and not c["takeover"],
-    "resolved": lambda c: metrics.is_fixed(c),
     "contacted": lambda c: bool(c["contacted_at"]),
+    "changed": metrics.is_fixed,
     "booked": lambda c: "REATTEMPT_SCHEDULED" in c["outcomes"],
     "delivered": metrics.is_delivered,
-    "returned": lambda c: "RTO_CONFIRMED" in c["outcomes"],
-    "tms": lambda c: c["state"] == cases.ACTION_PENDING,
-    "closed": lambda c: c["state"] in (cases.CLOSED, cases.OPTED_OUT),
-    "disputed": lambda c: (c.get("dispute") or {}).get("status") == "open",
+    "disputed": cases.dispute_open,
     "approval": lambda c: (c.get("proposal") or {}).get("status") == "open",
 }
 
 
 @router.get("/shipments")
 def shipments(
-    view: str = "open",
+    name: Desk,
+    view: str = "",
     q: str = "",
     reason: str = "",
     language: str = "",
     brand: str = "",
     state: str = "",
     replied: bool | None = None,
+    owner: str = Query("", max_length=40, description="@me, @none or an operator's name"),
     scope: Literal["pilot", "eval", "demo", "all"] = "pilot",
-    sort: Literal["priority", "failed_oldest", "failed_newest", "activity", "amount"] = "priority",
+    sort: Literal["priority", "waiting", "failed_oldest", "failed_newest", "activity", "amount"] = "priority",
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=100),
 ):
-    pool = metrics.scoped(scope)
+    """Without a `view` the queue opens on the cases that need a person, or on the agent's when there are none."""
+    everything = metrics.scoped(scope)
+    whose = {"@me": name, "@none": None}.get(owner, owner)
     needle = q.strip().lower()
     pool = [
         c
-        for c in pool
+        for c in everything
         if (
             not needle
             or any(
@@ -95,14 +112,19 @@ def shipments(
         and (not reason or c["reason"] == reason)
         and (not language or c["language"] == language)
         and (not brand or c["brand"] == brand)
-        and (not state or c["state"] == state)
+        and (not state or bool(_steps(c) & set(state.split(","))))
         and (replied is None or bool(c["last_customer_at"]) == replied)
+        and (not owner or (c["takeover"] or {}).get("by") == whose)
     ]
     counts = {name: sum(map(test, pool)) for name, test in VIEWS.items()}
-    chosen = [c for c in pool if VIEWS.get(view, VIEWS["open"])(c)]
+    if view not in VIEWS:
+        view = "desk" if counts["desk"] else "waiting"
+    chosen = [c for c in pool if VIEWS[view](c)]
     if sort == "priority":
         chosen.sort(key=lambda c: c["attempted_at"] or "")
         chosen.sort(key=lambda c: -cases.priority(c)["score"])
+    elif sort == "waiting":
+        chosen.sort(key=lambda c: cases.waiting_since(c) or "~")  # nobody waiting comes last
     elif sort == "activity":
         chosen.sort(key=lambda c: c["last_customer_at"] or c["last_message_at"] or "", reverse=True)
     elif sort == "amount":
@@ -115,8 +137,10 @@ def shipments(
         "total": len(chosen),
         "page": page,
         "per_page": per_page,
+        "view": view,
         "counts": counts,
-        "brands": sorted({c["brand"] for c in metrics.scoped(scope)}),
+        "brands": sorted({c["brand"] for c in everything}),
+        "owners": sorted({c["takeover"]["by"] for c in everything if c["takeover"]}),
     }
 
 
@@ -124,13 +148,14 @@ def shipments(
 def shipment(awb: str):
     case = _load(awb)
     events, messages = cases.timeline(awb), cases.messages(case)
-    pending = dict(case["pending"] or {})
+    pending, on_file = dict(case["pending"] or {}), cases.private(case).get("address") or {}
     if pending.get("address"):
         draft = cases.unseal(pending["address"])
         pending["address"] = {k: draft.get(k) for k in ("line1", "landmark", "city", "pincode")}
     return {
         **_row(case),
-        "address": cases.private(case).get("address"),
+        "address": {k: v for k, v in on_file.items() if k in ("line1", "landmark", "city", "pincode")}
+        or None,
         "pending": pending or None,
         "messages": messages,
         "timeline": [e for e in events if e["type"] != "decision"],
@@ -139,6 +164,7 @@ def shipment(awb: str):
         "llm": {"calls": case["llm_calls"], "cost_inr": case["llm_cost_inr"]},
         "dispute": intelligence.dispute_row(case) if case.get("dispute") else None,
         "proposal": case.get("proposal"),
+        "pincode_check": insight.pincode_check(events),
         "calls": voice.calls(awb),
         "mode": rollout.mode_for(case),
         "opted_out": cases.opted_out(case),
@@ -170,8 +196,16 @@ class ActionPayload(BaseModel):
         return date.fromisoformat(v).isoformat() if v else v
 
 
+class TakeOver(BaseModel):
+    # The colleague who has it now, as the operator saw it. Without the name, nobody loses a case by surprise.
+    from_: str | None = Field(None, alias="from", max_length=40)
+
+
 class Release(BaseModel):
     ask: bool = False  # repeat the open question to the customer now
+    desk: bool = False  # leave it in the desk's queue for a colleague
+    handled: bool = False  # nobody has to answer the open request any more; the note says why
+    note: str = Field("", max_length=300)
 
 
 class OperatorAction(BaseModel):
@@ -195,16 +229,26 @@ def start(awb: str):
 
 
 @router.post("/shipments/{awb}/takeover")
-def takeover(awb: str, name: Desk):
+def takeover(awb: str, name: Desk, body: TakeOver | None = None):
     _load(awb)
-    _run(engine.take_over, awb, name)
+    _run(engine.take_over, awb, name, body and body.from_)
     return shipment(awb)
+
+
+@router.post("/shipments/{awb}/phone")
+def phone(awb: str, name: Desk, response: Response):
+    """The only answer of this API that holds a customer's number."""
+    _load(awb)
+    response.headers["Cache-Control"] = "no-store"
+    return {"phone": _run(engine.reveal_phone, awb, name)}
 
 
 @router.post("/shipments/{awb}/release")
 def release(awb: str, body: Release, name: Desk):
     _load(awb)
-    _run(engine.release, awb, name, body.ask)
+    if body.handled and len(body.note.strip()) < 3:
+        raise HTTPException(422, "Write a short note on how it was handled")
+    _run(engine.release, awb, name, body.ask, body.desk, body.note.strip() if body.handled else "")
     return shipment(awb)
 
 

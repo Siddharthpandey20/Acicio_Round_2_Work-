@@ -5,6 +5,8 @@ export type Lang = 'en' | 'hi' | 'hinglish' | 'ta'
 export type Slot = 'morning' | 'afternoon' | 'evening'
 export type Scope = 'pilot' | 'eval' | 'demo' | 'all'
 
+export type Standing = 'desk' | 'unconfirmed' | 'delivered' | 'booked' | 'returned' | 'opted_out' | 'closed' | 'changed' | 'new' | 'no_reply' | 'talking'
+
 export interface Row {
   awb: string
   conversation_id: string
@@ -24,10 +26,12 @@ export interface Row {
   language: Lang
   language_confirmed: boolean
   state: string
+  /** Where it stands. The same word decides the queue tab and every count. */
+  status: Standing
   outcomes: string[]
   booking: { date: string; slot: Slot } | null
-  takeover: { by: string; at: string } | null
-  needs_human: { reason: string; action: string; at: string } | null
+  takeover: { by: string; at: string; acted?: boolean } | null
+  needs_human: { reason: string; action: string; at: string; silent?: boolean } | null
   unread: number
   contacted_at: string | null
   last_customer_at: string | null
@@ -39,6 +43,9 @@ export interface Row {
   next_action: string
   priority: { score: number; level: 'high' | 'medium' | 'low' | 'none'; reasons: { points: number; text: string }[] }
   done: boolean
+  /** When the customer wrote the message nobody has answered. */
+  waiting_since: string | null
+  dispute_open: boolean
 }
 
 export interface Message {
@@ -123,6 +130,7 @@ export interface Shipment extends Row {
   dispute: Dispute | null
   proposal: Proposal | null
   mode: Mode | 'paused'
+  pincode_check: { pincode: string; serviceable: boolean; at: string } | null
 }
 
 export interface Breakdown {
@@ -138,6 +146,8 @@ export interface Breakdown {
 }
 
 export interface Overview {
+  /** Set while the emergency stop is on. */
+  stopped?: { by: string | null; at: string | null; note: string } | null
   total: number
   open: number
   not_contacted: number
@@ -145,12 +155,16 @@ export interface Overview {
   replied: number
   reply_rate: number | null
   waiting_reply: number
+  /** Slot booked and nothing left for the desk. */
   fixed: number
+  /** Every slot, address or payment change the TMS accepted. */
+  accepted: number
   fix_rate_of_contacted: number | null
   fix_rate_of_replied: number | null
   needs_human: number
   needs_human_after_reply: number
   pending_tms: number
+  disputes_open: number
   opted_out: number
   reattempts_booked: number
   delivered: number
@@ -189,8 +203,10 @@ export interface QueuePage {
   total: number
   page: number
   per_page: number
+  view: string
   counts: Record<string, number>
   brands: string[]
+  owners: string[]
 }
 
 export interface EvalReport {

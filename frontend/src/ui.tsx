@@ -117,7 +117,7 @@ export const Failed = ({ error, retry }: { error: Error; retry: () => void }) =>
   </div>
 )
 
-export function Tabs<T extends string>({ value, onChange, items, label, light }: { value: T; onChange: (v: T) => void; items: { key: T; label: string; count?: number; hot?: boolean }[]; label: string; light?: boolean }) {
+export function Tabs<T extends string>({ value, onChange, items, label, light }: { value: T; onChange: (v: T) => void; items: { key: T; label: string; count?: number; hot?: boolean; apart?: boolean }[]; label: string; light?: boolean }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const at = items.findIndex((i) => i.key === value)
   // A narrow row scrolls: keep the chosen tab in it, also when counts arrive or a side panel opens.
@@ -143,7 +143,7 @@ export function Tabs<T extends string>({ value, onChange, items, label, light }:
         <button
           key={it.key} ref={(el) => void (refs.current[i] = el)} role="tab" type="button" aria-selected={value === it.key} tabIndex={value === it.key ? 0 : -1}
           onKeyDown={(e) => move(e, i)} onClick={() => onChange(it.key)}
-          className={cx('flex h-10 shrink-0 items-center gap-1.5 border-b-[3px] pt-[3px] whitespace-nowrap -outline-offset-2 transition-colors', value === it.key ? 'text-ink border-sign font-semibold' : cx('hover:text-ink border-transparent', light ? 'text-body' : 'text-muted'))}
+          className={cx('flex h-10 shrink-0 items-center gap-1.5 border-b-[3px] pt-[3px] whitespace-nowrap -outline-offset-2 transition-colors', it.apart && 'relative ml-2 before:absolute before:top-3 before:-left-3 before:h-4 before:border-l before:border-line-2', value === it.key ? 'text-ink border-sign font-semibold' : cx('hover:text-ink border-transparent', light ? 'text-body' : 'text-muted'))}
         >
           {it.label}
           {it.count !== undefined && <span className={cx('rounded px-1 text-xs', it.hot && it.count > 0 ? 'bg-warn-soft text-warn font-semibold' : 'text-muted font-normal')}>{it.count.toLocaleString('en-IN')}</span>}

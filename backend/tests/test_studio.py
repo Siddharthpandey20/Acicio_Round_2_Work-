@@ -64,7 +64,7 @@ def test_every_shipment_is_in_exactly_one_ledger_line(pilot):
     book = pilot.get("/api/ops/intelligence").json()["ledger"]
     count = {x["key"]: x["count"] for x in book["lines"]}
     assert sum(count.values()) == book["total"] == 7
-    assert (count["awaiting"], count["returned"], count["stopped"], count["delivered"]) == (1, 1, 1, 0)
+    assert (count["booked"], count["returned"], count["stopped"], count["delivered"]) == (1, 1, 1, 0)
     assert book["unresolved"] == {"count": 4, "return_cost": [600, 800]}
 
 
@@ -76,7 +76,7 @@ def test_a_booking_is_not_a_delivery_until_the_tms_says_so(pilot):
     case["tms_status"] = "delivered"
     cases.save(case)
     book = intelligence.ledger(metrics.scoped("pilot"))
-    assert book["delivered"] == 1 and next(x for x in book["lines"] if x["key"] == "awaiting")["count"] == 0
+    assert book["delivered"] == 1 and next(x for x in book["lines"] if x["key"] == "booked")["count"] == 0
 
 
 def test_insights_carry_records_denominator_limits_and_invent_nothing(pilot):

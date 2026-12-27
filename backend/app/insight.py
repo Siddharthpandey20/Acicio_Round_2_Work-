@@ -39,6 +39,19 @@ def decisions(case: dict, events: list[dict]) -> list[dict]:
     return turns[::-1]
 
 
+def pincode_check(events: list[dict]) -> dict | None:
+    """The latest answer the TMS gave about a pincode of this shipment. None means it was never asked."""
+    for e in reversed(events):
+        if (
+            e["type"] == "address_checked"
+            and e["actor"] == "tms"
+            and (pin := re.search(r"\d{6}", e["title"]))
+        ):
+            asked = e["data"].get("asked_at") or e["at"]
+            return {"pincode": pin[0], "serviceable": e["data"].get("ok") is True, "at": asked}
+    return None
+
+
 def receipts(case: dict, messages: list[dict]) -> list[dict]:
     """What was asked of the TMS and what it answered. Fields the TMS did not send stay empty."""
     out = []

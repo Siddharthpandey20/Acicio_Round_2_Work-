@@ -1,4 +1,4 @@
-import type { Lang, Slot } from './api'
+import type { Lang, Slot, Standing } from './api'
 
 export const REASON: Record<string, string> = {
   CUSTOMER_NOT_REACHABLE: 'Not reachable',
@@ -25,17 +25,25 @@ export const STATE: Record<string, { label: string; tone: Tone }> = {
   CLOSED: { label: 'Closed', tone: 'neutral' },
 }
 
+/** The shared status of a shipment. While the agent is talking, the step of the conversation says more. */
+export const STANDING: Record<Exclude<Standing, 'talking'>, { label: string; tone: Tone }> = {
+  desk: { label: 'Needs desk', tone: 'warn' },
+  unconfirmed: { label: 'TMS not confirmed', tone: 'warn' },
+  delivered: { label: 'Delivered', tone: 'ok' },
+  booked: { label: 'Resolved', tone: 'ok' },
+  changed: { label: 'Changed, no slot yet', tone: 'info' },
+  returned: { label: 'Returning', tone: 'bad' },
+  new: { label: 'Not contacted', tone: 'neutral' },
+  no_reply: { label: 'No reply yet', tone: 'neutral' },
+  opted_out: { label: 'Opted out', tone: 'neutral' },
+  closed: { label: 'Closed', tone: 'neutral' },
+}
+
 export const OUTCOME: Record<string, { label: string; tone: Tone }> = {
   REATTEMPT_SCHEDULED: { label: 'Re-attempt booked', tone: 'ok' },
   ADDRESS_UPDATED: { label: 'Address updated', tone: 'ok' },
   PREPAID_REQUESTED: { label: 'Switched to prepaid', tone: 'ok' },
   RTO_CONFIRMED: { label: 'Return confirmed', tone: 'bad' },
-  WITH_DESK: { label: 'With the desk', tone: 'warn' },
-  AWAITING_REPLY: { label: 'No reply yet', tone: 'neutral' },
-  IN_PROGRESS: { label: 'In conversation', tone: 'info' },
-  NOT_CONTACTED: { label: 'Not contacted', tone: 'neutral' },
-  OPTED_OUT: { label: 'Opted out', tone: 'neutral' },
-  CLOSED_NO_ACTION: { label: 'Closed, no change', tone: 'neutral' },
 }
 
 export const LANG: Record<Lang, string> = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish', ta: 'Tamil' }
@@ -59,7 +67,7 @@ export const INTENT: Record<string, string> = {
   maybe_stop: 'may want no messages', torn: 'keep or return is unclear',
 }
 export const TMS_STATUS: Record<string, string> = {
-  NDR: 'NDR open', REATTEMPT_SCHEDULED: 'Re-attempt scheduled', RTO_CONFIRMED: 'Return confirmed', DELIVERED: 'Delivered',
+  NDR: 'NDR open', CLOSED: 'NDR closed', REATTEMPT_SCHEDULED: 'Re-attempt booked', RTO_CONFIRMED: 'Return confirmed', DELIVERED: 'Delivered',
 }
 export const MODEL_STATUS: Record<string, string> = {
   timeout: 'took too long', rate_limited: 'was over its rate limit', unavailable: 'was not available', refused_key: 'refused the key', invalid: 'gave an answer that failed validation', paused: 'is paused after failures',
@@ -91,5 +99,7 @@ const IST = { timeZone: 'Asia/Kolkata' } as const
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { ...IST, hour: 'numeric', minute: '2-digit' })
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { ...IST, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+/** With seconds, for a hover: a whole conversation can fit in one minute. */
+export const exact = (iso: string) => new Date(iso).toLocaleString('en-IN', { ...IST, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' })
 export const day = (d: string) =>
   new Date(`${d}T12:00:00+05:30`).toLocaleDateString('en-IN', { ...IST, weekday: 'short', day: 'numeric', month: 'short' })
