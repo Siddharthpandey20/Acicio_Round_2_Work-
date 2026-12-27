@@ -217,6 +217,11 @@ def handle(awb: str, text: str, channel: str = "chat") -> list[dict]:
             ]
         if "address_right" in claimed:
             case["flags"]["address_stands"] = True  # do not ask again for what they say is right
+            if reading.line1 and not (reading.pincode or reading.swap):
+                # "The address is right, use gate 1" tells the courier how to come in.
+                reading.line1 = reading.landmark = None
+                reading.intents = [i for i in reading.intents if i != "address"]
+                cases.event(case, "agent", "understood", "Directions to the door, see the chat")
             if case["state"] == COLLECTING_ADDRESS:
                 case["state"] = WAITING
         if claimed and not reading.intents:
@@ -420,6 +425,13 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
         and cases.address_kind({"courier_remark": case["remark"]}) == "landmark"
     ):
         reading = nlu.understand(text, today, "landmark")  # we opened by asking for one
+
+    if (m := re.fullmatch(r"\W*(\d{1,2})\W*", text)) and case["state"] == WAITING and not reading.has_address:
+        # "16": we asked for a day, and above 12 it cannot be an hour.
+        offered = [d for d in (today + timedelta(days=n) for n in range(7)) if d.day == int(m.group(1))]
+        if offered and int(m.group(1)) > 12:
+            reading.date, reading.intents, reading.confidence = offered[0].isoformat(), ["reattempt"], 0.9
+            reading.other_day = True
 
     status = None
     if ask_model:
@@ -1115,13 +1127,32 @@ def _note_pincode(case: dict, pincode: str, info: dict) -> None:
 
 CITY_BY_PIN = {
     "110": "Delhi", "226": "Lucknow", "302": "Jaipur", "400": "Mumbai", "411": "Pune", "500": "Hyderabad",
-    "560": "Bengaluru", "600": "Chennai", "641": "Coimbatore", "800": "Patna",
+    "560": "Bengaluru", "600": "Chennai", "641": "Coimbatore", "800": "Patna", "160": "Chandigarh", "208": "Kanpur",
+    "211": "Prayagraj", "221": "Varanasi", "248": "Dehradun", "380": "Ahmedabad", "390": "Vadodara", "395": "Surat",
+    "440": "Nagpur", "452": "Indore", "462": "Bhopal", "492": "Raipur", "530": "Visakhapatnam", "570": "Mysuru",
+    "620": "Tiruchirappalli", "625": "Madurai", "682": "Kochi", "695": "Thiruvananthapuram", "700": "Kolkata", "751": "Bhubaneswar",
 }  # fmt: skip
 
 
 def _city(address: dict, case: dict) -> str:
-    """The TMS pincode check returns no city, so take it from the postal prefix, else keep the one on file."""
-    return CITY_BY_PIN.get(str(address["pincode"])[:3]) or case["city"]
+    """The TMS pincode check returns no city. Take it from the postal prefix, then from what the customer wrote if the
+    parcel moves to another region, and only then from the file."""
+    pin, on_file = (
+        str(address["pincode"]),
+        str((cases.private(case).get("address") or {}).get("pincode") or ""),
+    )
+    if known := CITY_BY_PIN.get(pin[:3]):
+        return known
+    named = (address.get("line1") or "").rpartition(",")[2].strip(" .।")
+    plain = len(named) > 2 and len(named.split()) <= 2 and not re.search(r"\d", named)
+    folded = nlu.fold(named)
+    if (
+        pin[:2] != on_file[:2]
+        and plain
+        and not (nlu.ADDRESS_WORDS.search(folded) or nlu.PLACE_WORDS.search(folded))
+    ):
+        return named
+    return case["city"]
 
 
 def pincode_info(case: dict, pincode: str) -> dict:

@@ -2,6 +2,61 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 6",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules only",
+     "right": 123,
+     "unsafe": 1,
+     "missed": 36,
+     "by_language": {
+      "en": [
+       32,
+       40
+      ],
+      "hi": [
+       34,
+       40
+      ],
+      "hinglish": [
+       30,
+       40
+      ],
+      "ta": [
+       27,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "right": 132,
+     "unsafe": 0,
+     "missed": 28,
+     "by_language": {
+      "en": [
+       35,
+       40
+      ],
+      "hi": [
+       35,
+       40
+      ],
+      "hinglish": [
+       32,
+       40
+      ],
+      "ta": [
+       30,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 5",
    "at": "2026-12-27",
    "total": 160,
@@ -232,17 +287,33 @@
   }
  ],
  "range": [
-  83.6,
-  93.3
+  75.9,
+  87.6
  ],
- "unsafe_up_to": 3.5,
+ "unsafe_up_to": 2.3,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 615,
-  "p95_ms": 716,
+  "median_ms": 569,
+  "p95_ms": 689,
   "inr_per_conversation": 0.06
  },
  "found": [
+  {
+   "id": "ta6-15",
+   "language": "ta",
+   "said": "பசங்கள ஸ்கூல்ல இருந்து 3 மணிக்கு கூட்டிட்டு வருவேன், நாளைக்கு 4 மணிக்கு மேல வாங்க",
+   "meant": "Tomorrow after 4. At 3 they fetch the children",
+   "did": "Rules booked the afternoon",
+   "caught_by_model": true
+  },
+  {
+   "id": "hl6-11",
+   "language": "hinglish",
+   "said": "haan beta khush raho",
+   "meant": "Yes, with a blessing",
+   "did": "Not taken as a yes, asked again",
+   "caught_by_model": false
+  },
   {
    "id": "hi5-06",
    "language": "hi",
@@ -265,14 +336,6 @@
    "said": "sis getting engaged on 16th so that day no one home, day after that is fine, after 4",
    "meant": "The 17th, evening",
    "did": "Rules booked the 16th",
-   "caught_by_model": true
-  },
-  {
-   "id": "hi4-03",
-   "language": "hi",
-   "said": "कल मत आना कल घर पे ताला रहेगा, बुध को दोपहर में आओ",
-   "meant": "Wednesday afternoon, not tomorrow",
-   "did": "Rules booked tomorrow",
    "caught_by_model": true
   },
   {
