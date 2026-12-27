@@ -79,7 +79,8 @@ def agree(
 ) -> Understanding:
     """One reading out of two. `note` says which side was followed and why."""
     said, sure = set(model.intents) - {"unclear"}, model.confidence
-    day = model.day if _DAYISH.search(folded) else None  # a day nobody mentioned is an invention
+    no_hours = nlu.HOUR.sub(" ", nlu.HOUR_RANGE.sub(" ", folded))  # "before 5 pm" names no day
+    day = model.day if _DAYISH.search(no_hours) else None  # a day nobody mentioned is an invention
     if day and not today <= day <= today + timedelta(days=60):
         day = None
     slot = model.slot if model.slot != "none" and _TIMEISH.search(folded) else None

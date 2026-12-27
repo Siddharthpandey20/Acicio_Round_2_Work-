@@ -559,7 +559,9 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if u.has("torn"):
         if case["booking"]:
             return _booked_again(case, {"cancel": True})
-        case["pending"] = {k: v for k, v in pending.items() if k != "rto"} or None
+        # A no to the change we showed takes that change away, or it would come back with the next question.
+        turned_down = case["state"] == CONFIRMING
+        case["pending"] = None if turned_down else {k: v for k, v in pending.items() if k != "rto"} or None
         return _ask(case, WAITING, say("q_refused", lang))
 
     confirming = case["state"] == CONFIRMING

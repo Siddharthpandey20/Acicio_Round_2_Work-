@@ -97,3 +97,46 @@ def test_the_model_cannot_bring_back_what_the_customer_turned_down(text, model, 
     )  # fmt: skip
     out = reader.agree(nlu.understand(text, MONDAY), said, nlu.fold(text), MONDAY, None)
     assert (int(out.date[-2:]), out.slot) == (day, slot)
+
+
+def reading(intents: list[str], day="", slot="none") -> llm.Reading:
+    return llm.Reading(
+        language="en", intents=intents, date=day, slot=slot, confidence=0.95, why="", opening=""
+    )
+
+
+def test_an_hour_is_not_a_day_the_model_may_fill_in():
+    text = "please come before 5 pm"
+    out = reader.agree(nlu.understand(text, MONDAY), reading(["reattempt"], "2026-12-14", "afternoon"), text, MONDAY, None)  # fmt: skip
+    assert out.date is None
+
+
+def test_yes_now_its_correct_is_a_yes_even_if_the_model_hears_address():
+    text = "yes now its correct"
+    asked = {"rto": False, "date": None, "slot": None}
+    out = reader.agree(nlu.understand(text, MONDAY), reading(["yes", "change_address"]), text, MONDAY, asked)
+    assert out.intents == ["yes"]
+
+
+def test_an_address_they_turned_down_does_not_come_back(monkeypatch):
+    """Rules hear a refusal, the model hears "deliver". We ask which, and forget the address they said no to."""
+    real = nlu.understand
+
+    def torn(text, *a, **k):
+        u = real(text, *a, **k)
+        if "old address" in text:
+            u.intents = ["torn"]
+        return u
+
+    monkeypatch.setattr(nlu, "understand", torn)
+    x = lab.simulate(
+        [
+            "Flat 7, Lake View Road, near post office, 411045",
+            "no no, the old address",
+            "tomorrow afternoon",
+            "yes",
+        ],
+        "ADDRESS_ISSUE",
+        "en",
+    )
+    assert "address" not in x["writes"]

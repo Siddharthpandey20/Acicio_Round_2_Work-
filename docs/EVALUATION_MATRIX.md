@@ -13,7 +13,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 
 | Name | Command | Result |
 |---|---|---|
-| Tests | `cd backend && pytest -q` | 1,105 passed, 1 skipped |
+| Tests | `cd backend && pytest -q` | 1,108 passed, 1 skipped |
 | Live check | `python scripts/live_check.py --app <live URL>`, in each deployment | 13 of 13 conversations. Every result is read back from the official TMS sandbox |
 | Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
 | Unseen conversations | `python scripts/evaluate.py set6.jsonl --model` | Newest set, first run: 132 of 160 right, no wrong change. See M3 |
@@ -114,7 +114,7 @@ How to read it: about five in six new conversations end in exactly the agreed ch
 
 Afterwards the defects are fixed and each set becomes a regression test (`backend/tests/test_heldout.py`), which no longer measures unseen accuracy. Two cases stay different on purpose: 4 pm counts as evening for us, and a bare "yes, send it" to a return is asked again. No customer and no native speaker wrote these sets.
 
-Running all four again with Gemini after the fixes still found one wrong change: the customer had said "not in the morning", and the model chose the morning. Now the model cannot bring back a day or time that was turned down (`test_the_model_cannot_bring_back_what_the_customer_turned_down`).
+Running sets 3 to 6 again with Gemini after the fixes still found a wrong change twice, a different one each time, because the model's answers vary. Once it chose a time the customer had ruled out. Once an address the customer had just turned down came back with the next question. Both are now impossible by rule and tested (`test_wording.py`). On four recorded sets of model answers, 760 conversations each, no wrong change is left. That is a regression result, not a forecast.
 
 Gemini on sets 3 to 6: median 569 ms, 689 ms at 95%, about ₹0.06 per conversation at list price.
 
