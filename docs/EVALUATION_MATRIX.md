@@ -13,7 +13,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 
 | Name | Command | Result |
 |---|---|---|
-| Tests | `cd backend && pytest -q` | 1,723 passed, 1 skipped |
+| Tests | `cd backend && pytest -q` | 1,724 passed, 1 skipped |
 | Live check | `python scripts/live_check.py --app <live URL>`, in each deployment | 13 of 13 conversations. Every result is read back from the official TMS sandbox |
 | Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
 | Unseen conversations | `python scripts/evaluate.py set17.jsonl --model` | Newest set, first run: 112 of 120 right, no wrong change, 8 not finished. See M3 |

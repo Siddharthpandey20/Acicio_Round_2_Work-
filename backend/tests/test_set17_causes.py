@@ -53,3 +53,14 @@ def test_a_return_with_our_warning_in_their_words():
     assert play(["nahi chahiye, wapas bhej do", "haan pata hai wapas nahi aayega, bhej do wapas"])[0] == [
         "rto"
     ]
+
+
+def test_a_wish_to_pay_online_is_heard_while_the_time_is_still_open():
+    x = lab.simulate(
+        ["parso paise milenge", "online kar sakte ho kya", "shaam", "haan"],
+        "COD_NOT_READY",
+        "hinglish",
+        serves_all=True,
+    )
+    assert "Online payment ho sakta hai" in x["replies"][2][0] and "Kaunsa time" in x["replies"][2][0]
+    assert set(x["writes"]) == {"payment-mode", "reattempt"}

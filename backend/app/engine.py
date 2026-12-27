@@ -283,7 +283,8 @@ def handle(awb: str, text: str, channel: str = "chat") -> list[dict]:
                     case, "This brand's playbook leaves this reason to the desk", "Read the chat and reply"
                 )
             else:
-                replies = _not_in_circles(case, _polish(case, reading, _decide(case, reading), disputed))
+                replies = _online_noted(case, reading, _decide(case, reading))
+                replies = _not_in_circles(case, _polish(case, reading, replies, disputed))
         except Exception:
             # Whatever broke, the customer gets a person instead of silence.
             log_failure(log, "could not decide a reply")
@@ -957,6 +958,18 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
 
 
 _STOP = {"en": ".", "hi": "।", "hinglish": ".", "ta": "."}
+
+
+def _online_noted(case: dict, u: nlu.Understanding, replies: list) -> list:
+    """They asked to pay online while the time is still open. Say that it was heard; it is confirmed with the time."""
+    waits = (
+        case["state"] == COLLECTING_SLOT
+        and (case["pending"] or {}).get("prepaid")
+        and not case["needs_human"]
+    )
+    if waits and u.has("prepaid") and replies and isinstance(replies[0], str):
+        return [say("online_noted", case["language"]) + "\n\n" + replies[0].strip(), *replies[1:]]
+    return replies
 
 
 def _not_in_circles(case: dict, replies: list) -> list:
