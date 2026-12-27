@@ -18,7 +18,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 | Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
 | Unseen conversations | `python scripts/evaluate.py set17.jsonl --model` | Newest set, first run: 112 of 120 right, no wrong change, 8 not finished. See M3 |
 | Pilot replay | `python scripts/lab_run.py …` | 300 of 300, no double booking, no write without a key. Simulated TMS with 10% failed calls and 10% lost answers |
-| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 16 to 18 right depending on the run, rules alone 12. Median 0.6 to 0.7 s |
+| Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 16 to 18 right depending on the run, rules alone 12. Median 0.6 to 0.8 s |
 | Browser | Playwright on a local copy | Every page at 1440, 1280 and 390 wide: no sideways scrolling, no console errors |
 
 ## Summary
