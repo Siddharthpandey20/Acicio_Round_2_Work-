@@ -79,7 +79,7 @@ The pilot data holds names, phones and addresses, so it is not in this repositor
 
 | Command | What it proves | Last result |
 |---|---|---|
-| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 1,325 passed, 1 skipped |
+| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 1,326 passed, 1 skipped |
 | `python scripts/live_check.py` | 13 conversations through the evaluator API against the real TMS sandbox, checked in the TMS | 13 of 13 on the live URL with keys from each official sandbox address, 27 Dec 2026 |
 | `python scripts/run_eval.py --ndr … --conversations …` | All 300 pilot-pack conversations with 10% failed calls and 10% lost responses, on the local stand-in | 300 of 300, no double booking |
 | `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 16 to 18 right, 27 Dec 2026 |
