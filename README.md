@@ -1,102 +1,285 @@
-# Dellivery Rescue Desk
+<p align="center">
+  <img src="docs/img/banner.svg" alt="Dellivery Rescue Desk. A failed delivery is not a return yet." width="100%">
+</p>
 
-When a cash-on-delivery attempt fails, this agent writes to the customer in English, Hindi, Hinglish or Tamil, finds out what went wrong, gets a clear yes to one exact change, and writes it to Dellivery's TMS. The operations desk sees every conversation, why the agent did what it did, and can take over at any point.
+<p align="center">
+  <b>An agent that talks to customers after a failed cash-on-delivery attempt, agrees one exact change, and says "done" only when the courier's system has accepted it.</b>
+</p>
 
-![Landing page](docs/img/landing.webp)
+<p align="center">
+  <a href="https://github.com/Siddharthpandey20/Acicio_Round_2_Work-/actions/workflows/ci.yml"><img src="https://github.com/Siddharthpandey20/Acicio_Round_2_Work-/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/Siddharthpandey20/Acicio_Round_2_Work-/actions/workflows/deploy.yml"><img src="https://github.com/Siddharthpandey20/Acicio_Round_2_Work-/actions/workflows/deploy.yml/badge.svg?branch=main" alt="Deployment status"></a>
+</p>
 
-_Screenshots of the app running locally on a stand-in for the TMS, without a model key. Customer replies are invented demo replies. Names are masked by the app._
+<p align="center">
+  <a href="https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/demo"><b>Try the demo</b></a> ·
+  <a href="https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws">Live app</a> ·
+  <a href="ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/EVALUATION_MATRIX.md">Evidence</a> ·
+  <a href="#run-it-locally">Run it locally</a>
+</p>
+
+The demo needs no account. You play the customer on a test parcel in Dellivery's TMS sandbox and see every decision next to the chat. The operations desk is protected by a passcode.
+
+![The demo: a Hinglish chat on the left, the agent's decisions and the TMS result on the right](docs/img/demo.webp)
+
+<sub>Screenshots show the app running locally on a simulated TMS without a model key. Customer replies in them are invented.</sub>
+
+## The problem
+
+When a courier cannot hand over a cash-on-delivery parcel, the transport system (TMS) records a non-delivery report, an **NDR**. Forty people then call customers from a spreadsheet. By the client's own figures they reach about 35%, and each parcel that goes back costs the brand ₹150 to ₹200.
+
+Most failures need one small answer: a better time, a house number, another way to pay, or a clear no. Getting it is only half the job. The TMS allows 30 calls a minute, can fail *after* it has applied a change, and lets a second booking silently replace the first. A chatbot that says "booked!" too early makes things worse.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["<b>NDR event</b><br/>polled from the TMS,<br/>webhook as a hint"] --> B["<b>Agent</b><br/>opens in the<br/>customer's language"]
+    B --> C["<b>Conversation</b><br/>one question at a time,<br/>until one exact change<br/>gets a plain yes"]
+    C --> D["<b>TMS write-back</b><br/>stored key, retry,<br/>read-back"]
+    D --> E["<b>Customer hears<br/>the real result</b>"]
+    C -. "unclear, disputed<br/>or asks for a person" .-> F["<b>Operations desk</b><br/>queue, takeover,<br/>every decision explained"]
+    D -. "refused or<br/>unconfirmed" .-> F
+
+    classDef start fill:#FFD21F,stroke:#17191B,color:#17191B
+    classDef step fill:#17191B,stroke:#17191B,color:#FFFFFF
+    classDef good fill:#1E9E6A,stroke:#1E9E6A,color:#FFFFFF
+    classDef desk fill:#E8711A,stroke:#E8711A,color:#17191B
+    class A start
+    class B,C,D step
+    class E good
+    class F desk
+```
+
+> **Customer:** kal nahi, parso shaam ko aana <sub>(not tomorrow, come the day after in the evening)</sub><br>
+> **Agent:** Please check kar lein: Delivery ka time: Tuesday, 29 Dec, shaam. Kya yeh sahi hai?<br>
+> **Customer:** Haan, sahi hai<br>
+> **Agent:** Ho gaya. Dobara delivery ka time book ho gaya hai: Tuesday, 29 Dec, shaam.
+
+"kal nahi" rules a day out and is not a refusal. The last message is sent only after the TMS has accepted the booking.
+
+## What makes it different
 
 | | |
 |---|---|
-| Live app | <https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws> |
-| Public demo | [`/demo`](https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/demo): chat as a customer on a test parcel and see each decision and TMS receipt |
-| Operations desk | [`/overview`](https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws/overview), queue, disputes, Recovery Intelligence, Agent Lab, Playbooks, FDE Studio. Judges find the passcode in the submission form: any name plus that passcode opens it |
-| Evaluator API | `POST /api/eval/conversations` and `POST /api/eval/conversations/{id}/messages`, no login |
+| **"Done" means done** | Each write is stored with its idempotency key before it is sent, retried with the same key, and read back if the answer was lost |
+| **No double booking** | One re-attempt per failed delivery, enforced in our own storage because the sandbox does not |
+| **The model advises, code decides** | Gemini reads each message next to a deterministic reader. It can add meaning or stop a doubtful yes. It can never release a change by itself |
+| **A yes has to be a yes** | "Yes, but let me ask my wife" is not consent. A return has its own question and needs its own yes |
+| **A last look** | Before a write, the finished change is compared with [the whole conversation](ARCHITECTURE.md#the-last-look) |
+| **It publishes its mistakes** | Results on conversations it had never seen, [wrong changes included](docs/EVALUATION_MATRIX.md#conversations-the-agent-had-never-seen) |
 
-## What it does that a chatbot does not
+## What it can do
 
-1. **It says "done" only after the TMS says so.** The TMS can apply a write and still answer 500. Each write is stored with its idempotency key before it is sent, retried with the same key, and read back if the answer was lost.
-2. **It cannot double-book.** One re-attempt per failed delivery, enforced in storage. The live sandbox accepts a second booking and silently replaces the first, so this has to be our job.
-3. **Two readers, and a last look.** Gemini reads each message next to a deterministic reader. It can add meaning or stop a doubtful yes. It can never release a TMS write. A change is sent only when the whole reply is a plain yes to the question we asked: "OK, bring it" books a slot, but never approves a return. Just before a write, the finished change is compared once more with the whole conversation ([last look](ARCHITECTURE.md#the-last-look)).
-4. **Every decision is explained.** Intent, what was extracted, what is missing, which checks passed, what was written, and which reader was used.
-5. **Each shipment reads as a story.** What happened, what the customer said, what the agent understood, what the TMS did, what comes next, in one line across the page.
-6. **It says how often it fails.** Seventeen sets of new conversations, 2,707 in all, written by a separate AI tester without access to the code, were run once before any fix. The app shows every first run, wrong changes included.
-7. **Priority shows its points.** The queue ranks by recorded facts, each with its points. No predictions.
-8. **Numbers keep their meaning.** Contacted, resolved, re-attempt scheduled, delivered and returned are separate counts. Estimates and demo data are labelled.
-
-| Overview | Queue, with one shipment open for inspection |
+| Area | Status |
 |---|---|
-| ![Overview](docs/img/overview.webp) | ![Queue](docs/img/queue.webp) |
-| **Shipment, with its TMS receipt** | **Public demo** |
-| ![Shipment with receipt](docs/img/shipment.webp) | ![Demo](docs/img/demo.webp) |
+| **Languages** | English, Hindi, Hinglish and Tamil. Tamil typed in Latin letters is understood and answered in Tamil script |
+| **Outcomes** | New delivery slot, corrected address, switch to online payment, confirmed return |
+| **Pincode check** | Asked from the TMS before an address is saved. If it is not serviceable, the customer is asked for another |
+| **Safety** | STOP is permanent for the customer and binds operators too. No discounts, refunds or payment claims. Personal data is encrypted at rest |
+| **Privacy** | Before text goes to Gemini, names, numbers, addresses and every word outside a list of everyday words are replaced |
+| **Operations desk** | Ranked queue with reasons, takeover and hand-back, disputes, decision timeline, TMS receipts, analytics |
+| **Controls** | Shadow, assisted and automated modes, versioned rules per brand, and an emergency stop |
+| **Agent Lab** | Hard cases and unseen conversations replayed in a sealed simulator that cannot reach a real shipment |
+| **Voice** | **Rehearsal only.** One call after an unanswered reminder is built and tested against a stand-in, and plays in the browser. No provider is connected and no real call has been placed |
 
-## Three tools for a real rollout
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/overview.webp" alt="Overview page with counts, funnel and cases that need attention"><br><sub><b>Overview.</b> Contacted, resolved and delivered are never mixed</sub></td>
+    <td width="50%"><img src="docs/img/queue.webp" alt="Queue with one shipment open for inspection"><br><sub><b>Queue.</b> Ranked by recorded facts, with the reasons shown</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/shipment.webp" alt="Shipment page with conversation and TMS result"><br><sub><b>Shipment.</b> From failure to TMS result on one line</sub></td>
+    <td><img src="docs/img/dispute.webp" alt="Disputed delivery attempt with both versions"><br><sub><b>Dispute.</b> Both versions side by side, a person decides</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/drill.webp" alt="Incident drill showing a misread message and no booking"><br><sub><b>Incident drill.</b> A misread message, and why nothing was booked</sub></td>
+    <td><img src="docs/img/studio.webp" alt="FDE Studio with rollout stages and integration checks"><br><sub><b>FDE Studio.</b> Rollout stages, checks and the stop button</sub></td>
+  </tr>
+</table>
 
-**Recovery Intelligence** counts what the pilot data shows: records, denominator, what is not known, and who should act. All 757 "not reachable" failures carry the same sentence, so nobody can tell a phone that was off from a door nobody opened. When a customer says "nobody came", both versions are kept side by side, missing evidence is listed, and a person decides. The agent never blames the courier.
+<details>
+<summary><b>More screens</b>: landing page, Recovery Intelligence, Agent Lab, unseen conversations, Playbooks, call rehearsal</summary>
+<br>
 
-**Agent Lab** plays the real agent in a sealed simulator: 79 hard cases we wrote and Dellivery's 300 conversations, replayed step by step and compared between versions. "Unseen conversations" shows how the agent did on wording it had never met. An incident drill shows a model misreading a customer, and why nothing was booked. It has its own storage and a simulated TMS, so it cannot change a shipment or message a customer.
-
-**FDE Studio and Playbooks** take a brand from connected to automatic. Integration checks make real read calls, and "not proven" is shown when something was not tested. The agent runs in shadow (recommends only), assisted (a person approves each change) or automated mode. More freedom needs passing checks, and there is a stop button. The Readiness report says what is still missing: today, ready for shadow, not ready to run alone. Brand rules are versioned, previewed on six conversations, and can be rolled back.
-
-| Disputed attempt | Recovery Intelligence |
+| | |
 |---|---|
-| ![Dispute](docs/img/dispute.webp) | ![Recovery Intelligence](docs/img/intelligence.webp) |
-| **Agent Lab: test results by language and outcome** | **Incident drill: a misread message, and why nothing was booked** |
-| ![Agent Lab](docs/img/lab.webp) | ![Incident drill](docs/img/drill.webp) |
-| **Unseen conversations: every first run, good or bad** | **No reply: the call, rehearsed in the browser** |
-| ![Unseen conversations](docs/img/unseen.webp) | ![Call rehearsal](docs/img/call.webp) |
-| **Playbooks: one workflow per brand** | **FDE Studio: rollout and integration checks** |
-| ![Playbooks](docs/img/playbooks.webp) | ![FDE Studio](docs/img/studio.webp) |
+| ![Landing page](docs/img/landing.webp) | ![Recovery Intelligence: what the failure data shows](docs/img/intelligence.webp) |
+| ![Agent Lab: test results by language and outcome](docs/img/lab.webp) | ![Unseen conversations: every first run](docs/img/unseen.webp) |
+| ![Playbooks: one workflow per brand](docs/img/playbooks.webp) | ![Call rehearsal in the browser, no real call](docs/img/call.webp) |
 
-## When nobody replies
+</details>
 
-One reminder, then the desk. If a brand allows it, one phone call after that: approved numbers only, 10:00 to 19:00, STOP by voice or key, never an address. The call flow is built and tested against a stand-in for the provider, and the demo plays it in the browser as a labelled rehearsal. No provider account is connected, so **no real call has ever been placed**.
+## Architecture
 
-## Status of the language model
+```mermaid
+flowchart LR
+    IN["<b>Entry points</b><br/>customer chat<br/>evaluator API<br/>operations desk"] --> EN
+    WK["<b>Worker</b>, every minute<br/>NDR feed, reminder,<br/>unfinished writes"] --> EN
+    EN["<b>Conversation engine</b><br/>rules read the message,<br/>one state machine"] -- "clear yes" --> AC["<b>Actions</b><br/>the only code<br/>that writes"]
+    EN <-- "everyday words only" --> GM["<b>Gemini</b><br/>second reading"]
+    AC -- "idempotency key" --> TMS["<b>Dellivery TMS</b><br/>30 calls a minute"]
+    EN <--> DB[("<b>Store</b><br/>DynamoDB<br/>or SQLite")]
 
-Gemini (`gemini-flash-lite-latest`) is connected to the live app through the `google-genai` SDK with JSON-schema output. Each deployment tests it with 20 hard messages and real calls. On 27 December 2026 it gave 19 valid answers (the other message was a STOP, which never goes to the model) and placed 16 to 18 of 20 correctly, depending on the run, where the rules alone placed 12. On the two newest unseen sets it raised the result from 253 to 262 of 280 and cut wrong changes from 3 to 1. Median 0.6 s per answer, about ₹0.10 per conversation at list price. It released no TMS write by itself.
+    classDef ext fill:#FFD21F,stroke:#17191B,color:#17191B
+    classDef core fill:#17191B,stroke:#17191B,color:#FFFFFF
+    classDef plain fill:#F3F4F5,stroke:#6B7177,color:#17191B
+    class GM,TMS ext
+    class EN,AC,WK core
+    class IN,DB plain
+```
 
-If Gemini is slow or fails, the rules answer alone and the desk shows it. Before a message leaves for Google, names, numbers, addresses and every word outside a list of everyday words are removed.
+| Layer | Choice | Why |
+|---|---|---|
+| Backend | Python 3.13, FastAPI, Pydantic | One readable state machine. No agent framework was needed |
+| Model | Gemini through `google-genai`, JSON schema output | Optional by design: if it is slow or fails, the rules answer alone and the desk shows it |
+| Desk | React 19, TypeScript, Tailwind CSS, Vite | Served by the same function as the API |
+| Storage | DynamoDB on AWS, SQLite locally | The same six operations on both |
+| Hosting | Two AWS Lambda functions, function URL, scheduler | No server to run. Deployed by GitHub Actions |
+
+Message flow, data model, failure handling and trade-offs are in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+
+## How well it works
+
+Measured on 27 December 2026. The conversations below were written by a separate AI tester without access to the code, and each set was run once **before** any fix.
+
+| First run, rules and Gemini | Right | Wrong change | Not finished |
+|---|---|---|---|
+| Newest set, 120 conversations | 112 (93%) | 0 | 8 |
+| Newest three sets, 440 conversations | 403 (92%) | 2 | 35 |
+
+"Not finished" means the agent asked again or left it to a person. Two wrong changes in 440 is 0.5%, and the true rate could be up to 1.6%. That is why the [pilot plan](docs/PILOT_PLAN.md) starts in shadow mode, where a person makes every change. All seventeen sets are in the [evaluation matrix](docs/EVALUATION_MATRIX.md#conversations-the-agent-had-never-seen).
+
+After each deployment, 13 conversations are played against the live app and checked in the TMS sandbox. The 300 sample conversations from the brief also pass on a simulated TMS, but they are templated, so we treat that as a regression test and not as a forecast.
+
+## Evaluator API
+
+Two public endpoints, no sign-in. The base URL is the live app.
+
+| Call | Body | Returns |
+|---|---|---|
+| `POST /api/eval/conversations` | `{"awb": "...", "tms_api_key": "..."}` | `{"conversation_id": "...", "messages": [{"text": "..."}]}` |
+| `POST /api/eval/conversations/{conversation_id}/messages` | `{"text": "..."}` | `{"messages": [{"text": "..."}]}` |
+
+```bash
+BASE=https://ohuaj3y5zamzivjpag4mzackae0rgbod.lambda-url.ap-south-1.on.aws
+
+curl -X POST "$BASE/api/eval/conversations" -H 'Content-Type: application/json' \
+  -d '{"awb": "<an AWB with an NDR in your tenant>", "tms_api_key": "<your sandbox key>"}'
+
+curl -X POST "$BASE/api/eval/conversations/<conversation_id>/messages" -H 'Content-Type: application/json' \
+  -d '{"text": "please come tomorrow evening"}'
+# {"messages":[{"text":"Please check:\n• Delivery attempt: Monday, 28 Dec, evening\nIs this correct?"}]}
+```
+
+The second call waits for the TMS, so when a reply says "done", the change is already there. Your key is encrypted and never logged.
+
+| Status | Meaning |
+|---|---|
+| `401` | The TMS rejected the key |
+| `404` | No NDR for this AWB, or unknown conversation |
+| `409` | The shipment is busy with another message. Retry |
+| `422` | The body is not valid |
+| `429` | Too many requests at the same moment for this AWS account. Retry |
+| `502` | The TMS refused the lookup |
+| `503` | The TMS did not answer. Retry |
+
+An agreed change becomes one of these TMS calls, always with an `Idempotency-Key`:
+
+| Outcome | TMS call |
+|---|---|
+| New slot | `POST /v1/shipments/{awb}/reattempt` |
+| Corrected address | `POST /v1/shipments/{awb}/address` |
+| Online payment | `POST /v1/shipments/{awb}/payment-mode` |
+| Return | `POST /v1/shipments/{awb}/rto` |
+| STOP | `POST /v1/shipments/{awb}/opt-out` |
 
 ## Run it locally
 
-Needs Python 3.12+ and Node 22+.
+Needs Python 3.12+ and Node 22+, on Linux or macOS. On Windows, use WSL: a few desk pages use a time format that Windows does not support.
 
 ```bash
 pip install -r backend/requirements-dev.txt
 (cd frontend && npm ci && npm run build)
-
-export TMS_API_KEY=...                      # python scripts/create_tenant.py prints one
-export OPS_PASSCODE='at least 8 characters' # without it the desk stays shut
-cd backend && uvicorn app.main:app --port 8000
 ```
 
-Offline, use the local stand-in for the TMS, which fails on purpose: `python -m tools.mock_tms ndr_events.jsonl`, then start the app with `TMS_BASE_URL=http://127.0.0.1:8099`. The main settings are in [.env.example](.env.example).
+**Offline, with invented shipments.** The simulated TMS fails on purpose now and then, so you can watch the retries.
 
-The pilot data holds names, phones and addresses, so it is not in this repository.
+```bash
+cd backend && mkdir -p .data
+python -c "import json; from tests.conftest import NDRS; print('\n'.join(map(json.dumps, NDRS)))" > .data/ndrs.jsonl
+python -m tools.mock_tms .data/ndrs.jsonl &
+
+export TMS_BASE_URL=http://127.0.0.1:8099 TMS_API_KEY=ops-key
+export OPS_PASSCODE='choose at least 8 characters'
+uvicorn app.main:app --port 8000
+```
+
+Open <http://localhost:8000>. For the evaluator API, use AWB `DLVTEST000001` and any text as the key.
+
+**With the real sandbox.** Run `python scripts/create_tenant.py` from the repository root to get a key. Export it as `TMS_API_KEY`, leave `TMS_BASE_URL` unset, and start the app the same way.
+
+<details>
+<summary><b>Environment variables</b></summary>
+<br>
+
+The app reads real environment variables and does not load a `.env` file by itself. [`.env.example`](.env.example) lists the main ones, with placeholders only.
+
+| Variable | Needed | Purpose |
+|---|---|---|
+| `TMS_API_KEY` | For the pilot feed | Key of your TMS tenant. Evaluator calls bring their own |
+| `TMS_BASE_URL` | No | TMS address. The official sandbox is the default |
+| `OPS_PASSCODE` | For the desk | At least 8 characters. Without it the desk stays shut |
+| `GEMINI_API_KEY` | No | Connects the model. Without it the rules work alone |
+| `APP_ENCRYPTION_KEY` | On DynamoDB | Fernet key for stored personal data |
+| `STORE` | No | `sqlite` (default) or `dynamo` |
+| `AUTO_OUTREACH` | No | `false` stops first messages and reminders |
+| `WEBHOOK_SECRET` | No | Enables `/api/webhooks/tms/{secret}` |
+
+</details>
 
 ## Tests
 
-| Command | What it proves | Last result |
-|---|---|---|
-| `cd backend && pytest -q` | Four languages, negation, failures, races, privacy, sign-in, rollout modes, playbooks, lab isolation, and 60 conversations with a model that answers at random | 1,775 passed, 1 skipped |
-| `python scripts/live_check.py` | 13 conversations through the evaluator API against the real TMS sandbox, checked in the TMS | 13 of 13 on the live URL with keys from each official sandbox address, 27 Dec 2026 |
-| `python scripts/run_eval.py --ndr … --conversations …` | All 300 pilot-pack conversations with 10% failed calls and 10% lost responses, on the local stand-in | 300 of 300, no double booking |
-| `python scripts/live_llm_check.py` | 20 hard messages read by the real model | 19 valid answers, 16 to 18 right, 27 Dec 2026 |
-| `python scripts/desk_check.py` | Signs in to the live desk: numbers, filters, timeline, takeover, incident drill. Pilot shipments are only read | 13 of 13 on the live URL, 27 Dec 2026 |
-| `python scripts/evaluate.py set17.jsonl --model` | 120 conversations by a separate AI tester that had not seen the code. 2,707 conversations in seventeen sets | First run 112 of 120 (93%), no wrong change, 8 not finished. The newest three sets together: 403 of 440 (92%), 2 wrong. Fixed since, so now a regression test. [All sets](docs/EVALUATION_MATRIX.md#conversations-the-agent-had-never-seen) |
-| `python scripts/noise.py` | 2,216 known conversations again with typos, dropped letters, stretched words, no punctuation, capitals, greetings or pictures around them. Rules only | 2,169 of 2,216 right with pictures, 2,124 with typos, 1,866 with letters dropped. At most 9 wrong of 2,216 in any kind. [Table](docs/EVALUATION_MATRIX.md#typing-as-it-really-is) |
-| Agent Lab, "Run all cases" | 79 hard cases: negation, unclear consent, disputes, abuse, prompt injection, TMS faults | 79 of 79, rules only. The first version passes 46 |
+| Command | What it checks |
+|---|---|
+| `cd backend && pytest -q` | 1,775 tests: languages, consent, TMS failures, races, privacy, sign-in, rollout |
+| `cd backend && ruff check . && ruff format --check .` | Lint and format |
+| `cd frontend && npm run build` | Types and production build |
+| `python scripts/evaluate.py set17.jsonl` | An unseen set, rules only. Add `--model` with a Gemini key |
+| `python scripts/live_check.py --app <URL>` | 13 conversations against a running app and the real TMS sandbox |
+| `python scripts/live_llm_check.py` | 20 hard messages read by the real model. Needs a Gemini key |
 
-The pack's conversations are templated and the hard cases are failures we found and fixed, so both are regression gates, not a forecast for real customers.
+CI runs the first three on every push, builds the Docker image, and opens the app in a real browser.
 
-## More
+## Limits, and what comes next
 
-- [Evaluation matrix: every requirement, its evidence and its gaps](docs/EVALUATION_MATRIX.md)
-- [Architecture](ARCHITECTURE.md)
-- [Strategy and research: who else does this, what we chose, with sources](docs/STRATEGY_AND_RESEARCH.md)
-- [Questions for the client](docs/CLIENT_QUESTIONS.md) and [the first four weeks](docs/PILOT_PLAN.md)
-- [Discovery: data findings, metrics, scope, risks](docs/discovery.md)
-- [Walkthrough: problem to deployment, lessons, and a client role-play](docs/WALKTHROUGH.md)
-- [Design: identity, structure and sources](docs/DESIGN.md)
-- [Deployment, checks and rollback](docs/DEPLOYMENT.md)
+| Today | Next step |
+|---|---|
+| Chat is a web page | WhatsApp, with an approved sender and templates |
+| No real phone call yet | A provider account and a registered number |
+| The sandbox reports no deliveries, so the rescue rate is "not measurable yet" | A delivery status from the client, and a comparison group |
+| All accuracy figures come from invented customers | Labelled conversations from real ones, and a review by native speakers |
+| One shared desk passcode, no separate roles | Dellivery's own sign-in |
+| A booked slot is changed by a person | Let the agent move it once the hub confirms it sees the change |
+| 10 parallel requests on this AWS account | A higher limit, [steps here](docs/DEPLOYMENT.md#capacity) |
+
+## How AI was used
+
+- **In the product:** Gemini reads messages. Code checks dates, consent and pincodes, and only code can change a shipment.
+- **In development:** the project was built with AI coding assistants. Tests, live checks against the TMS sandbox and the published first-run results are how the work was checked.
+- **Where AI was left out on purpose:** bookings, prices, addresses and results always come from fixed wording, never from the model.
+
+## Documentation
+
+| | |
+|---|---|
+| [Architecture](ARCHITECTURE.md) | Message flow, data model, failure handling, trade-offs |
+| [Evaluation matrix](docs/EVALUATION_MATRIX.md) | Every requirement with its evidence and gaps |
+| [Discovery](docs/discovery.md) | What the data says, metrics, scope and risks |
+| [Client questions](docs/CLIENT_QUESTIONS.md) | Open questions, owners and working assumptions |
+| [Pilot plan](docs/PILOT_PLAN.md) | The first four weeks, with stop conditions |
+| [Design](docs/DESIGN.md) | Visual identity and page structure |
+| [Deployment](docs/DEPLOYMENT.md) | Set-up, capacity, checks and rollback |
+
+The pilot data contains names, phone numbers and addresses, so it is not in this repository.

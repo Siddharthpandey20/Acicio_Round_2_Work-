@@ -1,22 +1,74 @@
 # Architecture and decisions
 
-```
- Customer chat, evaluator            Operations desk (signed in)
-        │                                   │
-        ▼                                   ▼
- engine.py  state machine  ◄──────  api_ops.py, auth.py
-   │   ▲
-   │   └── reader.py ── nlu.py   rules, sees the whole message
-   │            └────── llm.py   Gemini, sees everyday words only, answers in a fixed shape
-   ▼
- actions.py  the only code that writes ──► TMS (30 calls a minute, slow, flaky)
-   │
- store.py  cases, messages, timeline, write records, locks, call log. SQLite or DynamoDB
-   ▲
- worker.py  reads the NDR feed, first contact, one reminder, unconfirmed writes
+How a customer's message becomes one safe change in Dellivery's TMS, and why it is built this way. For what the product does, see the [README](README.md). For test evidence, see the [evaluation matrix](docs/EVALUATION_MATRIX.md).
+
+**Contents:** [Overview](#overview) · [One message](#one-message-end-to-end) · [The model's place](#the-models-place) · [The last look](#the-last-look) · [Writes](#writes-that-may-or-may-not-have-happened) · [Data model](#data-model) · [Rollout and lab](#rollout-playbooks-and-the-lab) · [Voice](#one-call-after-silence) · [Rate limit](#rate-limit) · [Privacy](#privacy) · [Access](#access) · [Trade-offs](#choices-worth-explaining) · [Limits](#known-limits)
+
+## Overview
+
+```mermaid
+flowchart TB
+    CU["Customer chat, demo<br/><code>api_chat.py</code>"] --> EN
+    EV["Evaluator API<br/><code>api_eval.py</code>"] --> EN
+    OP["Operations desk, signed in<br/><code>api_ops.py, api_studio.py, auth.py</code>"] --> EN
+    EN["<b>Conversation engine</b><br/>state machine, <code>engine.py</code>"]
+    EN --> RD["<b>Reader</b>, <code>reader.py</code><br/>merges two readings"]
+    RD --> NL["Rules, <code>nlu.py</code><br/>see the whole message"]
+    RD --> LM["Gemini, <code>llm.py</code><br/>sees everyday words only"]
+    EN --> CO["<b>Consent and last look</b><br/><code>consent.py, lastlook.py</code>"]
+    CO -- "plain yes, no objection" --> AC["<b>Actions</b>, <code>actions.py</code><br/>the only code that writes"]
+    AC --> TC["TMS client, <code>tms.py</code><br/>shared rate limit, retries"]
+    TC --> TMS["Dellivery TMS<br/>30 calls a minute, slow, flaky"]
+    WK["<b>Worker</b>, <code>worker.py</code>, every minute<br/>NDR feed, first contact, one reminder"] --> EN
+    WK -- "unconfirmed writes" --> AC
+    WK -- "polls the feed" --> TC
+    EN <--> DB[("Store, <code>store.py</code><br/>DynamoDB or SQLite")]
+    AC <--> DB
+
+    classDef ext fill:#FFD21F,stroke:#17191B,color:#17191B
+    classDef core fill:#17191B,stroke:#17191B,color:#FFFFFF
+    class TMS,LM ext
+    class EN,RD,CO,AC,WK core
 ```
 
+On AWS this is two Lambda functions from one code package: a web function behind a function URL, which serves the pages and the API, and a worker that a schedule starts every minute. Both share one DynamoDB table. Locally, one process does both jobs on SQLite.
+
+Who decides what:
+
+| | Model | Code | TMS |
+|---|---|---|---|
+| Meaning of a message | advises | decides | |
+| Day, slot and pincode allowed | | checks | has the last word |
+| Release a change | never alone | after a clear yes | |
+| "It is booked" | never | never | only this |
+| Words the customer reads | one checked opening sentence | everything else | |
+
 ## One message, end to end
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Customer
+    participant E as Engine
+    participant R as Rules and Gemini
+    participant S as Store
+    participant T as TMS
+    C->>E: "kal nahi, parso shaam ko aana"
+    E->>S: Take the case lock, save the message encrypted
+    E->>R: What does it mean?
+    R-->>E: New time, day after tomorrow, evening
+    E-->>C: Exact change shown. Is this correct?
+    C->>E: "Haan, sahi hai"
+    E->>R: Plain yes? Does the change fit the whole chat?
+    R-->>E: Yes, no objection
+    E->>S: Save the write with its idempotency key
+    E->>T: POST reattempt
+    T--xE: 500, although it may have been applied
+    E->>T: Same request, same key
+    T-->>E: Accepted
+    E->>S: Record the receipt and the decision
+    E-->>C: Done. Booked for Tuesday evening
+```
 
 1. Take the case lock. Store the message, encrypted.
 2. If the customer opted out, stop. If an operator has the conversation, stop.
@@ -73,6 +125,67 @@ Either can hold a change back, and then the customer is asked once more. Neither
 | Two "yes" at once | Serialised by the case lock, one write |
 | A different re-attempt after one is booked | Refused in storage, sent to the desk |
 
+## Data model
+
+One table of JSON documents, addressed by a partition key and a sort key. Six operations are implemented on DynamoDB and SQLite: get, put, put if absent, atomic update, query by prefix, delete. Everything that must happen only once relies on "put if absent" and "atomic update".
+
+```mermaid
+erDiagram
+    CASE ||--o{ CONVERSATION : "is reached through"
+    CONVERSATION ||--o{ MESSAGE : contains
+    CASE ||--o{ EVENT : "has a timeline of"
+    CASE ||--o{ ACTION : "is changed by"
+    BRAND ||--o{ CASE : "sets the rules for"
+    CASE {
+        string awb PK
+        string ndr_id
+        string state
+        string private "encrypted name, phone, address"
+    }
+    CONVERSATION {
+        string conversation_id PK
+        string awb
+        string ndr_id
+    }
+    MESSAGE {
+        string conversation_id PK
+        string text "encrypted"
+    }
+    EVENT {
+        string awb PK
+        string at
+        string actor
+        string type
+        string title
+    }
+    ACTION {
+        string awb PK
+        string kind
+        string idempotency_key
+        string status
+        string actor
+    }
+    BRAND {
+        string name PK
+        int version
+        string mode
+    }
+```
+
+| Partition key | Holds | Why it is there |
+|---|---|---|
+| `CASE` | One document per shipment: failure, conversation state, pending change | The current truth about a parcel |
+| `CONV` | Conversation id to shipment | Chat links do not reveal the AWB |
+| `MSG#<conversation>` | Messages, encrypted | |
+| `EVT#<awb>` | Timeline: who did what, when | Explains each decision to the desk |
+| `ACT#<awb>` | Each write, stored before it is sent | Safe retries, and one booking per failure |
+| `OPTOUT`, `REMINDED`, `CALLED` | Markers written once | STOP is final, one reminder, one call |
+| `LOCK`, `RATE`, `THROTTLE` | Case locks, TMS call window, request limits | Shared by all running instances |
+| `BRAND`, `ROLLOUT` | Rules per brand and the current mode | Changed without a deployment |
+| `SESSION` | Hash of a desk session token | Sign-in |
+
+A case moves through these states: `NEW`, `WAITING_FOR_CUSTOMER`, `COLLECTING_SLOT`, `COLLECTING_ADDRESS`, `COLLECTING_LANDMARK`, `CONFIRMING_ACTION`, `ACTION_PENDING`, and then `RESOLVED`, `REFUSED`, `OPTED_OUT`, `HUMAN_TAKEOVER` or `CLOSED`.
+
 ## Rollout, playbooks and the lab
 
 | Part | Rule |
@@ -121,6 +234,14 @@ The last minute of calls is kept in the store, so all processes share one count.
 | Confirm before every write | Couriers are penalised for mistakes | One extra message |
 | A second look at the finished change | Most wrong changes were misreadings that a hasty yes let through | One more model call per change, about 0.6 s and ₹0.03 |
 | No agent framework, no queue | A state machine and a scheduled function are enough | None at this size |
+
+### Left out on purpose
+
+| Left out | Why |
+|---|---|
+| Moving a booked slot | The sandbox replaces the first booking without a word. A person does it until the hub confirms it notices |
+| A verdict of "fake attempt" | There is no call log or location to prove it. Both versions are kept and a person decides |
+| Predicted returns | No delivery results to learn from |
 
 ## Known limits
 
