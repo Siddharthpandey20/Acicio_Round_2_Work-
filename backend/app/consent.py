@@ -16,14 +16,14 @@ _YES = r"""yes+|ha[ouv]|हओ|हौ|हव|हाव|சரி(?:ப்பா|
 _FITS = r"""(?:(?:haan |haa |now |ab |अब )?(?:it is |it's |its |that is |that's )?(?:ab|now|अब|இப்ப|இப்போ) (?:it is |it's |its )?(?:sahi|theek|thik|ok|okay|correct|right|fine|सही|ठीक|சரி|கரெக்ட்(?:டு)?)(?: (?:hai|h|he|है|ho gaya|हो गया))?)|(?:it is|it's|its|that is|that's|thats|this is|that time is|this time is|everything is) (?:correct|right|fine|ok|okay|perfect|confirmed)
 |(?:ekdum |bilkul |yahi |ye |yeh )?(?:sahi|theek|thik|tik|ok|pakka|final|confirm|fine|correct) (?:hai|h|he|rahega)|(?:एकदम |बिल्कुल |यही |यह |ये )?(?:सही|ठीक|पक्का) (?:है|रहेगा)|ekdum sahi|एकदम सही
 |sariya iru\w+|சரியா(?:க)? இருக்கு|சரிதான்|சரி தான்"""
-_POLITE = r"""मैडम|मैम|मेम|மேடம்|சாமி|saami|samy|जनाब|janaab|janab|huzoor|தேங்க்ஸ்|தேங்க்யூ|थैंक्स|थैंक यू|थैंक्यू|(?:bhagwan|bhagvan|ishwar|allah|rab) (?:aapka |aap ka |tumhara |apka )?bhala kare?|(?:भगवान|ईश्वर|अल्लाह|रब) (?:आपका |तुम्हारा )?भला करे|நல்லா இருங்க|நல்லா இருப்பா|nalla irunga|(?:do not|don't|dont) worry|no worries|(?:tension|chinta|fikar) (?:mat|na) (?:lo|karo|lijiye|kijiye|karna)|(?:चिंता|टेंशन|फिक्र) (?:मत|ना) (?:करो|लो|कीजिए|लीजिए)|கவலைப்படாதீங்க|hmm+|hm|हम्म|हूं|ஹ்ம்|please|kindly|mm+|(?:khush|sukhi) raho|jeet?e raho|god bless(?: you)?|bahut(?: bahut)?|dhanyavaad|dhanyawaad|nga|pls|plz|sir|madam|ma'?am|mam|beta|beti|babu|yaar|didi|akka|thambi|tambi|bhaisaab|achha|acha|accha|bro|bhai|bhaiya|boss|anna|bhaiyya|sar|thanks|thank you|thank u|thx|so much|a lot|very much|dhanyavad|dhanyawad|shukriya|da
+_POLITE = r"""(?:accha|acha|achha|अच्छा) (?:wo|woh|वो)|oh that|मैडम|मैम|मेम|மேடம்|சாமி|saami|samy|जनाब|janaab|janab|huzoor|தேங்க்ஸ்|தேங்க்யூ|थैंक्स|थैंक यू|थैंक्यू|(?:bhagwan|bhagvan|ishwar|allah|rab) (?:aapka |aap ka |tumhara |apka )?bhala kare?|(?:भगवान|ईश्वर|अल्लाह|रब) (?:आपका |तुम्हारा )?भला करे|நல்லா இருங்க|நல்லா இருப்பா|nalla irunga|(?:do not|don't|dont) worry|no worries|(?:tension|chinta|fikar) (?:mat|na) (?:lo|karo|lijiye|kijiye|karna)|(?:चिंता|टेंशन|फिक्र) (?:मत|ना) (?:करो|लो|कीजिए|लीजिए)|கவலைப்படாதீங்க|hmm+|hm|हम्म|हूं|ஹ்ம்|please|kindly|mm+|(?:khush|sukhi) raho|jeet?e raho|god bless(?: you)?|bahut(?: bahut)?|dhanyavaad|dhanyawaad|nga|pls|plz|sir|madam|ma'?am|mam|beta|beti|babu|yaar|didi|akka|thambi|tambi|bhaisaab|achha|acha|accha|bro|bhai|bhaiya|boss|anna|bhaiyya|sar|thanks|thank you|thank u|thx|so much|a lot|very much|dhanyavad|dhanyawad|shukriya|da
 |भाई|भइया|भई|जीते रहो|खुश रहो|बहुत(?: बहुत)?|ராசா|கண்ணு|செல்லம்|ணா|ங்க|ரொம்ப(?: சந்தோஷம்| நன்றி)?|भैया|दीदी|बेटा|यार|अच्छा|அண்ணா|தம்பி|அக்கா|பா|ம்+|ம்ம்|धन्यवाद|शुक्रिया|कृपया|प्लीज|सर|நன்றி|தயவுசெய்து|சார்"""
 _DO = r"""(?:yahi|yehi|wahi|यही|वही) (?:kar ?do|kar dijiye|karo|कर (?:दो|दीजिए|दीजिये)|करो)|appadiye (?:pannunga|panunga|podunga|seiyunga)|அப்படியே (?:பண்ணுங்க|பண்ணிடுங்க|செய்யுங்க|செய்யுங்கள்|போடுங்க|போட்டுடுங்க|வெச்சுடுங்க)|(?:yahi |wahi |यही |वही )?(?:rakhiye|rakho|rakh do|रखिए|रखिये|रखो|रख (?:दो|दीजिए))|do it|do that|do so|do the needful|go ahead with (?:it|this|that)|(?:kar|kr) ?(?:do|dijiye|dijie|dijiyega|dena|dein)|karo|kardo|krdo|kariye|kijiye
 |(?:samajh|समझ) (?:gaya|gayi|गया|गई)|pannunga|panunga|pannidunga|pannalam|panlam|कर (?:दो|दीजिए|दीजिये|दीजिएगा|देना|दें)|करो|करें|कीजिए|பண்ணுங்க|பண்ணுங்கள்|பண்ணிடுங்க|பண்ணலாம்|செய்யுங்கள்|செய்யவும்|செய்யலாம்"""
 # Said to a booking, an address or a payment link. To "shall I send it back?" most of these mean the opposite.
 _YES_SEND = r"""(?:yes|haan|ha|haa|ji haan|हां|जी हां|हां जी|haan ji|aama|ama|ஆமா|ஆம்) (?:please )?(?:send(?: it)?|bhej ?do|bhejo|bhej dijiye|bhej dena|भेज (?:दो|दीजिए|दीजिये)|भेजो|அனுப்புங்க|அனுப்புங்கள்|anuppunga)"""
 _WHO = "(?:i|we|someone|somebody|my (?:mother|father|wife|husband|mom|mum|dad|son|daughter|brother|sister|family))"
-_GOOD = r"""(?:ok|okay|fine|theek hai|thik hai|thik h|theek h|ठीक है|ठीक) (?:then|phir|fir|फिर)|go|அதுவே (?:போதும்|சரி|ஓகே)|adhuve (?:podhum|pothum|seri|sari|ok)|(?:wahi|वही) (?:theek|thik|sahi|ठीक|सही)(?: (?:hai|rahega|है|रहेगा))?|(?:that's|that is|thats) enough|that will do|(?:likh|note kar|note) (?:lo|lijiye|lijie|do|dijiye|lena)|(?:लिख|नोट कर) (?:लो|लीजिए|लीजिये|दो|दीजिए|लेना)|(?:எழுதிக்கோங்க|எழுதிக்கங்க|குறிச்சுக்கோங்க|குறிச்சுக்கங்க)|(?:note|write) (?:it|that|this)(?: down)?|(?:mm+|hmm+|ம்+ம்?|ம்ம்) (?:அனுப்புங்க(?:ள்)?|வாங்க|பண்ணுங்க|anuppunga|vaanga|pannunga)|(?:sahi|सही) (?:samjhe|samjha|samjhi|समझे|समझा|समझी)(?: (?:aap|ho|hain|आप|हो|हैं))?|(?:yahi|yehi|यही) (?:chahiye|चाहिए|चाहिये)|you (?:got|have) it(?: right)?|that'?s it|that is it|(?:that|it|this) (?:would|will) be (?:wonderful|great|perfect|good|nice|lovely|fine|ideal)|(?:that's|thats|that is|it's|its) (?:the|my) (?:right |correct )?(?:one|address)|that one|the same one|(?:please )?(?:update|save|change|correct) it|(?:please )?update(?: (?:kar ?do|karo|kar dijiye))?|(?:yahi|wahi|यही|वही) (?:address |pata |पता )?(?:hai|h|है)|go ahead and (?:book|confirm|do|update|proceed(?: with)?)(?: (?:it|that|this))?|(?:yahi|wahi|yehi|यही|वही)(?: (?:hi|time|slot|din|sahi|theek|ठीक|सही))?(?: (?:hai|h|है))?|same(?: (?:only|time|day))?|good|sounds good|looks good|all good|sounds good to me|good for me|fine by me|fine with me|works for me|(?:that|this|it) works(?: for me)?|(?:i am|i'm) (?:ok|okay|fine) with (?:it|this|that)
+_GOOD = r"""(?:yahi|yehi|yeh|ye|यही|यह|ये) (?:sahi|theek|thik|सही|ठीक)|adhe(?:y| dhan| thaan| than)?|(?:சரியான|கரெக்டான) (?:முகவரி|அட்ரஸ்|நேரம்|டைம்)(?: தான்)?|(?:phir|fir|फिर|to phir|toh phir|तो फिर) (?:theek|thik|sahi|ठीक|सही)(?: (?:hai|h|है))?|(?:appo|appa|apo|அப்போ|அப்ப) (?:sari|seri|ok|சரி|ஓகே)|(?:ok|okay|fine|theek hai|thik hai|thik h|theek h|ठीक है|ठीक) (?:then|phir|fir|फिर)|go|அதுவே (?:போதும்|சரி|ஓகே)|adhuve (?:podhum|pothum|seri|sari|ok)|(?:wahi|वही) (?:theek|thik|sahi|ठीक|सही)(?: (?:hai|rahega|है|रहेगा))?|(?:that's|that is|thats) enough|that will do|(?:likh|note kar|note) (?:lo|lijiye|lijie|do|dijiye|lena)|(?:लिख|नोट कर) (?:लो|लीजिए|लीजिये|दो|दीजिए|लेना)|(?:எழுதிக்கோங்க|எழுதிக்கங்க|குறிச்சுக்கோங்க|குறிச்சுக்கங்க)|(?:note|write) (?:it|that|this)(?: down)?|(?:mm+|hmm+|ம்+ம்?|ம்ம்) (?:அனுப்புங்க(?:ள்)?|வாங்க|பண்ணுங்க|anuppunga|vaanga|pannunga)|(?:sahi|सही) (?:samjhe|samjha|samjhi|समझे|समझा|समझी)(?: (?:aap|ho|hain|आप|हो|हैं))?|(?:yahi|yehi|यही) (?:chahiye|चाहिए|चाहिये)|you (?:got|have) it(?: right)?|that'?s it|that is it|(?:that|it|this) (?:would|will) be (?:wonderful|great|perfect|good|nice|lovely|fine|ideal)|(?:that's|thats|that is|it's|its) (?:the|my) (?:right |correct )?(?:one|address)|that one|the same one|(?:please )?(?:update|save|change|correct) it|(?:please )?update(?: (?:kar ?do|karo|kar dijiye))?|(?:yahi|wahi|यही|वही) (?:address |pata |पता )?(?:hai|h|है)|go ahead and (?:book|confirm|do|update|proceed(?: with)?)(?: (?:it|that|this))?|(?:yahi|wahi|yehi|यही|वही)(?: (?:hi|time|slot|din|sahi|theek|ठीक|सही))?(?: (?:hai|h|है))?|same(?: (?:only|time|day))?|good|sounds good|looks good|all good|sounds good to me|good for me|fine by me|fine with me|works for me|(?:that|this|it) works(?: for me)?|(?:i am|i'm) (?:ok|okay|fine) with (?:it|this|that)
 |fix it|(?:அவகிட்ட|அவர்கிட்ட|அவங்ககிட்ட|அவன்கிட்ட|avakitta|avarkitta|avangakitta) (?:குடுங்க|குடுத்துடுங்க|கொடுங்க|kudunga|kuduthudunga)|suits me|(?:that|it) suits me|not a problem(?: at all)?|book|1000? (?:yes|sure)|go for it|confirm it|proceed with it|lock it(?: in)?|lock (?:kar ?do|kar dijiye|karo|pannunga)|लॉक कर (?:दो|दीजिए|दीजिये)|yes that too|that too|sounds right|confirm (?:kar ?do|karo|kar dijiye|pannunga|pannidunga)|कन्फर्म कर (?:दो|दीजिए|दीजिये)"""
 _COME = rf"""(?:and |but )?this time (?:please |pls |actually |really |surely |pakka )*(?:do )?come|(?:and )?(?:please |pls )?(?:actually|really|surely|definitely) come(?: this time)?|book|book it|book the slot|confirm (?:this|the booking|the slot|my slot)|proceed with this|(?:i )?(?:do )?want it|need it|book (?:kar ?do|karo|kar dijiye|pannunga|pannidunga)|बुक कर (?:दो|दीजिए|दीजिये)
 |(?:you can |u can |do )?(?:deliver|bring|send|come)(?: it| the parcel)?|see you(?: then)?|milte hain|make sure (?:he|you) comes?|(?:ho|हो) (?:jayega|jaega|जाएगा|जायेगा)|(?:that time is )?ok for me
@@ -88,7 +88,7 @@ _SURE = _one(
 )
 # "I know it can't be undone" repeats our own warning back. It makes a yes firmer, not weaker.
 _KNOWS = _one(
-    r"""(?:(?:मुझे )?(?:पता|मालूम) है(?: कि)? )?(?:दोबारा|दुबारा|फिर) नहीं (?:आएगा|आयेगा|मिलेगा)|(?:dobara|dubara|phir) (?:nahi|nhi|nahin) (?:aayega|ayega|milega)|(?:it )?(?:will not|won't|wont) come (?:back|again)|(?:and )?(?:(?:i|we) (?:know|understand|am aware|agree)(?: that)? )?(?:it|this|its|it's|that) ?(?:can ?not|can't|cant|cannot|won't|wont) be (?:undone|reversed|changed|taken back)(?: later)?
+    r"""(?:(?:मुझे )?(?:पता|मालूम) है(?: कि)? )?(?:दोबारा|दुबारा|फिर) नहीं (?:आएगा|आयेगा|मिलेगा)|(?:dobara|dubara|phir) (?:nahi|nhi|nahin) (?:aayega|ayega|milega)|no need to (?:ask|check|confirm)(?: (?:me|it|this))?(?: again| once more)?|(?:it )?(?:will not|won't|wont) come (?:back|again)|(?:and )?(?:(?:i|we) (?:know|understand|am aware|agree)(?: that)? )?(?:it|this|its|it's|that) ?(?:can ?not|can't|cant|cannot|won't|wont) be (?:undone|reversed|changed|taken back)(?: later)?
 |(?:(?:i|we) (?:know|understand)(?: that)? )(?:it is|it's|its|this is) (?:final|permanent)|(?:it is|it's|its|this is) (?:final|ok|okay|fine)|final (?:hai|h|he)
 |(?:mujhe |humko |hame )?(?:pata|malum|maloom) (?:hai|h)(?: ki)?(?: (?:baad (?:me|mein) )?(?:ye |yeh )?(?:badla|badlega|badal|change|wapas) ?(?:nahi|nhi|nahin)(?: (?:ja sakta|hoga|sakta|jayega))?)?|(?:baad (?:me|mein) )(?:badla|badlega|change) (?:nahi|nhi|nahin)(?: (?:ja sakta|hoga))?
 |(?:मुझे )?(?:पता|मालूम) है(?: कि)?(?: (?:बाद में )?(?:यह |ये )?(?:बदला|बदलेगा) नहीं(?: (?:जा सकता|जाएगा))?)?|फाइनल है
@@ -127,6 +127,7 @@ _RIGHT = re.compile(r"(?<![a-z'])(?:rite|rght|rigth|ryt|corect|currect|corrct|cr
 def _plain(folded: str) -> str:
     text = re.sub(r"[👍✅👌💯]", " yes ", folded)
     text = _RIGHT.sub(lambda m: "right" if m[0][0] == "r" else "correct", text)
+    text = re.sub(r"(?<![a-z])(?:tats|thats|dats|thts)(?![a-z])", "that's", text)
     return " ".join(re.sub(r"[^\w'\u0900-\u0963\u0b80-\u0bff]+", " ", text).split())
 
 
@@ -248,6 +249,40 @@ def near_yes(folded: str) -> frozenset[str]:
         return frozenset()
     # "Yes, bring it" says little about a new address or about paying online.
     return frozenset({"slot"} if _BRINGS.search(text) else _TO_CHANGE)
+
+
+_NAMES_RETURN = re.compile(
+    rf"(?:^| )(?:{_one(_SEND_BACK)}|return(?: back)?|send back|wapas|wapis|vapas|cancel|वापस|वापिस|रिटर्न|कैंसल|रद्द|रिटन|ரிட்டர்ன்|ரிட்டன்|ரத்து)(?= |$)"
+)
+_FIRM = re.compile(
+    rf"(?:^| )(?:{_one(_YES)}|i(?:'m| am) sure|sure|pakka|confirm|पक्का|உறுதியா(?:க|த்தான்)?|கண்டிப்பா|theriyum|தெரியும்)(?= |$)"
+)
+# All that may stand beside the yes and the return: who gets it, and "that is what I am saying".
+_BESIDE = re.compile(
+    rf"(?:^| )(?:{_one(_POLITE, _KNOWS, _CLOSED)}|to|toh|तो|तो फिर|ko|को|hi|ही|it|this|parcel|the|my|order|back|seller|shop|company|store|dukan|dukaan|sellerku|kadaikku|kadaikke|दुकान|कंपनी|सेलर|विक्रेता|पार्सल|ऑर्डर|பார்சல்|பார்சலை|ஆர்டர்|கடைக்கு|கடைக்கே"
+    r"|(?:that is|that's|thats) what i (?:said|want|am saying)|(?:main |mai )?(?:keh|bol) (?:raha|rahi|diya|diye|di)(?: (?:hu|hun|hoon|na|to))?|(?:मैं )?(?:कह|बोल) (?:रहा|रही|दिया|दी)(?: (?:हूं|ना|तो))?|(?:தான் )?(?:சொல்றேன்|சொல்லிட்டேன்|சொன்னேன்)|(?:dhan |than )?(?:solren|sollitten|sonnen)|thaan|than|dhan|தான்"
+    r"|kar ?do|karo|kar dijiye|bhej ?do|भेज दो|कर दो|कर दीजिए|pannunga|பண்ணுங்க|பண்ணிடுங்க)(?= |$)"
+)
+_CANCELS = re.compile(r"cancel|कैंसल|रद्द|கேன்சல்|ரத்து")
+_RETURNS = re.compile(r"return|wap[ai]s|vapas|back|वापस|वापिस|रिटर्न|लौटा|ரிட்ட|திருப்பி|thiruppi")
+
+
+def near_return(folded: str) -> bool:
+    """Do they say yes and name the return once more, in an order the grammar does not know? Only words from a short
+    list may stand beside it. Still not enough on its own, because a return is final: the model must read the same."""
+    text = _plain(folded)
+    if _unclear(folded) or _BARE_NO.search(text) or len(text.split()) > 12:
+        return False
+    if _CANCELS.search(text) and _RETURNS.search(text):
+        return False  # "yes, cancel the return"
+    if re.search(r"seller|shop|store|company|विक्रेता|सेलर", text) and not _RETURNS.search(text):
+        return False  # "cancel the seller"
+    if not _NAMES_RETURN.search(text) or not _FIRM.search(text):
+        return False
+    for pattern in (_NAMES_RETURN, _FIRM, _BESIDE):
+        for _ in range(3):
+            text = " ".join(pattern.sub(" ", text).split())
+    return not text
 
 
 def to_return(folded: str) -> bool:

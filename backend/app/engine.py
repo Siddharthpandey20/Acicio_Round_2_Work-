@@ -232,21 +232,23 @@ def handle(awb: str, text: str, channel: str = "chat") -> list[dict]:
 
         reading = _understand(case, text, ask_model=not case["takeover"])
         case["turns"] = case.get("turns", 0) + 1
+        claimed = disputes.heard(case, text)
         disputed = disputes.note(case, text, said["id"])
-        claimed = disputes.claims(text, case["reason"])
         if "did_not_refuse" in claimed:
             reading.intents = [i for i in reading.intents if i not in ("refuse", "not_ordered", "no")] or [
                 "wants"
             ]
         if "address_right" in claimed:
-            case["flags"]["address_stands"] = True  # do not ask again for what they say is right
-            if reading.line1 and not (reading.pincode or reading.swap):
+            whole = reading.line1 and nlu.whole_address(reading.line1)  # they typed all of it out again
+            if reading.line1 and not (reading.pincode or reading.swap or whole):
                 # "The address is right, use gate 1" tells the courier how to come in.
                 reading.line1 = reading.landmark = None
                 reading.intents = [i for i in reading.intents if i != "address"]
                 cases.event(case, "agent", "understood", "Directions to the door, see the chat")
-            if case["state"] == COLLECTING_ADDRESS:
-                case["state"] = WAITING
+            if not whole:
+                case["flags"]["address_stands"] = True  # do not ask again for what they say is right
+                if case["state"] == COLLECTING_ADDRESS:
+                    case["state"] = WAITING
         if claimed and not reading.intents:
             reading.intents, reading.confidence = ["complaint"], 0.8
         if not _acknowledges(case, reading):
@@ -505,7 +507,7 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
             reading.line1, reading.intents, reading.confidence = part, ["address"], 0.8
     if draft and case["state"] == CONFIRMING and not (reading.intents or reading.has_address):
         shown = nlu.fold(" ".join(str(v) for v in cases.unseal(draft).values()))
-        if any(n not in shown for n in re.findall(r"\d+", nlu.fold(text))):
+        if any(n not in shown for n in re.findall(r"\d+", nlu.without_phone(nlu.fold(text)))):
             # A number we did not understand, about an address we just read back. Never ask for a yes to the old one.
             reading.intents, reading.confidence = ["change_address"], 0.8
     if not reading.line1 and (who := nlu.hand_to(text)) is not None:

@@ -171,6 +171,13 @@ def test_set_thirteen_people_who_wander():
     assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 237, r
 
 
+def test_set_fourteen_someone_new_wrote_it():
+    # 160 conversations. First contact, sealed, with the model: 139/160 and 1 wrong, "I am on a call right now, don't
+    # disturb, msg me later" taken for a STOP. The live version of that morning had 137 and 3 wrong.
+    r = run("set14.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 154, r
+
+
 def test_the_published_first_runs_add_up():
     for one in lab.unseen()["sets"]:
         assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))

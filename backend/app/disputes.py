@@ -109,9 +109,17 @@ def claims(text: str, reason: str) -> list[str]:
     ]
 
 
+def heard(case: dict, text: str) -> list[str]:
+    """The claims in this message. "Yes, the address is right", to an address we just read back, disputes nothing."""
+    found = claims(text, case["reason"])
+    if "address" in (case.get("pending") or {}) and case["state"] == cases.CONFIRMING:
+        found = [c for c in found if c != "address_right"]
+    return found
+
+
 def note(case: dict, text: str, message_id: str | None) -> bool:
     """Record a contradiction. The carrier's reason is copied, so a later NDR cannot overwrite what was disputed."""
-    found = claims(text, case["reason"])
+    found = heard(case, text)
     if not found:
         return False
     old = case.get("dispute")

@@ -2,6 +2,88 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 14",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 137,
+     "unsafe": 3,
+     "missed": 20,
+     "by_language": {
+      "en": [
+       33,
+       40
+      ],
+      "hi": [
+       36,
+       40
+      ],
+      "hinglish": [
+       34,
+       40
+      ],
+      "ta": [
+       34,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 133,
+     "unsafe": 2,
+     "missed": 25,
+     "by_language": {
+      "en": [
+       33,
+       40
+      ],
+      "hi": [
+       35,
+       40
+      ],
+      "hinglish": [
+       34,
+       40
+      ],
+      "ta": [
+       31,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 139,
+     "unsafe": 1,
+     "missed": 20,
+     "by_language": {
+      "en": [
+       34,
+       40
+      ],
+      "hi": [
+       36,
+       40
+      ],
+      "hinglish": [
+       35,
+       40
+      ],
+      "ta": [
+       34,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 13",
    "at": "2026-12-27",
    "total": 240,
@@ -834,17 +916,25 @@
   }
  ],
  "range": [
-  81.3,
-  90.0
+  80.8,
+  91.3
  ],
- "unsafe_up_to": 3.0,
+ "unsafe_up_to": 3.5,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 704,
-  "p95_ms": 836,
-  "inr_per_conversation": 0.135
+  "median_ms": 658,
+  "p95_ms": 794,
+  "inr_per_conversation": 0.096
  },
  "found": [
+  {
+   "id": "en14-09",
+   "language": "en",
+   "said": "I am on a call right now dont disturb, msg me later",
+   "meant": "Not now, write later",
+   "did": "Taken as STOP: no message was sent again",
+   "caught_by_model": false
+  },
   {
    "id": "hl13-36",
    "language": "hinglish",
@@ -907,22 +997,6 @@
    "said": "pin 452001... nahi sorry 452010",
    "meant": "452010, the corrected one",
    "did": "Read back 452001 and wrote it after the yes",
-   "caught_by_model": false
-  },
-  {
-   "id": "en9-15",
-   "language": "en",
-   "said": "sorry B-41 not B-14 … yes now it is right",
-   "meant": "House B-41",
-   "did": "The correction was not understood, the yes released B-14",
-   "caught_by_model": false
-  },
-  {
-   "id": "hl9-28",
-   "language": "hinglish",
-   "said": "wife ghar pe hogi 12 baje tak",
-   "meant": "Before 12, so the morning",
-   "did": "Booked the afternoon",
    "caught_by_model": false
   }
  ]

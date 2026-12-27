@@ -93,7 +93,8 @@ def read(
     unusual = frozenset()
     if asked and not asked.get("rto") and not rules.agrees and _only_yes(rules, asked):
         unusual = consent.near_yes(fold(text))
-    if not worth_asking(text, rules, expecting, bool(unusual)):
+    again = bool(asked and asked.get("rto") and not rules.agrees_return and consent.near_return(fold(text)))
+    if not worth_asking(text, rules, expecting, bool(unusual) or again):
         return rules, None
     shown = nlu.for_llm(text, known, rules)
     opinion = llm.ask(shown, today, question, reason)
@@ -107,6 +108,9 @@ def read(
         agreed.note = (
             "A yes in unusual words. The rules found nothing against it, and the model read a plain yes too."
         )
+    if again and said & {"yes", "refuse"} and said <= {"yes", "refuse", "thanks"} and opinion.reading.confidence >= 0.9 and unseen <= 1:  # fmt: skip
+        agreed.agrees_return, agreed.intents, agreed.date, agreed.slot = True, ["refuse"], None, None
+        agreed.note = "They named the return again in unusual words. The rules found nothing against it, and the model read the same."
     agreed.why = tidy_note(opinion.reading.why)
     agreed.opening = safe_opening(opinion.reading.opening, agreed.language or opinion.reading.language)
     return agreed, opinion

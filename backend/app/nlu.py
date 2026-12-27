@@ -237,6 +237,7 @@ WEEKDAYS = [
         "thu",
         "thurs",
         "viyazhan",
+        "viya[lz]h?an",
         "vyazhan",
         "guruvar",
         "guruwar",
@@ -590,6 +591,34 @@ _AWAY = re.compile(
 )
 
 
+# Out of town that day, so it is not the day to come: "புதன்கிழமை ஊருக்கு போறேன்", "Wednesday I am going to my village".
+_OUT_OF_TOWN = re.compile(
+    r"(?<![a-z])(?:going|go|leaving|travell?ing|off|ja|jana|jaa|jaunga|jaungi|jayenge|nikal\w*)\s+(?:\w+\s+){0,2}?(?:village|native|hometown|home\s+town|outstation|out\s+of\s+(?:town|station))(?![a-z])"
+    r"|(?<![a-z])(?:gaon|gaav|gao|native|village|bahar|baahar|shaadi\s+me|shadi\s+me)\s+(?:ja|jana|jaa|jaunga|jaungi|jayenge|nikal\w*)(?![a-z])"
+    r"|(?<![a-z])(?:oo?ru+k*u|veli\s?(?:y?oo?r|yur)(?:uk*u)?)\s+(?:po\w*|kelam\w*)|(?:गांव|बाहर|शहर\s+से\s+बाहर)\s+(?:जा|निकल)|(?:ஊருக்கு|வெளியூர்|வெளியூருக்கு)\s*(?:போ|கிளம்)"
+)
+_BESIDE_AWAY = re.compile(
+    r"(?<![a-z])(?:i|i'm|am|is|are|and|or|in|at|the|my|have|has|both|time|main|mai|me|mein|hu|hun|hoon|hai|h|hota|hoti|rahta|rahti|aur|ya|ko|to|naan|la|le|iruppen|irukku|um|layum|lauim|full|all|day)(?![a-z])"
+    r"|(?<!\S)(?:मैं|और|को|में|है|हूं|हूँ|तो|भी|நான்|இருப்பேன்|இருக்கு)(?!\S)|(?<!\S)(?:லயும்|லயே|லேயே|ல|யும்|மும்|உம்|ம்)(?!\S)"
+)
+
+
+_NOT_THERE = re.compile(r"(?<![a-z])(?:not|nahi|nahin|nhi|out)(?![a-z])|नहीं|இல்ல|மாட்ட")
+
+
+def _only_away(clause: str) -> bool:
+    """ "Morning and afternoon office": times of day and the place they are at, nothing else."""
+    rest = clause
+    for pattern in SLOT_WORDS.values():
+        rest = pattern.sub(" ", rest)
+    if rest == clause or not _AWAY.search(rest) or _NOT_THERE.search(rest):
+        return False
+    for _, pattern in DAY_WORDS:
+        rest = pattern.sub(" ", rest)
+    rest = _BESIDE_AWAY.sub(" ", _AWAY.sub(" ", rest))
+    return not re.search(r"\d|[^\W\d]{2,}", rest)
+
+
 def _ends_there(m: re.Match) -> str:
     head = re.split(r"[.!?।\n,]", m.string[: m.start()])[-1]
     tail = re.split(r"[.!?।\n,]", m.string[m.end() :])[0]
@@ -728,7 +757,7 @@ _SHORTHAND = {
     re.compile(rf"(?<![a-z0-9])(?:{short})(?![a-z0-9])"): full
     for short, full in {
         "2day|tday|tdy": "today", "2mrw|2moro|2morrow|2mro": "tomorrow", "aftr|aftr\\.|aftre": "after", "bfr|befor|b4": "before",
-        "btwn|btw|betwn|bw|b/w": "between", "nai|nahii|nahe": "nahi",
+        "tats|thats|thts|dats": "that's", "btwn|btw|betwn|bw|b/w": "between", "nai|nahii|nahe": "nahi",
     }.items()
 }  # fmt: skip
 
@@ -740,7 +769,7 @@ _HOURS_ALONE = re.compile(  # "subah 9-10", "home from 12 to 3", "1 to 3 will be
     r"|^\W*(?P<j>1[0-2]|[1-9])\s*(?:-|–|to)\s*(?:1[0-2]|[1-9])(?=\s+(?:will|is|works?|would|should|please|pls|ok|chalega|theek|thik|sahi|चलेगा|ठीक))"
 )
 _DATE_ALONE = re.compile(  # "16 chalega", "17 hi bacha", "17 அன்னைக்கு", "ஆமா 16 தான்"
-    r"(?<![\w/-])(1[3-9]|2\d|3[01])\s+(?:chalega|chlega|chalegi|theek|thik|hi|works|is\s+(?:fine|ok|good)|चलेगा|चलेगी|ठीक|ही|அன்னைக்கு|அன்னிக்கு|அன்று|தான்)(?![a-z\u0900-\u0963\u0b80-\u0bff])"
+    r"(?<![\w/-])(1[3-9]|2\d|3[01])\s+(?:itself|chalega|chlega|chalegi|theek|thik|hi|works|is\s+(?:fine|ok|good)|चलेगा|चलेगी|ठीक|ही|அன்னைக்கு|அன்னிக்கு|அன்று|தான்)(?![a-z\u0900-\u0963\u0b80-\u0bff])"
 )
 _ANY_BUT = re.compile(r"(?<![a-z])any\s?(?:day|time|thing)?\s+but(?![a-z])")
 
@@ -789,7 +818,7 @@ When = tuple[date | None, str | None]
 
 
 _BEFORE_THAT = re.compile(  # "the wedding is on the 17th, send it before that": the 17th itself is out
-    r"[,.;।]?\s*(?<![a-z])(?:(?:us|uss|is)\s?se\s+(?:pehle|pahle)|before\s+(?:that|it)(?!\s+day)|(?:adhu?kk?u|athu?kk?u)\s+mu\w+)(?![a-z])|(?:उससे|इससे)\s+पहले|(?:அதுக்கு|அதற்கு)\s*முன்\S*"
+    r"[,.;।]?\s*(?<![a-z])(?:(?:us|uss|is)\s?se\s+(?:pehle|pahle)|(?<!day )before\s+(?:that|it)(?!\s+day)|(?:adhu?kk?u|athu?kk?u)\s+mu\w+)(?![a-z])|(?:उससे|इससे)\s+पहले|(?:அதுக்கு|அதற்கு)\s*முன்\S*"
 )
 
 
@@ -868,7 +897,7 @@ def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
         if not slots and (dates or "between" in clause) and (m := BARE_RANGE.search(clause)):
             slots = [(m.start(), _hour_slot(int(m.group(1))))]
         named = max((d for _, d in dates), default=named)
-        if _away_until(clause, dates):
+        if _away_until(clause, dates) or (_OUT_OF_TOWN.search(clause) and not BRING.search(clause)):
             never |= {d for _, d in dates}
             continue
         out, lost = _ruled_out(clause, dates, slots, later=" ".join(clauses[i + 1 :]), today=today)
@@ -879,6 +908,9 @@ def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
         if counted and days and (step := [d for p, d in counted if d in days]):
             reckoned = [(step[-1], [name for p, name in slots if p not in out])]
         times = [name for p, name in slots if p not in out]
+        if times and _only_away(clause) and extract_when(" ".join(clauses[i + 1 :]), today)[1]:
+            half_ruled_out = half_ruled_out or (days or [None])[0]
+            continue  # "morning and afternoon office, come after 5"
         if ELSEWHERE.search(clause):
             continue  # "I ordered on Monday", "leaving tonight": not when they want it
         if BUSY.search(clause):
@@ -1076,7 +1108,7 @@ def _ruled_out(
 # Addresses -----------------------------------------------------------------------------------
 
 LEAD_INS = re.compile(
-    r"^(?:\S+\s+){0,3}(?:address|pata|पता|एड्रेस)\s+(?:galat|wrong|गलत|ग़लत)\s+(?:\S+\s+){1,3}?(?:tha|thi|था|थी)(?!\w)[,.;।\s]*(?:(?:sahi|सही)\s+(?:hai|h|है|address|pata|पता)(?!\w)[:,\s]*)?|"
+    r"^\W*(?:पता|एड्रेस|முகவரி|அட்ரஸ்|pata)\s*[:\-]\s*|^(?:\S+\s+){0,3}(?:address|pata|पता|एड्रेस)\s+(?:galat|wrong|गलत|ग़लत)\s+(?:\S+\s+){1,3}?(?:tha|thi|था|थी)(?!\w)[,.;।\s]*(?:(?:sahi|सही)\s+(?:hai|h|है|address|pata|पता)(?!\w)[:,\s]*)?|"
     r"(?<!\w)(?:(?:ok|okay|accha|achha|theek\s+hai|सुनिए|ठीक\s+है|अच्छा|சரி|sari|seri)[\s,]+)?(?:(?:let\s+me|i\s+will|i'll|i\s+can)\s+(?:tell|give|send|write|type)(?:\s+(?:you|it|the|my|full|address|again))*|(?:(?:main|mai|mein|hum|मैं|हम)\s+)?(?:batata|batati|bata\s+(?:deta|deti|raha|rahi)|likhta|likh\s+(?:deta|raha|rahi)|बताता|बताती|बता\s+(?:देता|देती|रहा|रही)|लिखता|लिख\s+(?:देता|रहा|रही))\s+(?:hun|hu|hoon|हूं|हूँ)|(?:நானே|நான்|naane|naan)\s+(?:சொல்றேன்|சொல்லறேன்|சொல்கிறேன்|தரேன்|solren|sollren|tharen))\s*[:,.-]+|"
     r"(?:(?:mera|meri|मेरा|என்)\s+)?(?:address|adress|pata|पता|एड्रेस|முகவரி|அட்ரஸ்)\s+(?:badal\w*|change\w*|update\w*|बदल\S*|மாத்\S*|மாற்\S*)(?:\s+(?:do|dijiye|kar\s+do|karo|kar\s+dijiye|दो|दीजिए|कर\s+दो|பண்ணுங்க|பண்ணிடுங்க))?\s*[:,.-]+|"
     r"(?:அங்க|அங்கே|அங்கேயே|वहां|वहीं|wahan|wahin|vahan)\s+(?:hi\s+)?(?:அனுப்பு\S*|வா\S*|கொண்டு\s+வா\S*|भेज\S*(?:\s+(?:दो|दीजिए|देना))?|bhej\w*(?:\s+(?:do|dijiye|dena))?)[.!,]*|"
@@ -1115,6 +1147,7 @@ LANDMARKS = [
     # "neeche medical store hai", "पास में शिव मंदिर": a known kind of place next to a word for near
     re.compile(rf"(?:^|[,;।.]\s*)(?:{_CLOSE_BY}|neeche|niche|upar)\s+(?:(?:mein|me|hi)\s+)?((?:[a-z]+\s+){{0,3}}{_PLACE}(?:\s+store)?)(?:\s+(?:hai|h|he))?(?=\s*(?:$|[,;।.]))", re.IGNORECASE),
     re.compile(rf"(?:^|[,;।.]\s*)(?:{_CLOSE_HI}|नीचे|ऊपर)\s+(?:(?:में|ही)\s+)?((?:[{DEV}]+\s+){{0,3}}{_PLACE}(?:\s+स्टोर)?)(?:\s+है)?(?=\s*(?:$|[,;।.]))"),
+    re.compile(r"(?:^|[,;.]\s*)([^,;.\d]{3,40}?)\s+கிட்ட(?:\s+(?:தான்|இருக்கு))?(?=\s*(?:$|[,.]))"),
     re.compile(rf"(?:^|[,;.]\s*)([^,;\d]*{_PLACE_TA}\S*)\s+கிட்ட(?:\s+(?:தான்|இருக்கு))?(?![{TAM}])"),
     # Said on its own, place last: "paas mein Hanuman mandir hai", "பக்கத்துல ஐயப்பன் கோவில் இருக்கு"
     re.compile(rf"(?:^|[,;।.]\s*)(?:(?:ghar|makan|iske|uske)\s+(?:ke\s+)?)?{_CLOSE_BY}\s+(?:(?:mein|me|main|hi)\s+)+(?:ek\s+)?([^,;।\d]{{3,40}}?)\s+(?:hai|h|padta\s+hai|he)(?![a-z])", re.IGNORECASE),
@@ -1163,6 +1196,9 @@ BARE_NO = re.compile(
     r"^\W*(?:no|nope|nah|na|none|nahi|nahin|nhi|nahi hai|koi nahi|koi nahi hai|kuch nahi|kuch nahi hai|not really|illai|illa|नहीं|नहीं है|कोई नहीं|कुछ नहीं|कुछ नहीं है|இல்லை|எதுவும் இல்லை)\W*$"
 )
 NOT_A_PLACE = rx(
+    r"எந்த\s+(?:நேர|டைம|நாள)\S*",
+    r"(?:அவ|இவ)\S*\W*$",
+    r"(?:மாமா|அத்தை|தாத்தா|பாட்டி|மனைவி|கணவர்|வாட்ச்மேன்)\W*$",
     r"(?:papa|mummy|mumma|mom|dad|wife|husband|bhai|bhaiya|appa|amma|father|mother|aap|un|in|kis\w*)\W*$",
     r"(?:पापा|मम्मी|माँ|मां|भाई|भैया|पति|पत्नी|आप|उन|इन|किसी)\W*$",
     r"(?:அப்பா|அம்மா|அண்ணா|அக்கா)\W*$",
@@ -1302,6 +1338,11 @@ SHOULD_BE = re.compile(
 )
 
 
+def whole_address(line1: str) -> bool:
+    """ "12/7 Lake View Road, West Mambalam" is an address. "Use gate 1" tells the courier how to come in."""
+    return names_street(line1) and bool(HOUSE_START.match(line1))
+
+
 def names_street(text: str) -> bool:
     """ "77, Tagore Marg" answers the question about the pincode with the rest of the address."""
     return "," in text and bool(ADDRESS_WORDS.search(fold(text)))
@@ -1373,6 +1414,11 @@ def extract_address(raw: str, expecting: str | None) -> dict:
         " ",
         text,
     )
+    text = re.sub(  # "I am 71 years old"
+        r"(?i)(?<!\d)\d{1,3}\s*(?:years?|yrs?|saal|sal|vayasu|வயசு|வயது|साल|वर्ष)(?:\s+(?:old|ka|ki|ke|का|की|के|ஆ\S*))?(?![a-z\u0900-\u0963])",
+        " ",
+        text,
+    )
     text = _settled_pincode(text)
     if m := (PIN_LABELLED.search(text) or PIN_BARE.search(text)):
         digits = m.group(1).replace(" ", "")
@@ -1381,15 +1427,23 @@ def extract_address(raw: str, expecting: str | None) -> dict:
     elif (expecting in ("address", "pincode") or "," in text) and (m := PIN_SHORT.search(text)):
         out["bad_pincode"] = m.group(1)
         text = text[: m.start()] + text[m.end() :]
-    elif expecting == "pincode" and not names_street(text) and (m := re.fullmatch(r"\D*(\d{2,9})\D*", text)):
+    elif (
+        expecting == "pincode"
+        and not names_street(text)
+        and (m := re.fullmatch(r"\D*(\d{2,9})\D*", text))
+        and not re.search(
+            r"(?i)नंबर\s|number\s\w|के\s+(?:सामने|पास|पीछे)|ke\s+(?:samne|paas|piche)|near|opposite|behind|கிட்ட|பக்க|எதிர",
+            text,
+        )
+    ):
         return {"bad_pincode": m.group(1)}
 
     text = _drop_schedule(LEAD_INS.sub(" ", text))
     if NO_LANDMARK.search(fold(text)) and (expecting == "landmark" or LANDMARK_WORD.search(fold(text))):
         out["no_landmark"] = True
         text = ", ".join(part for part in re.split(r"[,;।]|\.\s", text) if not NO_LANDMARK.search(fold(part)))
-        if expecting == "landmark" and not re.search(r"\d", text):
-            return out
+        if not re.search(r"\d", text):
+            return out  # "no landmark, it's a straight road"
     for pattern in LANDMARKS if not out.get("no_landmark") else ():
         if (m := pattern.search(text)) and (value := _clean(m.group(1))):
             # "Flat 3 near X ke paas": keep only the last comma-free chunk, which the pattern ensures.
@@ -1523,6 +1577,7 @@ STOP_WHOLE = re.compile(
     rf"|^\W*(?:(?:{_OPENER}|now|you|u|to|i|we|want|asked|told|said|must|should|have|need|would like|it|this|these|all|everything|messages|msgs|do|and|really)\W+){{0,7}}sto+p+\W*$"
 )
 OPT_OUT = rx(
+    r"(?:mujhe|mera\s+naam|mera\s+number|me|my\s+(?:name|number))\s+(?:\S+\s+){0,2}?list\s+(?:se|la\s+irundhu)\s+(?:hata|nikal|remove)\w*", r"लिस्ट\s+से\s+(?:हटा|निकाल)\S*", r"(?:remove|take)\s+me\s+(?:from|off)\s+(?:your|the|this)\s+list",
     r"(?:ऐसे|ये|यह|इस\s+तरह\s+के|कोई|aise|ye|yeh|koi)\s+(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:\S+\s+)?(?:आइंदा|कभी|दोबारा|aainda|ainda|kabhi|dobara)\s+(?:\S+\s+)?(?:नहीं|मत|न|nahi|nahin|nhi|mat)\s+(?:चाहिए|चाहिये|भेज\S*|chahiye|bhej\w*)",
     r"(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:भेजना|करना|bhejna|karna)\s+(?:(?:ही|अब|hi|ab)\s+)*(?:बंद|band)\s+(?:कर|kar|kij)\S*",
     # "Take my number off". Not "hata ke naya number daalo", which changes it
@@ -1810,6 +1865,9 @@ HESITATE = rx(
 ASKS_TO_COME = re.compile(
     r"deliver|bring|send|come|bhej|\blao|le aa|aana|aao|parcel|भेज|लाओ|आना|पार्सल|வாங்க|கொண்டு|அனுப்பு|பார்சல்"
 )
+_NOT_ME = re.compile(  # "my wife will be at home, not me"
+    r"(?<=[a-z\u0900-\u0bff])\s*[,.]?\s*(?:(?:main|mai|not|naan)\s+(?:nahi|nahin|nhi|me|i|illa|illai)|मैं\s+(?:नहीं|नही)|நான்\s+(?:இல்ல|இல்லை))\W*$"
+)
 _SAY_AGAIN = re.compile(  # "sorry, say that again"
     r"(?<![a-z])(?:say|tell|repeat)\s+(?:me\s+)?(?:it|that|this)?\s*(?:once\s+)?(?:again|once\s+more)(?![a-z])|come\s+again|(?:phir|fir|dobara|dubara|ek\s+baar)\s+(?:se\s+|phir\s+)?(?:bol\w*|bata\w*)|(?:फिर|दोबारा|एक\s+बार)\s+(?:से\s+|फिर\s+)?(?:बोल|बता)\S*|(?:மறுபடி|திரும்ப)\S*\s+சொல்\S*"
 )
@@ -1968,8 +2026,8 @@ def hand_to(text: str) -> str | None:
     return None
 
 
-_TAG = re.compile(  # "COD hai na?", "इसके पैसे तो नहीं माँगोगे मुझसे?"
-    r"^[^?]*(?<![a-z])(?:hai|h|है)\s+(?:na|ना|न)\s*\?\W*$|^[^?]*(?<![a-z])(?:to|toh|तो)\s+(?:nahi|nahin|nhi|नहीं)\s+(?:\S+\s+)?(?:\w*oge|\w*ogi|hai|hoga|lagega|\S*ोगे|\S*ोगी|है|होगा|लगेगा)(?:\s+\S+){0,3}\s*\?\W*$"
+_TAG = re.compile(  # "COD hai na?", "address mil jayega na?", "इसके पैसे तो नहीं माँगोगे मुझसे?"
+    r"^[^?]*\S\s+(?:na|ना|न)\s*\?\W*$|^[^?]*(?<![a-z])(?:hai|h|है)\s+(?:na|ना|न)\s*\?\W*$|^[^?]*(?<![a-z])(?:to|toh|तो)\s+(?:nahi|nahin|nhi|नहीं)\s+(?:\S+\s+)?(?:\w*oge|\w*ogi|hai|hoga|lagega|\S*ोगे|\S*ोगी|है|होगा|लगेगा)(?:\s+\S+){0,3}\s*\?\W*$"
 )
 MAX_READ = 1000
 # "Come before 11 or don't bother" is about this delivery, not about our messages.
@@ -1980,7 +2038,7 @@ OR_NOT_AT_ALL = re.compile(
 
 _NOW = re.compile(r"(?<![a-z])(?:abhi|right\s+now|just\s+now|now|ippa|ippo)(?![a-z])|अभी|இப்ப\S*")
 _ENGAGED = re.compile(
-    r"(?<![a-z])(?:meeting|driving|drive|class|exam|sleeping|so\s+rah\w*|hospital|busy|office\s+(?:me|mein)|gaadi|train)(?![a-z])|मीटिंग|गाड़ी|गाडी|ड्राइव|क्लास|एग्जाम|सो\s+रह|बिजी|व्यस्त|மீட்டிங்|வண்டி|பிஸி|கிளாஸ்"
+    r"(?<![a-z])(?:meeting|driving|drive|class|exam|on\s+(?:a|another|the)\s+call|call\s+(?:pe|par)|(?:msg|message|text|call|ping)\s+(?:me\s+)?later|baad\s+(?:me|mein)|sleeping|so\s+rah\w*|hospital|busy|office\s+(?:me|mein)|gaadi|train)(?![a-z])|मीटिंग|गाड़ी|गाडी|ड्राइव|क्लास|एग्जाम|सो\s+रह|बिजी|व्यस्त|மீட்டிங்|வண்டி|பிஸி|கிளாஸ்"
 )
 _FOR_GOOD = re.compile(
     r"(?<![a-z])(?:stop|kabhi|dobara|dubara|phir|aage\s+se|ever|again|anymore|any\s+more|unsubscribe|number|block)(?![a-z])|कभी|दोबारा|दुबारा|फिर|आगे\s+से|आइंदा|नंबर|बंद|இனி\S*|நம்பர்|நிறுத்து"
@@ -1994,6 +2052,15 @@ def not_now(folded: str) -> bool:
         and _ENGAGED.search(folded)
         and not _FOR_GOOD.search(folded)
         and OPT_OUT.search(folded)
+    )
+
+
+def without_phone(folded: str) -> str:
+    """ "Note my mobile too, 98765 43210" gives a phone number, not a part of the address."""
+    return re.sub(
+        r"(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)|(?<=\s)\d[\dx*]{6,}(?=\s|$)|(?:mobile|phone|mob|मोबाइल|फोन|போன்|மொபைல்)[^\d]{0,25}\d[\dx*\s-]*",
+        " ",
+        folded,
     )
 
 
@@ -2012,6 +2079,9 @@ def understand(
     if not_now(folded):
         u.intents, u.confidence = ["hesitate"], 0.9
         return u
+    if re.search(r"[.,;!।]\s*STOP\W*$", text) and expecting not in ("address", "landmark"):
+        u.intents, u.confidence = ["opt_out"], 1.0  # "enough of these messages, STOP"
+        return u
     if STOP_WHOLE.search(folded) or OPT_OUT.search(OR_NOT_AT_ALL.sub(" ", folded)):
         u.intents, u.confidence = ["opt_out"], 1.0
         return u
@@ -2027,7 +2097,7 @@ def understand(
         setattr(u, key, value)
 
     # Everything below ignores the address text, so "Sunday Market Road" is not a date.
-    scan = NUMBER_WRONG.sub(" ", folded)
+    scan = _NOT_ME.sub(" ", NUMBER_WRONG.sub(" ", folded))
     for part in (u.line1, u.landmark):
         for piece in (
             [part, *re.split(r"[,;]\s*", part)] if part else ()
@@ -2138,7 +2208,7 @@ def understand(
     said, u.confirms_number = consent.number_confirmed(folded)
     u.agrees, u.agrees_return = consent.to_change(said), consent.to_return(folded)
     if u.agrees_return:  # "return it, I know it can't be changed later" holds "later" and "can't"
-        found[:] = [i for i in found if i not in ("hesitate", "no")]
+        found[:] = [i for i in found if i not in ("hesitate", "no")] or ["yes"]
     if u.agrees and not u.has("yes", "no", "wants", "keep_cash") and not u.has_address:
         found.append("yes")  # "zaroor", "of course": agreement without one of the usual words
     elif "slot" in u.agrees and u.has("wants") and not u.has("yes", "no"):
@@ -2187,6 +2257,8 @@ def keeps_address(folded: str) -> bool:
 
 def _turns_down_a_time(scan: str, today: date) -> bool:
     if any(_away_until(c, _dates_in(c, today)) for c in CLAUSE.split(scan) if c):
+        return True
+    if any(_OUT_OF_TOWN.search(c) and _dates_in(c, today) for c in CLAUSE.split(scan) if c):
         return True
     if PAST.search(scan) or WAS_AWAY.search(scan) or ELSEWHERE.search(scan):
         return False
