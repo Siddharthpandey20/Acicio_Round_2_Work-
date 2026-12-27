@@ -30,7 +30,7 @@ The TMS sandbox answers on two addresses with separate keys: `https://d2fx6o52qv
 - [ ] `/demo` completes a booking and shows its TMS receipt
 - [ ] Desk opens with the passcode. FDE Studio, "Run pre-deployment checks" passes
 - [ ] If a Gemini key is set, the integration check shows the model as answering
-- [ ] The AWS account allows enough parallel Lambda runs. New accounts can be limited to 10, and each customer message holds one while the TMS answers. The deploy prints a note when the limit is low
+- [ ] The AWS account allows enough parallel Lambda runs. New accounts are often limited to 10, and each customer message holds one while the TMS answers. On 27 December 2026 this account turned away 25 of 120 requests when 60 came at once. The pages retry by themselves, an evaluator's script may not. To raise it, free of charge: AWS console, Mumbai region, Service Quotas, AWS Lambda, "Concurrent executions", request 1,000
 
 ## Roll back
 

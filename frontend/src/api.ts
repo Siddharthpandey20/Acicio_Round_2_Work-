@@ -263,24 +263,33 @@ export class ApiError extends Error {
   }
 }
 
+// AWS turns a request away when all the account's server slots are busy. It never reached our code, so asking again
+// cannot do anything twice. Our own 429 answers carry a `detail` and are shown as they are.
+const WAITS = [400, 900, 1800, 3000]
+const turnedAway = (res: Response, body: { detail?: unknown } | null) => res.status === 429 && !body?.detail
+
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  let res: Response
-  try {
-    res = await fetch(`/api${path}`, {
-      method: init?.method ?? (init?.body ? 'POST' : 'GET'),
-      headers: {
-        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-        // The session is an HttpOnly cookie. This header only proves the request comes from this page.
-        ...(path.startsWith('/ops') ? { 'X-Rescue-Desk': '1' } : {}),
-      },
-      body: init?.body ? JSON.stringify(init.body) : undefined,
-    })
-  } catch {
-    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
+  let res: Response, body
+  for (let n = 0; ; n++) {
+    try {
+      res = await fetch(`/api${path}`, {
+        method: init?.method ?? (init?.body ? 'POST' : 'GET'),
+        headers: {
+          ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+          // The session is an HttpOnly cookie. This header only proves the request comes from this page.
+          ...(path.startsWith('/ops') ? { 'X-Rescue-Desk': '1' } : {}),
+        },
+        body: init?.body ? JSON.stringify(init.body) : undefined,
+      })
+    } catch {
+      throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
+    }
+    body = await res.json().catch(() => null)
+    if (n === WAITS.length || !turnedAway(res, body)) break
+    await new Promise((done) => setTimeout(done, WAITS[n] * (0.75 + Math.random() / 2)))
   }
-  const body = await res.json().catch(() => null)
   if (!res.ok) {
-    throw new ApiError(res.status, typeof body?.detail === 'string' ? body.detail : 'Something went wrong. Try again.')
+    throw new ApiError(res.status, typeof body?.detail === 'string' ? body.detail : res.status === 429 ? 'The server is busy. Try again in a moment.' : 'Something went wrong. Try again.')
   }
   return body as T
 }
