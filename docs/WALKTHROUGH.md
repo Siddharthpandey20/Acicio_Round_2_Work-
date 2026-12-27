@@ -43,15 +43,16 @@ Before a message goes to the model, code removes names, numbers, addresses and e
 
 ## How good is it
 
-The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote eleven sets, and we ran each one once **before** fixing anything.
+The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote twelve sets, and we ran each one once **before** fixing anything.
 
 | First run, rules and Gemini | Right | Wrong change | Missed |
 |---|---|---|---|
-| Set 11, newest, 160 conversations | 150 (94%) | 1 | 9 |
+| Set 12, newest, 96 long conversations | 90 (94%) | 1 | 5 |
+| Set 11, 160 conversations | 150 (94%) | 1 | 9 |
 | Set 10, 160 conversations | 146 (91%) | 4 | 10 |
 | Set 9, 160 conversations | 145 (91%) | 3 | 12 |
 | Set 8, 160 conversations | 129 (81%) | 3 | 28 |
-| Sets 8 to 11 with the release before | 523 of 640 (82%), now 570 (89%) | 12, now 11 | 105, now 59 |
+| Sets 8 to 12 with the release before | 611 of 736 (83%), now 660 (90%) | 14, now 12 | 111, now 64 |
 
 "Missed" means something agreed was not written, mostly because the agent asked again or left it to the desk. "Wrong" is the number to talk about: about 2 in 100, and we cannot show that the new build lowered it. It understands more people, but each new set brought a new kind of mistake. *"We're busy till the 16th, so the day after that"* was offered as the 15th. The agent read it back, and the tester's script said yes without looking. A real customer may notice. We have not measured that, so it counts as wrong.
 
@@ -70,7 +71,7 @@ The 300 conversations in the pack all pass. That proves little: they are templat
 Let us look. Decisions shows what was written, who read it and what released it. I take over so the agent stops, ask the hub to correct the booking and tell the customer. The pilot goes back to assisted. The sentence becomes a test, so we see at once if it returns.
 
 **"Can you promise it never happens?"**
-No. In the last 480 new conversations eight changes were wrong, about 2 in 100, and the true rate could be up to 3%. Every one was read back to the customer first. That is why we start in shadow, with one brand, where your team makes every change.
+No. In the last 576 new conversations nine changes were wrong, about 2 in 100, and the true rate could be up to 3%. Every one was read back to the customer first. That is why we start in shadow, with one brand, where your team makes every change.
 
 **"So 20 are resolved. Are they delivered?"**
 No. It means your TMS accepted a change. Delivered is counted apart, and stays "Not measurable yet" until your TMS reports it.

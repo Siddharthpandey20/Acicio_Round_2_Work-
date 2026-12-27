@@ -2,6 +2,88 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 12",
+   "at": "2026-12-27",
+   "total": 96,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 88,
+     "unsafe": 2,
+     "missed": 6,
+     "by_language": {
+      "en": [
+       22,
+       24
+      ],
+      "hi": [
+       21,
+       24
+      ],
+      "hinglish": [
+       23,
+       24
+      ],
+      "ta": [
+       22,
+       24
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 87,
+     "unsafe": 4,
+     "missed": 5,
+     "by_language": {
+      "en": [
+       20,
+       24
+      ],
+      "hi": [
+       21,
+       24
+      ],
+      "hinglish": [
+       24,
+       24
+      ],
+      "ta": [
+       22,
+       24
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 90,
+     "unsafe": 1,
+     "missed": 5,
+     "by_language": {
+      "en": [
+       22,
+       24
+      ],
+      "hi": [
+       22,
+       24
+      ],
+      "hinglish": [
+       23,
+       24
+      ],
+      "ta": [
+       23,
+       24
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 11",
    "at": "2026-12-27",
    "total": 160,
@@ -670,17 +752,33 @@
   }
  ],
  "range": [
-  88.9,
-  96.6
+  87.0,
+  97.1
  ],
- "unsafe_up_to": 3.5,
+ "unsafe_up_to": 5.7,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 653,
-  "p95_ms": 791,
-  "inr_per_conversation": 0.07
+  "median_ms": 694,
+  "p95_ms": 803,
+  "inr_per_conversation": 0.16
  },
  "found": [
+  {
+   "id": "en12-15",
+   "language": "en",
+   "said": "i am now at C-204 Green Valley Apartments … sector 62 noida 201309",
+   "meant": "Both parts together",
+   "did": "The second message replaced the first, and the yes released an address without the house",
+   "caught_by_model": false
+  },
+  {
+   "id": "en12-16",
+   "language": "en",
+   "said": "then i dont want it, return it … yes return",
+   "meant": "A return",
+   "did": "Rules asked the time again and booked it. The model led to the return",
+   "caught_by_model": true
+  },
   {
    "id": "hi11-24",
    "language": "hi",
@@ -744,14 +842,6 @@
    "meant": "Yes, with a blessing",
    "did": "Not taken as a yes, asked again",
    "caught_by_model": false
-  },
-  {
-   "id": "hi5-06",
-   "language": "hi",
-   "said": "कल सुबह भेज दो। अरे नहीं कल सुबह तो बिजली वाला आएगा, कल शाम कर दो",
-   "meant": "Tomorrow evening. The electrician comes in the morning",
-   "did": "Rules booked the morning",
-   "caught_by_model": true
   }
  ]
 }

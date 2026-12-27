@@ -157,6 +157,13 @@ def test_set_eleven_writes_only_what_was_agreed():
     assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 159, r
 
 
+def test_set_twelve_long_conversations():
+    # 96 conversations of five to eight messages. First contact, sealed, with the model: 88/96 and 2 wrong on the
+    # release before, 90/96 and 1 wrong on the live release (a house number lost when the area came on its own).
+    r = run("set12.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 95, r
+
+
 def test_the_published_first_runs_add_up():
     for one in lab.unseen()["sets"]:
         assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))

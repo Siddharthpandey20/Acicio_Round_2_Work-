@@ -29,7 +29,7 @@ Reading: show the scope and what was left out, tests as a gate before each relea
 | Test refusals and guard the write itself ([SABER](https://arxiv.org/abs/2512.07850) † treats steps that change data as the ones to protect) | One module may write. It needs a stored key, a passed check and a yes to that exact change |
 | Start where a person approves each change, and count each approval as a test result (Redpanda †) | Shadow and assisted modes. The desk's agree or disagree is a condition for running alone |
 
-Reading: we found no agreed measure for "changed the wrong thing". We publish our own, about 2 in 100 new conversations (8 of the last 480), and the readiness report asks for at most 1 before the agent may run alone. It fails that condition today.
+Reading: we found no agreed measure for "changed the wrong thing". We publish our own, about 2 in 100 new conversations (9 of the last 576), and the readiness report asks for at most 1 before the agent may run alone. It fails that condition today.
 
 ## What the market already does
 

@@ -630,3 +630,85 @@ def test_they_may_keep_the_old_address(keep):
 )  # fmt: skip
 def test_the_old_address_named_is_not_the_old_address_kept(text):
     assert not nlu.understand(text, MONDAY).old_address
+
+
+# After unseen set 12, conversations of five to eight messages.
+
+
+def test_the_area_on_its_own_keeps_the_house_number():
+    turns = ["the address is old", "i am now at C-204 Green Valley Apartments", "sector 62 noida 201309"]
+    out = lab.simulate([*turns, "no landmark", "yes"], "ADDRESS_ISSUE", "en", serves_all=True)
+    line = out["shipment"]["address"]["line1"]
+    assert "C-204" in line and "sector 62" in line
+
+
+@pytest.mark.parametrize(
+    "old, new, joined",
+    [
+        ("now at C-204 Green Valley", "sector 62 noida", "now at C-204 Green Valley, sector 62 noida"),
+        ("Flat 12 MG Road", "Flat 21 MG Road", "Flat 21 MG Road"),
+        ("Flat 12 MG Road", "21 Park Street", "21 Park Street"),
+        ("12", "Rose Villa, 3rd cross", "12, Rose Villa, 3rd cross"),
+        ("मकान 214, गली 6", "सेक्टर 4", "मकान 214, गली 6, सेक्टर 4"),
+    ],
+)
+def test_joining_an_address_sent_in_parts(old, new, joined):
+    assert nlu.merge_line1(old, new) == joined
+
+
+@pytest.mark.parametrize(
+    "text, landmark",
+    [
+        ("पास में हनुमान मंदिर है", "हनुमान मंदिर"),
+        ("paas mein Hanuman mandir hai", "Hanuman mandir"),
+        ("பக்கத்துல ஐயப்பன் கோவில் இருக்கு", "ஐயப்பன் கோவில்"),
+        ("there is a medical shop nearby", "medical shop"),
+        ("mere paas abhi cash nahi hai", None),
+        ("paas me koi nahi hai", None),
+    ],
+)
+def test_the_landmark_may_come_before_we_ask(text, landmark):
+    assert nlu.understand(text, MONDAY, "pincode").landmark == landmark
+
+
+def test_return_it_after_a_refused_discount_is_not_a_yes_to_the_time():
+    turns = ["bring it tomorrow evening", "any discount possible?", "then i dont want it, return it"]
+    out = lab.simulate(turns, HOME, "en")
+    assert out["writes"] == [] and "seller" in out["replies"][-1][0]
+    assert lab.simulate([*turns, "yes return"], HOME, "en")["writes"] == ["rto"]
+    assert lab.simulate([*turns, "no, bring it"], HOME, "en")["writes"] == []
+
+
+def test_back_to_the_old_address_after_the_new_one_was_read_back():
+    turns = ["address change karna hai", "Plot 62, Udyog Vihar Phase 5, Gurugram", "no landmark", "122016"]
+    out = lab.simulate([*turns, "chhodo, purane pate par hi bhej do, wahi sahi hai", "kal subah", "haan"], HOME, "hinglish", serves_all=True)  # fmt: skip
+    assert out["writes"] == ["reattempt"]
+
+
+@pytest.mark.parametrize(
+    "text, slot",
+    [
+        ("evening. no no morning, evening i have a function", "morning"),
+        ("tomorrow evening, no no, not the morning", "evening"),
+        ("tomorrow morning. sorry, evening", "evening"),
+    ],
+)
+def test_the_time_they_settle_on(text, slot):
+    assert when(text)[1] == slot
+
+
+def test_online_again_together_with_a_time():
+    turns = ["can i pay online", "ok", "yes make it online. and he can come today evening"]
+    out = lab.simulate(turns, "COD_NOT_READY", "en")
+    assert "already" in out["replies"][-1][0] and "Is this correct" in " ".join(out["replies"][-1])
+    assert lab.simulate([*turns, "yes"], "COD_NOT_READY", "en")["writes"] == ["payment-mode", "reattempt"]
+
+
+@pytest.mark.parametrize("yes", ["haan address bhi sahi hai", "हओ भेज दो", "ஆமா அதுவே போதும்"])
+def test_yes_in_long_chats(yes):
+    assert booked(["tomorrow evening", yes])[0] == [("15", "evening")]
+
+
+@pytest.mark.parametrize("no", ["address sahi nahi hai", "time to sahi hai par address galat hai", "address sahi hai kya"])  # fmt: skip
+def test_right_is_not_always_a_yes(no):
+    assert booked(["tomorrow evening", no])[0] == []

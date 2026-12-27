@@ -673,7 +673,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     changing = (
         pending.get("address") or case["flags"].get("address_open") or case["state"] == COLLECTING_ADDRESS
     )
-    if u.old_address and changing and not pending.get("rto") and not case["booking"] and not u.has("yes"):
+    if u.old_address and changing and not pending.get("rto") and not case["booking"]:
         case["flags"].pop("address_open", None)
         pending = case["pending"] = {k: v for k, v in pending.items() if k != "address"} or None
         cases.event(case, "agent", "understood", "The customer keeps the address on file")
@@ -702,7 +702,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
 
     # Answers to "is this correct?" If we said something else in between, ask again: a yes or no may
     # answer that instead.
-    if confirming and not new_info and not case.get("armed", True) and u.has("yes", "refuse", "not_ordered"):
+    # "Then I don't want it" is no answer to an old question about a time. It leads to the question about a return.
+    turned_down = u.has("refuse", "not_ordered")
+    answers = u.has("yes") or turned_down if pending.get("rto") else u.has("yes") and not turned_down
+    if confirming and not new_info and not case.get("armed", True) and answers:
         return [_question(case).strip()]
     if confirming and not new_info:
         # A write needs a plain yes: no question, no doubt, no condition attached.
@@ -765,7 +768,14 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
 
     if u.has("prepaid"):
         if case["payment_mode"] == "PREPAID":
-            return [say("prepaid_already", lang) + _follow_up(case)]
+            already = say("prepaid_already", lang)
+            if u.has("reattempt") or (
+                pending and not pending.get("rto")
+            ):  # "yes, online. And come this evening"
+                u.intents.remove("prepaid")
+                rest = _decide(case, u) if new_info else _advance(case)
+                return [already + "\n\n" + rest[0].strip(), *rest[1:]] if isinstance(rest[0], str) else rest
+            return [already + _follow_up(case)]
         if not allowed["prepaid"]:
             return _ask(case, COLLECTING_SLOT, say("prepaid_not_allowed", lang) + " " + say("q_when", lang))
         pending = _merge(case, prepaid=True)

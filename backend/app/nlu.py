@@ -758,6 +758,10 @@ def _in_figures(folded: str) -> str:
     )
 
 
+def _names_a_time(folded: str) -> bool:
+    return bool(HOUR.search(folded) or any(p.search(folded) for p in SLOT_WORDS.values()))
+
+
 When = tuple[date | None, str | None]
 
 
@@ -774,6 +778,13 @@ def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
         if m.start() and _dates_in(folded[m.end() :], today) and _dates_in(folded[: m.start()], today):
             folded = folded[m.end() :]
             break
+        head, tail = folded[: m.start()], folded[m.end() :]
+        if m.start() and _names_a_time(head) and not _dates_in(tail, today):
+            if extract_when(tail, today)[1]:  # "evening. no no, morning, in the evening I have a function"
+                for pattern in SLOT_WORDS.values():
+                    head = pattern.sub(" ", head)
+                folded = f"{HOUR.sub(' ', head)}. {tail}"
+                break
     if _THEN_THE_WAY_HOME.search(folded):
         folded = HOUR.sub(" ", HOUR_RANGE.sub(" ", folded))
     wanted, errand = ([], []), ([], [])  # days, slots
@@ -1035,7 +1046,16 @@ PIN_SHORT = re.compile(
     r"(?:^|[,\s]+)(?<!\d)([1-9]\d{4}|[1-9]\d{6,7})(?!\d)" + PIN_TAIL + r"\W*$", re.IGNORECASE
 )
 _STOP_AT = r"(?=\s*(?:[,.;।]|$)|\s+(?:and|pin|aur|पिन|और|மற்றும்|பின்)\b)"
+_CLOSE_BY = r"(?:paas|pass|pas|samne|saamne|bagal|peeche|piche)"
+_CLOSE_HI = r"(?:पास|सामने|बगल|पीछे|नजदीक|नज़दीक)"
+_CLOSE_TA = r"(?:பக்கத்துல|பக்கத்தில்|பக்கத்துலயே|எதிர்ல|எதிரில்|எதிருல|எதிரே|பின்னாடி|பின்னால்)"
 LANDMARKS = [
+    # Said on its own, place last: "paas mein Hanuman mandir hai", "பக்கத்துல ஐயப்பன் கோவில் இருக்கு"
+    re.compile(rf"(?:^|[,;।.]\s*)(?:(?:ghar|makan|iske|uske)\s+(?:ke\s+)?)?{_CLOSE_BY}\s+(?:(?:mein|me|main|hi)\s+)+(?:ek\s+)?([^,;।\d]{{3,40}}?)\s+(?:hai|h|padta\s+hai|he)(?![a-z])", re.IGNORECASE),
+    re.compile(rf"(?:^|[,;।.]\s*)(?:(?:घर|मकान|इसके|उसके)\s+(?:के\s+)?)?{_CLOSE_HI}\s+(?:(?:में|ही)\s+)+(?:एक\s+)?([^,;।\d]{{3,40}}?)\s+(?:है|पड़ता\s+है)(?![{DEV}])"),
+    re.compile(rf"(?:^|[,;.]\s*){_CLOSE_TA}\s+(?:ஒரு\s+)?([^,;\d]{{3,40}}?)\s+(?:இருக்கு|இருக்குது|உள்ளது|இருக்கிறது)(?![{TAM}])"),
+    re.compile(r"(?:^|[,;.]\s*)(?:pakkathula|pakathula|pakkathil|ethirla|edhirla)\s+(?:oru\s+)?([^,;\d]{3,40}?)\s+(?:irukku|iruku|irukku)(?![a-z])", re.IGNORECASE),
+    re.compile(r"(?:^|[,;.]\s*)(?:there\s+is|there's|theres)\s+(?:a|an|the|one)\s+([^,;\d]{3,40}?)\s+(?:near\s?by|next\s+door|close\s+by|opposite|right\s+there)(?![a-z])", re.IGNORECASE),
     re.compile(r"[,\s]*(?<![a-z])(?:the\s+)?(?:nearest\s+)?landmark\s*(?:is|hai|:|-)*\s*([^,;।]+?)" + _STOP_AT, re.IGNORECASE),
     re.compile(r"[,\s]*(?:लैंडमार्क|லேண்ட்மார்க்|அடையாளம்)\s*(?:है|:|-)*\s*([^,;।]+?)" + _STOP_AT),
     re.compile(
@@ -1097,6 +1117,12 @@ HOUSE_START = re.compile(
 )
 
 
+_AREA_NUMBER = re.compile(
+    r"(?i)(?<![a-z])(?:sector|sec|phase|block|ward|stage|zone|area|cross|main|gali|lane|street|road)\s*(?:no\.?|number)?\s*-?\s*\d+[a-z]?(?![a-z\d])"
+    r"|(?:सेक्टर|फेज|फ़ेज|ब्लॉक|वार्ड|गली|लेन)\s*(?:नंबर|नं\.?)?\s*\d+|(?:செக்டர்|பிளாக்|வார்டு)\s*\d+|\d+(?:st|nd|rd|th)\s+(?:cross|main|block|stage|phase|floor|street|avenue)"
+)
+
+
 def merge_line1(old: str, new: str) -> str:
     """Join the parts a customer sends one by one, and let a corrected house number replace only itself."""
     if not old or fold(old) in fold(new):
@@ -1109,6 +1135,9 @@ def merge_line1(old: str, new: str) -> str:
         return (
             old if fold(new) in fold(old) else f"{old.strip(' ,.')}, {new}"
         )  # the locality, sent on its own
+    if not now and HOUSE_NUMBER.search(old) and not re.search(r"\d", _AREA_NUMBER.sub(" ", new)):
+        # "now at C-204 Green Valley", then "sector 62 Noida": the number belongs to the area, not to a new house
+        return old if fold(new) in fold(old) else f"{old.strip(' ,.')}, {new}"
     if was and not now:
         street = old[was.end() :].strip(" ,.")
         return old if fold(new) in fold(old) else f"{old}, {new}" if street else f"{old.strip(' ,.')}, {new}"
@@ -1621,7 +1650,9 @@ THANKS = rx(
     "நன்றி",
     "nandri",
 )
-GREETING = re.compile(r"^\W*(?:hi+|hello|hey|namaste|namaskar|vanakkam|नमस्ते|नमस्कार|வணக்கம்|हेलो|हैलो|ஹலோ)\W*$")
+GREETING = re.compile(
+    r"^\W*(?:(?:is\s+)?(?:any\s?one|anybody|some\s?one)(?:\s+is)?\s+there|koi\s+hai|कोई\s+है|yaaravadhu\s+irukk?eengala|யாராவது\s+இருக்கீங்களா|hi+|hello|hey|namaste|namaskar|vanakkam|नमस्ते|नमस्कार|வணக்கம்|हेलो|हैलो|ஹலோ)\W*$"
+)
 WANTS = rx(
     r"(?:i|yes,?)\s+(?:do\s+)?(?:want|need)\s+(?:it|this|the|my)", r"(?:re)?deliver\s+(?:it|again|please)", "try again", "come again", "reschedule", "re-?attempt", "deliver",
     "chahiye", "bhej do", "bhej dijiye", "bhej dena", "dobara", "aa jao", "le lunga", "le lungi", "चाहिए", "भेज दीजिए", "भेज दो", "दोबारा", "आ जाइए", "வேண்டும்", "அனுப்புங்கள்", "வாருங்கள்", "vendum", "venum",
