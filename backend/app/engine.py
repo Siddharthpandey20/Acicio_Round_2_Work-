@@ -93,7 +93,7 @@ def _question(case: dict, details: bool = True) -> str:
     if case["state"] == COLLECTING_LANDMARK:
         return say("ask_landmark", lang)
     if case["state"] == COLLECTING_SLOT and not case["booking"]:
-        return say("ask_when", lang, days=_days(lang))
+        return say("ask_when", lang, days=_days(lang, off=case.get("days_off")))
     if case["outcomes"]:
         return ""
     if case["state"] == COLLECTING_ADDRESS or (
@@ -449,6 +449,8 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
             expecting = None
     asked_for = case.get("asked_for") or {}
     last = date.fromisoformat(asked_for["date"]) if asked_for.get("date") else None, asked_for.get("slot")
+    named = case.get("named_day")
+    last = (*last, date.fromisoformat(named) if named else None)
     reading = nlu.understand(text, today, expecting, last)
     if (
         expecting == "address"
@@ -520,6 +522,9 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
         case["days_off"] = sorted(off | set(case.get("days_off") or []))
     if reading.date and reading.date in (case.get("days_off") or []):
         case["days_off"] = [d for d in case["days_off"] if d != reading.date]
+    asked = date.fromisoformat(reading.date) if reading.date and reading.source != "llm" else None
+    if named := nlu.named_day(nlu.fold(text), today, asked):
+        case["named_day"] = named.isoformat()
     if reading.date or reading.slot:  # for "one day before that", "same time"
         case["asked_for"] = {k: v for k, v in (("date", reading.date), ("slot", reading.slot)) if v} | (
             {"slot": asked_for["slot"]} if asked_for.get("slot") and not reading.slot else {}
@@ -658,7 +663,8 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         if not new_info:
             if pending:
                 return _advance(case)
-            return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang)))
+            days = _days(lang, off=case.get("days_off"))
+            return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=days))
 
     if u.has("paid_claim"):
         return _escalate(case, "Customer says they have paid", "Check payment", "paid_claim")
@@ -678,7 +684,9 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             case["pending"] = {**kept, "reattempt": {"date": u.date, **time}} if u.date else kept or None
             if u.date:
                 return _advance(case)
-            return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang)))
+            return _ask(
+                case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang, off=case.get("days_off")))
+            )
 
     # Answers to "is this correct?" If we said something else in between, ask again: a yes or no may
     # answer that instead.
@@ -959,10 +967,12 @@ def _change_mind(case: dict, u: nlu.Understanding) -> list[str]:
     case["pending"] = {"reattempt": keep} if keep else None
     if pending.get("rto"):
         case["flags"].pop("denied_order", None)
-        return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang)))
+        return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang, off=case.get("days_off"))))
     state = COLLECTING_ADDRESS if pending.get("address") or u.has("change_address") else COLLECTING_SLOT
     question = (
-        say("ask_address", lang) if state == COLLECTING_ADDRESS else say("ask_when", lang, days=_days(lang))
+        say("ask_address", lang)
+        if state == COLLECTING_ADDRESS
+        else say("ask_when", lang, days=_days(lang, off=case.get("days_off")))
     )
     return _ask(case, state, say("what_change", lang) + " " + question)
 

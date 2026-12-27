@@ -143,6 +143,13 @@ def test_set_nine_writes_only_what_was_agreed():
     assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 156, r
 
 
+def test_set_ten_writes_only_what_was_agreed():
+    # First contact, sealed until it was played, with the model: 131/160 on the live release, 146/160 on the build
+    # under test, 4 wrong on both. Three causes: the day after which day, two pincodes, "any time after that".
+    r = run("set10.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 159, r
+
+
 def test_the_published_first_runs_add_up():
     for one in lab.unseen()["sets"]:
         assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))

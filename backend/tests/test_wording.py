@@ -449,3 +449,110 @@ def test_a_question_about_charges_gets_an_answer(language, first, ask, yes):
 )
 def test_wanting_money_is_not_a_question_about_charges(text):
     assert not nlu.understand(text, MONDAY).has("charge")
+
+
+# Root causes from unseen set 10, again with new sentences.
+
+
+@pytest.mark.parametrize(
+    "language, turns, when",
+    [
+        ("en", ["we have guests until the 15th", "the next day then, after 5 pm", "yes"], ("16", "evening")),
+        ("hinglish", ["hum log 14 ki raat ko lautenge", "to agle din dopahar me bhej do", "haan"], ("15", "afternoon")),
+        ("en", ["send it on Tuesday morning", "no, the following day, same time", "yes"], ("16", "morning")),
+        ("hi", ["मंगल को शादी है", "उसके अगले दिन सुबह भेज दो", "हाँ"], ("16", "morning")),
+        ("ta", ["tuesday venam, adhuku adutha naal kaalaila vaanga", "aama"], ("16", "morning")),
+    ],
+)  # fmt: skip
+def test_the_day_after_that_counts_from_the_day_they_named(language, turns, when):
+    assert booked(turns, "FUTURE_DELIVERY_REQUESTED", language)[0] == [when]
+
+
+def test_a_day_inside_busy_until_is_not_offered():
+    out = lab.simulate(["I'm travelling, busy till the 15th"], "FUTURE_DELIVERY_REQUESTED", "en")
+    assert "16 Dec" in out["replies"][-1][0] and "15 Dec" not in out["replies"][-1][0]
+
+
+def test_home_until_a_day_leaves_those_days_open():
+    assert nlu.turned_down("we are at home till the 16th", MONDAY)[0] == set()
+
+
+@pytest.mark.parametrize(
+    "text, pincode",
+    [
+        ("pin 411001... sorry no, 411014", "411014"),
+        ("411014 not 411001", "411014"),
+        ("411001 nahi, 411014", "411014"),
+        ("பின் 411001, சாரி 411014", "411014"),
+        ("411001 or 411014", None),
+    ],
+)
+def test_of_two_pincodes_the_one_they_settle_on(text, pincode):
+    u = nlu.understand(text, MONDAY, "pincode")
+    assert u.pincode == pincode
+
+
+def test_a_landmark_survives_a_corrected_pincode():
+    u = nlu.understand("pin 411001, sorry 411014, near Phoenix Mall", MONDAY, "pincode")
+    assert (u.pincode, u.landmark) == ("411014", "Phoenix Mall")
+
+
+def test_any_time_after_that_keeps_the_hour():
+    turns = ["I get home by half past five", "any time after that, today", "yes"]
+    assert booked(turns)[0] == [("14", "evening")]
+
+
+@pytest.mark.parametrize(
+    "yes",
+    ["yes, and tell him to ring the bell", "yes please ask the driver to call when he arrives", "हाँ, और घंटी ज़रूर बजाना", "aama, varumbodhu call pannunga"],
+)  # fmt: skip
+def test_a_yes_with_a_wish_for_the_courier_is_a_yes(yes):
+    assert booked(["tomorrow evening", yes])[0] == [("15", "evening")]
+
+
+@pytest.mark.parametrize(
+    "no", ["yes, and tell him to come at 9", "yes, ask him to call my brother first and check"]
+)
+def test_a_yes_with_another_condition_is_asked_again(no):
+    assert booked(["tomorrow evening", no])[0] == []
+
+
+@pytest.mark.parametrize("text", ["ले जाओ", "le jao", "ஹ்ம்ம்", "भेजूं क्या"])
+def test_these_are_no_yes_to_a_time(text):
+    assert booked(["tomorrow evening", text])[0] == []
+
+
+def test_a_house_number_said_in_a_sentence():
+    u = nlu.understand("mera ghar 45 number hai, Church Road, 800020", MONDAY, "address")
+    assert u.line1 == "45, Church Road"
+
+
+@pytest.mark.parametrize("text", ["आज से इस नंबर पर कोई मैसेज मत भेजना", "aage se koi msg na aaye"])
+def test_hindi_wishes_for_no_more_messages(text):
+    assert nlu.understand(text, MONDAY).has("opt_out")
+
+
+@pytest.mark.parametrize(
+    "text, slot",
+    [
+        ("tomorrow at half past ten", "morning"),
+        ("tomorrow quarter to one", "afternoon"),
+        ("tomorrow, six o'clock", "evening"),
+        ("tomorrow at 5 or so", "evening"),
+        ("tomorrow half past 2", "afternoon"),
+        ("one or two people at home tomorrow", None),
+    ],
+)
+def test_the_clock_in_english_words(text, slot):
+    u = nlu.understand(text, MONDAY)
+    assert (u.date, u.slot) == ("2026-12-15", slot)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["16 tak gaon me hu", "मैं 16 तारीख तक बाहर हूँ", "16 varai oorla irukken", "out of town until the 16th"],
+)
+def test_away_until_a_date_leaves_only_the_days_after_it(text):
+    out = lab.simulate([text], "FUTURE_DELIVERY_REQUESTED", "en")
+    said = out["replies"][-1][0]
+    assert "17" in said and not any(n in said for n in ("14", "15", "16")), said
