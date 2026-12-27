@@ -59,7 +59,7 @@ aws cloudformation deploy --region "$REGION" --stack-name "$STACK" --template-fi
   --parameter-overrides TmsBaseUrl="$TMS" TmsApiKey="$TMS_API_KEY" EncryptionKey="$APP_ENCRYPTION_KEY" GeminiApiKey="${GEMINI_API_KEY:-}" \
   OpsPasscode="$OPS_PASSCODE" WebhookSecret="${WEBHOOK_SECRET:-}" \
   TwilioAccountSid="${TWILIO_ACCOUNT_SID:-}" TwilioAuthToken="${TWILIO_AUTH_TOKEN:-}" VoiceFrom="${VOICE_FROM:-}" \
-  VoiceAllowed="${VOICE_ALLOWED:-}" PublicUrl="${PUBLIC_URL:-}" > /dev/null
+  VoiceAllowed="${VOICE_ALLOWED:-}" VoiceHours="${VOICE_HOURS:-10-19}" VoiceTrial="${VOICE_TRIAL:-false}" PublicUrl="${PUBLIC_URL:-}" > /dev/null
 URL=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='Url'].OutputValue" --output text)
 echo "Deployed: $URL"
 curl -fsS --retry 5 --retry-all-errors "${URL}api/health" && echo

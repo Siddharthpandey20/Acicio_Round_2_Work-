@@ -15,6 +15,13 @@ def _phones(listed: str) -> tuple[str, ...]:
     )
 
 
+def _hours(raw: str) -> tuple[int, int]:
+    """ "10-19": from 10:00 up to 19:00. Anything that is not a span within one day keeps the safe default."""
+    m = re.fullmatch(r"\s*(\d{1,2})\s*-\s*(\d{1,2})\s*", raw)
+    first, last = (int(m[1]), int(m[2])) if m else (10, 19)
+    return (first, last) if first < last <= 24 else (10, 19)
+
+
 def _flag(name: str, default: bool) -> bool:
     raw = os.getenv(name)
     return default if raw is None else raw.strip().lower() in {"1", "true", "yes", "on"}
@@ -77,6 +84,11 @@ class Settings:
     voice_from: str = field(default_factory=lambda: os.getenv("VOICE_FROM", ""))
     voice_allowed: tuple[str, ...] = field(default_factory=lambda: _phones(os.getenv("VOICE_ALLOWED", "")))
     voice_daily_limit: int = field(default_factory=lambda: int(os.getenv("VOICE_DAILY_LIMIT", "20")))
+
+    # IST, for the client's legal team to confirm. Wider hours are for tests on the owner's own phone.
+    voice_hours: tuple[int, int] = field(default_factory=lambda: _hours(os.getenv("VOICE_HOURS", "10-19")))
+    # A trial account takes only the basic call options, waits 5 seconds for an answer and follows 10 links.
+    voice_trial: bool = field(default_factory=lambda: _flag("VOICE_TRIAL", False))
 
     run_worker: bool = field(default_factory=lambda: _flag("RUN_WORKER", True))
     worker_interval_s: float = field(default_factory=lambda: float(os.getenv("WORKER_INTERVAL_S", "20")))
