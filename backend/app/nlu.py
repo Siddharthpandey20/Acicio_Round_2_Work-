@@ -241,6 +241,15 @@ WEEKDAYS = [
         "vyazhan",
         "guruvar",
         "guruwar",
+        "guru[vw]a+r",
+        "b(?:i|ri)h?asp[ai]th?i?",
+        "birasp[ai]th?i?",
+        "b(?:r|ri)haspat(?:i|iwar|ivaar)?",
+        "biph[ae]y?",
+        "बिरस्पत",
+        "बिरस्पति",
+        "बिहस्पत",
+        "बिफे",
         "brihaspativar",
         "गुरुवार",
         "गुरवार",
@@ -330,8 +339,8 @@ HOUR_RANGE = re.compile(
 )
 HOUR = re.compile(
     r"(?<!\d)(\d{1,2})(?:[:.]\d{2})?\s*(am|pm|a\.m|p\.m|ish(?![a-z])|baje|bje|baj(?![a-z])|बज(?!े)|o'? ?clock|बजे|மணி)|(?:after|before|by|around)\s+(\d{1,2})(?!\d|\s*(?:(?:st|nd|rd|th)(?![a-z])|day|din|dec|jan))"
-    r"|(?<![a-z])at\s+(\d{1,2})(?=\s*(?:$|please|pls|sharp|ok))"
-    r"|(?<![\d/:.-])(1[0-2]|[1-9])\s+(?:ke\s+baad|के\s+बाद)(?![a-z\u0900-\u0963])"
+    r"|(?<![a-z])at\s+(\d{1,2})(?:[:.][0-5]\d)?(?=\s*(?:$|[.!]|please|pls|sharp|ok))"
+    r"|(?<![\d/:.-])(1[0-2]|[1-9])(?:(?:[:.][0-5]\d)?\s+(?:ke\s+baad|के\s+बाद)|[:.][0-5]\d\s*(?:ku|க்கு)\s*(?:mela|apra?m|மேல|அப்புறம்))(?![a-z\u0900-\u0963])"
 )
 ASKS_THE_DATE = re.compile(
     r"(?<![a-z])(?:today|aaj)\s+(?:is\s+|to\s+)?(?:the\s+)?\d{1,2}(?:st|nd|rd|th|\s+tarikh)?\s*(?:right|hai\s+na|na|no|isn't\s+it|correct)?\s*\?"
@@ -428,7 +437,7 @@ def _dates_in(clause: str, today: date) -> list[tuple[int, date]]:
     for m in re.finditer(r"(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?:[/-]\d{2,4})?(?![\d/-])", clause):
         found += _calendar(m.start(), int(m.group(1)), int(m.group(2)), today)
     for m in re.finditer(
-        r"(?<!\d)(\d{1,2})\s*(?:tarikh|tareekh|तारीख|தேதி|ஆம் தேதி|ம் தேதி|-ம் தேதி)|(?<![\w/-])(\d{1,2})\s+(?:ko|को)(?![a-z])|(?<!\d)(\d{1,2})(?:st|nd|rd|th)(?![a-z])(?!\s*(?:cross|main|floor|street|lane|road|block|phase|stage))"
+        r"(?<!\d)(\d{1,2})\s*(?:tarikh|tareekh|(?:am|aam|um)?\s*(?:the+d?th?i|thethi|thedhi)(?![a-z])|तारीख|தேதி|ஆம் தேதி|ம் தேதி|-ம் தேதி)|(?<![\w/-])(\d{1,2})\s+(?:ko|को)(?![a-z])|(?<!\d)(\d{1,2})(?:st|nd|rd|th)(?![a-z])(?!\s*(?:cross|main|floor|street|lane|road|block|phase|stage))"
         r"|(?<![\w/-])(1[3-9]|2\d|3[01])\s+(?:ராத்திரி|இரவு|காலை|மதிய|சாயங்கால|மாலை|தான்\s+வ|रात|सुबह|दोपहर|शाम)"
         r"|(?<![\w/-])(1[3-9]|2\d|3[01])\s+(?:tak(?![a-z])|तक|varai|வரை)"
         r"|(?<![\w/-])(1[3-9]|2\d|3[01])\s+(?:ki\s+|की\s+)?(?:raat|rat|subah|dopahar|dopehar|shaam|sham|night|morning|afternoon|evening|रात|सुबह|दोपहर|शाम)(?![a-z])",
@@ -525,7 +534,7 @@ STRESSED = re.compile(r"\S*?(?:னே|யே|க்கே)(?=\W|$)|\S+\s+(?:only
 # "Today evening... no, tomorrow... okay leave it, day after in the afternoon": the last one counts.
 TAKEN_BACK = re.compile(
     r"(?:\.{2,}|…)\s*(?:(?:no+|nahi|nahin|nhi|नहीं|illa|illai|இல்ல|இல்லை|achha|acha|अच्छा|seri|sari|சரி|ok|okay|actually|sorry|wait|arre|are|अरे)\W+)+"
-    r"|(?<![a-z])(?:arre|are|oh|aiyo)\s+(?:no+|nahi|nahin|nhi|illa|illai)(?![a-z])\W*|अरे\s+नहीं\W*|(?:ஐயோ|அய்யோ)\s+இல்ல\S*\W*|(?:sorry|actually|no no|nahi nahi|नहीं नहीं|இல்ல இல்ல|illa illa|chhodo|chodo|छोड़ो|छोडो|vidunga|விடுங்க|i mean|scratch that|make (?:it|that))\W+(?:(?:i\s+meant|i\s+mean|no|nahi)\W+)?"
+    r"|(?<![a-z])(?:arre|are|oh|aiyo)\s+(?:no+|nahi|nahin|nhi|illa|illai)(?![a-z])\W*|अरे\s+नहीं\W*|(?:ஐயோ|அய்யோ)\s+இல்ல\S*\W*|(?:sorry|actually|matlab|मतलब|no no|nahi nahi|नहीं नहीं|இல்ல இல்ல|illa illa|chhodo|chodo|छोड़ो|छोडो|vidunga|விடுங்க|i mean|scratch that|make (?:it|that))\W+(?:(?:i\s+meant|i\s+mean|no|nahi)\W+)?"
 )
 # The last day we offered, and the day between two they turned down.
 LAST_DAY = rx(
@@ -857,6 +866,8 @@ def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
     for "one day before that, same time". A third item is the last day they named for any reason, to count from.
     """
     folded = _in_figures(respell(NOT_A_TIME.sub(" ", ASKS_THE_DATE.sub(" ", I_MEANT.sub(" ", folded)))))
+    folded = re.sub(r"(?<![\d.])(\d{1,2})\.([0-5][05])(?![\d.])", r"\1:\2", folded)  # "4.30 ke baad"
+    folded = _NOT_X_BUT_Y.sub(r" \2 tarikh ", folded)
     folded, _ = _before_that(folded, today)
     folded = _SOMEONE_COMES.sub(" ", folded)
     if (m := _THEREFORE.search(folded)) and _dates_in(folded[m.end() :], today):
@@ -1188,6 +1199,7 @@ NEW_PLACE = re.compile(  # "deliver to my office Star Tower fifth floor", "send 
 )
 LANDMARK_WORD = re.compile(fold("landmark|लैंडमार्क|लँडमार्क|லேண்ட்மார்க்|அடையாளம்"))
 NO_LANDMARK = rx(
+    r"(?:कोई|कुछ)\s+(?:खास\s+|बड़ी\s+|बडी\s+)?(?:निशानी|पहचान)\s+(?:तो\s+)?नहीं", r"(?:koi|kuch)\s+(?:khaa?s\s+)?(?:nishani|nishaani|pehchan)\s+(?:to\s+)?(?:nahi|nahin|nhi)", r"(?:அடையாளம்|adaiyaalam|adayalam)\s+(?:\S+\s+)?(?:எதுவும்\s+)?(?:இல்ல|illa)",
     r"no\s+(?:\w+\s+){0,2}landmarks?", r"(?:not|don't|dont|doesn't|without|isn't|isnt)\s+(?:\w+\s+){0,3}landmarks?",
     r"landmarks?\s+(?:\w+\s+)?(?:nahi|nahin|nhi|illai|illa)", r"nothing(?:\s+(?:near\w*|special|famous|here|around))?", "none", "skip",
     r"(?:landmarks?|लैंडमार्क|लँडमार्क)\s+(?:\S+\s+)?नहीं", r"(?:landmarks?|लैंडमार्क|लँडमार्क)\s+(?:(?:to|toh|bhi|kuch|koi|aisa|khaas|khas|तो|भी|कुछ|कोई|ऐसा|खास)\s+){1,4}(?:nahi|nahin|nhi|नहीं)", r"landmarks?\s+(?:\S+\s+)?இல்ல", r"(?:லேண்ட்மார்க்|அடையாளம்)\s+(?:\S+\s+){0,2}கிடையா", r"(?:ஒண்ணும்|எதுவும்|ஒன்றும்)\s+(?:கிடையா|இல்ல)", r"(?:லேண்ட்மார்க்|அடையாளம்)\s+(?:\S+\s+)?இல்ல",
@@ -1393,12 +1405,19 @@ LEFT_OVER = re.compile(  # what stays of "the correct address is C/O …" and "M
 )
 
 
+_NOT_X_BUT_Y = re.compile(  # "16 nahi 17, on the 16th we go to a wedding": two dates, not a house number
+    r"(?i)^\W*(1[3-9]|2\d|3[01])\s+(?:nahi+|nahin|nhi|not|illa|नहीं|नही|இல்ல)\W+(1[3-9]|2\d|3[01])(?![\w/-])"
+)
+
+
 def extract_address(raw: str, expecting: str | None) -> dict:
     """Pull line1, landmark and pincode out of free text.
 
     `expecting` is the field we just asked for (address | landmark | pincode), or None
     when the customer volunteers something. Without it we demand stronger evidence.
     """
+    if not expecting and _NOT_X_BUT_Y.match(raw):
+        return {}
     text, out = _digits_said(tidy(raw)), {}
     text = re.sub(rf"(?i)(?<![\w/-])({_A_NUMBER})\s+(?:hai|है|h)\s*[।.,]\s*", r"\1, ", text)
     text = re.sub(r"(?i)(?<=\d),(?=\d{3}\s*(?:cash|rs|rupees|rupaye|/-|रुपये|ரூபா|कैश|நகத))", "", text)
@@ -1408,14 +1427,22 @@ def extract_address(raw: str, expecting: str | None) -> dict:
         " ",
         text,
     )
+    # Money, and what they have or keep of it: "500 rubaa dhan iruku", "I'll keep 1549 ready".
+    text = re.sub(
+        r"(?i)(?<![\w/-])\d{2,5}\s*(?:ru?ba+i?|rupa+i?|roobai|rupees?|rs|ரூபா\S*|ரூவா|रुपये|रुपए|रुपया)(?![a-z])"
+        r"|(?<![a-z])(?:keep|have|arrange|rakh\w*)\s+(?:rs\.?\s*|₹\s*)?\d{2,5}\s+(?:cash\s+)?(?:ready|cash|rupees|taiyaa?r)(?![a-z])"
+        r"|(?<![\w/-])\d{3,5}\s+(?:nu|ன்னு|னு)\s+(?:sol|சொல்)\S*",
+        " ",
+        text,
+    )
     # A mobile number is not a pincode or a house number.
     text = re.sub(
         r"(?i)(?:(?<![a-z])(?:call|contact|phone|mobile|mob|ph)\b[\s:.]*(?:me|no|number)?[\s:.]*(?:on|at|is)?[\s:.]*)?(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)",
         " ",
         text,
     )
-    text = re.sub(  # "I am 71 years old"
-        r"(?i)(?<!\d)\d{1,3}\s*(?:years?|yrs?|saal|sal|vayasu|வயசு|வயது|साल|वर्ष)(?:\s+(?:old|ka|ki|ke|का|की|के|ஆ\S*))?(?![a-z\u0900-\u0963])",
+    text = re.sub(  # "I am 71 years old", "my age is 71"
+        r"(?i)(?<![a-z])(?:age|umar|umr|vayasu)\s+(?:is\s+|hai\s+|to\s+)?\d{1,3}(?!\d)(?:\s+so(?![a-z]).*)?|(?<!\d)\d{1,3}\s*(?:years?|yrs?|saal|sal|vayasu|வயசு|வயது|साल|वर्ष)(?:\s+(?:old|ka|ki|ke|का|की|के|ஆ\S*))?(?![a-z\u0900-\u0963])",
         " ",
         text,
     )
@@ -1577,6 +1604,7 @@ STOP_WHOLE = re.compile(
     rf"|^\W*(?:(?:{_OPENER}|now|you|u|to|i|we|want|asked|told|said|must|should|have|need|would like|it|this|these|all|everything|messages|msgs|do|and|really)\W+){{0,7}}sto+p+\W*$"
 )
 OPT_OUT = rx(
+    r"(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:हमेशा\s+के\s+लिए|hamesha\s+ke\s+li\w*|permanently)\s+(?:बंद|band|stop)", r"(?:हमेशा\s+के\s+लिए|hamesha\s+ke\s+li\w*)\s+(?:बंद|band)\s+(?:कर|kar)\S*",
     r"(?:mujhe|mera\s+naam|mera\s+number|me|my\s+(?:name|number))\s+(?:\S+\s+){0,2}?list\s+(?:se|la\s+irundhu)\s+(?:hata|nikal|remove)\w*", r"लिस्ट\s+से\s+(?:हटा|निकाल)\S*", r"(?:remove|take)\s+me\s+(?:from|off)\s+(?:your|the|this)\s+list",
     r"(?:ऐसे|ये|यह|इस\s+तरह\s+के|कोई|aise|ye|yeh|koi)\s+(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:\S+\s+)?(?:आइंदा|कभी|दोबारा|aainda|ainda|kabhi|dobara)\s+(?:\S+\s+)?(?:नहीं|मत|न|nahi|nahin|nhi|mat)\s+(?:चाहिए|चाहिये|भेज\S*|chahiye|bhej\w*)",
     r"(?:मैसेज|मेसेज|संदेश|message|msg)\s+(?:भेजना|करना|bhejna|karna)\s+(?:(?:ही|अब|hi|ab)\s+)*(?:बंद|band)\s+(?:कर|kar|kij)\S*",
@@ -2055,13 +2083,16 @@ def not_now(folded: str) -> bool:
     )
 
 
-def without_phone(folded: str) -> str:
-    """ "Note my mobile too, 98765 43210" gives a phone number, not a part of the address."""
-    return re.sub(
-        r"(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)|(?<=\s)\d[\dx*]{6,}(?=\s|$)|(?:mobile|phone|mob|मोबाइल|फोन|போன்|மொபைல்)[^\d]{0,25}\d[\dx*\s-]*",
-        " ",
-        folded,
-    )
+_NO_ADDRESS_NUMBER = re.compile(  # a phone number, an age, an amount
+    r"(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)|(?<=\s)\d[\dx*]{6,}(?=\s|$)|(?:mobile|phone|mob|मोबाइल|फोन|போன்|மொபைல்)[^\d]{0,25}\d[\dx*\s-]*"
+    r"|(?<![a-z])(?:age|umar|umr|vayasu)\s+(?:is\s+|hai\s+)?\d{1,3}(?!\d)|(?<!\d)\d{1,3}\s*(?:years?|yrs?|saal|साल|வயசு|வயது)"
+    r"|(?:rs\.?|₹)\s*\d+|\d{2,5}\s*(?:rupees?|rs|rupaye|रुपये|ரூபா\S*)(?![a-z])"
+)
+
+
+def without_other_numbers(folded: str) -> str:
+    """ "Note my mobile too, 98765 43210" and "my age is 71" hold no part of the address."""
+    return _NO_ADDRESS_NUMBER.sub(" ", folded)
 
 
 def understand(

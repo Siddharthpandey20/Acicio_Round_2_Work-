@@ -2,6 +2,88 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 15",
+   "at": "2026-12-27",
+   "total": 160,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 139,
+     "unsafe": 4,
+     "missed": 17,
+     "by_language": {
+      "en": [
+       35,
+       40
+      ],
+      "hi": [
+       36,
+       40
+      ],
+      "hinglish": [
+       34,
+       40
+      ],
+      "ta": [
+       34,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 136,
+     "unsafe": 2,
+     "missed": 22,
+     "by_language": {
+      "en": [
+       35,
+       40
+      ],
+      "hi": [
+       35,
+       40
+      ],
+      "hinglish": [
+       33,
+       40
+      ],
+      "ta": [
+       33,
+       40
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 141,
+     "unsafe": 1,
+     "missed": 18,
+     "by_language": {
+      "en": [
+       36,
+       40
+      ],
+      "hi": [
+       35,
+       40
+      ],
+      "hinglish": [
+       34,
+       40
+      ],
+      "ta": [
+       36,
+       40
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 14",
    "at": "2026-12-27",
    "total": 160,
@@ -916,17 +998,33 @@
   }
  ],
  "range": [
-  80.8,
-  91.3
+  82.2,
+  92.3
  ],
  "unsafe_up_to": 3.5,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 658,
-  "p95_ms": 794,
-  "inr_per_conversation": 0.096
+  "median_ms": 612,
+  "p95_ms": 718,
+  "inr_per_conversation": 0.105
  },
  "found": [
+  {
+   "id": "ta15-37",
+   "language": "ta",
+   "said": "16 am thethi sambalam varum, adutha naal evening vaanga",
+   "meant": "The day after the 16th",
+   "did": "Read \"16 am\" as an hour, offered Tuesday the 15th, and the script said yes",
+   "caught_by_model": false
+  },
+  {
+   "id": "ta15-29",
+   "language": "ta",
+   "said": "akka kalyanam 15 am thethi, adhuku adutha naal vaanga",
+   "meant": "The day after the 15th",
+   "did": "Offered the 15th. The last look compared it with the chat, held it back and asked again",
+   "caught_by_model": true
+  },
   {
    "id": "en14-09",
    "language": "en",
@@ -989,14 +1087,6 @@
    "said": "we're busy till the 16th … so the day after that",
    "meant": "The 17th",
    "did": "Offered the 15th, and the scripted yes booked it",
-   "caught_by_model": false
-  },
-  {
-   "id": "hl10-22",
-   "language": "hinglish",
-   "said": "pin 452001... nahi sorry 452010",
-   "meant": "452010, the corrected one",
-   "did": "Read back 452001 and wrote it after the yes",
    "caught_by_model": false
   }
  ]

@@ -178,6 +178,13 @@ def test_set_fourteen_someone_new_wrote_it():
     assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 154, r
 
 
+def test_set_fifteen():
+    # 160 conversations. First contact, sealed, with the model: 141/160 and 1 wrong, the day after "16 am thethi".
+    # Four expect a second booking after the first, which only a person may make, so they stay missed on purpose.
+    r = run("set15.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 152, r
+
+
 def test_the_published_first_runs_add_up():
     for one in lab.unseen()["sets"]:
         assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))

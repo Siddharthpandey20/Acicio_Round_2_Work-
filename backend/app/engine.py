@@ -507,7 +507,7 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
             reading.line1, reading.intents, reading.confidence = part, ["address"], 0.8
     if draft and case["state"] == CONFIRMING and not (reading.intents or reading.has_address):
         shown = nlu.fold(" ".join(str(v) for v in cases.unseal(draft).values()))
-        if any(n not in shown for n in re.findall(r"\d+", nlu.without_phone(nlu.fold(text)))):
+        if any(n not in shown for n in re.findall(r"\d+", nlu.without_other_numbers(nlu.fold(text)))):
             # A number we did not understand, about an address we just read back. Never ask for a yes to the old one.
             reading.intents, reading.confidence = ["change_address"], 0.8
     if not reading.line1 and (who := nlu.hand_to(text)) is not None:

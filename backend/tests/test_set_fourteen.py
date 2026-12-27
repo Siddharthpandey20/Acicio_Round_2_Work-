@@ -187,3 +187,65 @@ def test_out_of_town_that_day_is_not_a_wish_for_it(text):
 def test_out_of_town_one_day_and_free_on_another():
     u = understand("budhwar ko gaon ja raha hu, kal shaam bhej do")
     assert (u.date, u.slot) == ("2026-12-15", "evening")
+
+
+# Set 15 ------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text, day, slot",
+    [
+        ("16 am thethi sambalam varum, adutha naal evening vaanga", 17, "evening"),
+        ("akka kalyanam 15 am thethi, adhuku adutha naal vaanga", 16, None),
+        ("16 nahi 17, 16 ko to shadi me jana hai", 17, None),
+        ("haan kal subah... matlab parso subah, kal to main nikal raha hu", 16, "morning"),
+        ("guruvaar", 17, None),
+        ("guruvaar 4.30 ke baad aana", 17, "evening"),
+        ("viyalan 4.30ku mela vaanga", 17, "evening"),
+        ("बिरस्पत को भेजिएगा, सुबह नौ बजे के बाद, दस तक", 17, "morning"),
+    ],
+)
+def test_days_in_the_words_of_set_fifteen(text, day, slot):
+    u = understand(text)
+    assert u.date == f"2026-12-{day}" and not u.has_address
+    assert slot is None or u.slot == slot
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["500 rubaa dhan iruku, 1200 nu solreenga", "yes ok, I'll keep 1549 ready", "My age is 71 so tell him to come up, lift is there"],
+)  # fmt: skip
+def test_money_and_age_are_not_an_address(text):
+    assert not understand(text).has_address
+
+
+@pytest.mark.parametrize("text", ["12/7 Lake View Road, near temple, 600033", "1200 Rose Street, Pune"])
+def test_real_house_numbers_stay(text):
+    assert understand(text, "address").line1
+
+
+def test_understood_is_not_a_yes_to_a_return():
+    assert not consent.to_return(nlu.fold("samajh gaya")) and not consent.near_return(nlu.fold("समझ गया"))
+    assert consent.near_return(nlu.fold("haan samajh gaya, seller ko wapas kar do"))
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["ok good then yes go ahead", "Very good. Yes, please do that.", "ok to done, haan", "yes ok, I'll keep 1549 ready", "हाँ अब सब ठीक है", "haan save kar do"],
+)  # fmt: skip
+def test_more_ways_to_say_yes(said):
+    assert play("tomorrow evening", said)["writes"] == ["reattempt"]
+
+
+def test_messages_closed_for_ever():
+    assert understand("मैसेज हमेशा के लिए बंद करो, दोबारा कभी मत भेजना").has("opt_out")
+
+
+def test_no_landmark_in_hindi():
+    assert understand("कोई खास निशानी नहीं है", "landmark").no_landmark
+
+
+def test_a_booking_is_never_moved_by_a_second_yes():
+    # Four conversations of set 15 expect a second booking after the first. The desk does that with the courier.
+    out = play("tomorrow morning", "yes", "no wait, make it evening", "yes")
+    assert out["writes"] == ["reattempt"]
