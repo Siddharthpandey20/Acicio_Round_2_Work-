@@ -76,9 +76,9 @@ The 300 conversations in the pack all pass. That proves little: they are templat
 Let us look. Decisions shows what was written, who read it and what released it. I take over so the agent stops, ask the hub to correct the booking and tell the customer. The pilot goes back to assisted. The sentence becomes a test, so we see at once if it returns.
 
 **"Can you promise it never happens?"**
-No. In the last 560 new conversations four changes were wrong, 0.7%, and the true rate could be up to 1.8%. Two were customers who said "not now" and were taken off the list, two were parcels booked for the wrong day, read back to the customer first. That is why we start in shadow, with one brand, where your team makes every change.
+No. In the newest three sets, 440 new conversations, two changes were wrong, 0.5%, and the true rate could be up to 1.6%. One parcel was booked for the wrong day, read back to the customer first. One was marked for return because the agent misread a customer who wanted no trouble with cash. That is why we start in shadow, with one brand, where your team makes every change.
 
-**"So 20 are resolved. Are they delivered?"**
+**"So these are resolved. Are they delivered?"**
 No. It means your TMS accepted a change. Delivered is counted apart, and stays "Not measurable yet" until your TMS reports it.
 
 **"How many returns will you save me?"**

@@ -22,7 +22,7 @@ The courier fails an attempt and the TMS records an NDR. Forty people in Gurugra
 | Language is empty for 613 (31%). Where filled, it is only the usual language of the city | Not trusted. We follow what the customer writes, which differs in 108 of 300 samples |
 | 130 of 266 refusals (49%) say "not ordered" | Ask once whether family ordered it, then offer the return |
 | All 757 "not reachable" remarks are the same sentence | It proves nothing. If a customer says nobody came, both versions are kept and a person decides |
-| All 176 "pincode mismatch" pincodes fit the city by their first three digits, yet 49 are not on a public India Post list, and the TMS calls those serviceable | City and pincode are read back to the customer |
+| All 176 "pincode mismatch" pincodes fit the city by their first three digits, yet 49 are not on a public India Post list, and the TMS called all 35 of those we tried serviceable | City and pincode are read back to the customer |
 | No brand or city has more failures than chance explains | No brand ranking |
 | In the samples, 86 of 183 accepted fixes have no delivery date | After an address or payment change the agent always asks for a slot |
 

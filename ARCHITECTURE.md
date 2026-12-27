@@ -43,7 +43,7 @@
 | Rules and model disagree on keep or return | Ask which |
 | Only the model thinks it means STOP | Ask. A yes to that stops the messages and cannot confirm an older change |
 | Anything else | Rules decide, the model fills a slot or day they left open |
-| Timeout, rate limit, bad key, invalid JSON | Rules alone, with the cause recorded. Three failures pause the model for a minute |
+| Timeout, rate limit, bad key, invalid JSON | Rules alone, with the cause recorded. Three failures in a row, or one rate limit or refused key, pause the model |
 
 The model may also write one opening sentence. It is used only before a question of ours, and only if every word is on a short sympathy list in the right script. The list has no word for a parcel, a day, money, a code or an action. Bookings, prices, addresses and outcomes always come from fixed copy.
 
@@ -82,7 +82,6 @@ Either can hold a change back, and then the customer is asked once more. Neither
 | Playbook (`playbooks.py`) | Versions are never edited. Unknown settings are refused. Consent, one reminder, STOP, no refunds and access to a person are not settings |
 | Dispute (`disputes.py`) | Stores both versions and what the TMS does not send. Delivery goes on, and a person records the verdict |
 | Lab (`lab.py`) | The same engine with its own in-memory store and simulated TMS, chosen per call. It holds no TMS key |
-
 | Readiness (`readiness.py`) | One verdict from recorded tests, live checks and the desk's own judgement of recommendations. What was not measured counts as missing |
 
 Evaluator and public demo chats use their own tenants and always run automated.
@@ -106,7 +105,7 @@ The last minute of calls is kept in the store, so all processes share one count.
 ## Access
 
 - `/api/ops` needs a session. The passcode is exchanged for a random token in an HttpOnly, SameSite=Strict cookie. Only its hash is stored, it lasts 12 hours, and signing out or changing the passcode ends it.
-- 8 wrong passcodes from one address, or 100 in total, lock sign-in for 15 minutes. Without a passcode set, the desk stays shut.
+- 8 wrong passcodes from one address, or 5,000 sign-ins in total, lock sign-in for 15 minutes. Without a passcode set, the desk stays shut.
 - State-changing calls need a header that other sites cannot send, no CORS is allowed, and a content security policy blocks foreign scripts and framing.
 - The evaluator endpoints, customer chat links and the demo are public by design. Chat links are 128-bit random ids. Demo chats use their own sandbox tenant and are limited to 30 an hour per address.
 - Human takeover: the agent is silent while an operator has the case, only that operator can hand it back, and every action carries their name.
@@ -115,7 +114,7 @@ The last minute of calls is kept in the store, so all processes share one count.
 
 | Choice | Why | Cost |
 |---|---|---|
-| Rules and model side by side | A model misreads negation sometimes, and rules miss phrases. Two readers catch each other | About a second more per message, and a vocabulary to maintain |
+| Rules and model side by side | A model misreads negation sometimes, and rules miss phrases. Two readers catch each other | About 0.6 s more per message, and a vocabulary to maintain |
 | Fixed copy for all facts | Cannot invent a promise or a confirmation | Less conversational |
 | One document table with six operations | The same code runs on SQLite and DynamoDB, tested on both | The queue loads all cases. Fine for a pilot of thousands, needs an index beyond that |
 | Synchronous Python | Each step really waits for the TMS, and is easy to follow | One thread per waiting request |

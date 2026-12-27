@@ -36,7 +36,7 @@ We worked from published articles, help pages, design tokens and screenshots. We
 | Group | Page | Main form |
 |---|---|---|
 | Public | Landing, demo, customer chat | Product screenshots, a chat next to the agent's record |
-| Operate | Overview | Four numbers, funnel, cases that need a person, latest replies |
+| Operate | Overview | Five numbers, funnel, cases that need a person, latest replies |
 | | Queue | Table with filters in the address bar, inspection panel, J and K to move |
 | | Shipment | Five steps across the top, conversation, record in tabs |
 | Understand | Recovery Intelligence | One dark exposure figure, distributions, patterns with their sample size |

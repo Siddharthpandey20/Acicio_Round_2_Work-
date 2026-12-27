@@ -2,7 +2,7 @@
 
 What the client should approve: two brands, half of their failed COD parcels handled by the agent, the other half on today's process. Targets below are proposals. Nothing here is a result.
 
-**Why half stay as they are.** If 31% of failed parcels return today, 69% are delivered without us. A before-and-after comparison would count those as our rescues. To see a fall from 31% to 24% with 80% certainty needs about 635 parcels in each half: roughly four days of the whole feed, and longer with two brands.
+**Why half stay as they are.** If 31% of failed parcels return today, 69% are delivered without us. A before-and-after comparison would count those as our rescues. To see a fall from 31% to 24% with 80% certainty needs about 635 parcels in each half: a little over three days of the whole feed, and longer with two brands.
 
 | Stage | What the agent may do | Leave the stage when | Owner |
 |---|---|---|---|

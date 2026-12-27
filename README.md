@@ -71,7 +71,7 @@ export OPS_PASSCODE='at least 8 characters' # without it the desk stays shut
 cd backend && uvicorn app.main:app --port 8000
 ```
 
-Offline, use the local stand-in for the TMS, which fails on purpose: `python -m tools.mock_tms ndr_events.jsonl`, then start the app with `TMS_BASE_URL=http://127.0.0.1:8099`. All settings are in [.env.example](.env.example).
+Offline, use the local stand-in for the TMS, which fails on purpose: `python -m tools.mock_tms ndr_events.jsonl`, then start the app with `TMS_BASE_URL=http://127.0.0.1:8099`. The main settings are in [.env.example](.env.example).
 
 The pilot data holds names, phones and addresses, so it is not in this repository.
 
