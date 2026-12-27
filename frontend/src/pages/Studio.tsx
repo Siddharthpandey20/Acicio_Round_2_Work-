@@ -78,22 +78,31 @@ function Control({ d, setAsk }: { d: Data; setAsk: (a: Ask) => void }) {
   )
 }
 
+const TROUBLE = ['Wrong booking', 'Wrong message', 'TMS problem', 'Other']
+const FORWARD = ['Cause fixed', 'Planned step', 'Other']
+
 function Change({ d, ask, onClose }: { d: Data; ask: Ask; onClose: () => void }) {
   const [note, setNote] = useState('')
+  const [reason, setReason] = useState('')
   const queries = useQueryClient()
   const toast = useToast()
   const r = d.rollout
   const change = useMutation({
-    mutationFn: () => api<Rollout>('/ops/rollout', { body: { ...ask, note: note.trim(), base: r.version } }),
+    mutationFn: () => api<Rollout>('/ops/rollout', { body: { ...ask, note: note.trim() ? `${why}: ${note.trim()}` : why, base: r.version } }),
     onSuccess: (x) => { toast(x.paused ? 'The agent is stopped' : `The agent now runs in ${MODE[x.mode].label.toLowerCase()} mode`); queries.invalidateQueries({ queryKey: ['studio'] }); queries.invalidateQueries({ queryKey: ['readiness'] }); onClose() },
   })
   const looser = (!!ask.mode && ORDER.indexOf(ask.mode) > ORDER.indexOf(r.mode)) || ask.paused === false
+  const reasons = looser ? FORWARD : TROUBLE
+  const why = reason || reasons[0]
   return (
     <Dialog title={ask.paused ? 'Stop the agent now?' : ask.paused === false ? 'Start the agent again?' : `Change to ${MODE[ask.mode!].label.toLowerCase()}?`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); change.mutate() }}>
         <p>{ask.paused ? 'Replies go to the desk. STOP is still obeyed, and a change already sent is still followed up.' : ask.mode ? MODE[ask.mode].text : `The agent goes back to ${MODE[r.mode].label.toLowerCase()} mode.`}</p>
         {looser && <p className="text-muted text-sm">The pre-deployment checks run first. If one fails, nothing changes.</p>}
-        <label className="block"><span className="text-ink mb-1 block font-medium">Why</span><input className="field" required minLength={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        <fieldset><legend className="text-ink mb-1.5 font-medium">Why</legend>
+          <div className="grid grid-cols-2 gap-2">{reasons.map((x) => <label key={x} className={cx('flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md border px-3 transition-colors', why === x ? 'border-ink-3 text-ink font-medium' : 'border-line hover:border-line-2')}><input type="radio" name="why" className="accent-ink size-4 shrink-0" checked={why === x} onChange={() => setReason(x)} />{x}</label>)}</div>
+        </fieldset>
+        <label className="block"><span className="text-ink mb-1 block font-medium">Note <span className="text-muted font-normal">optional</span></span><input className="field" maxLength={250} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         {change.error && <p role="alert" className="text-bad">{change.error.message}</p>}
         <Button type="submit" variant={ask.paused ? 'stop' : 'primary'} busy={change.isPending} className="w-full">{ask.paused ? 'Stop the agent' : looser ? 'Check and change' : 'Change'}</Button>
       </form>
