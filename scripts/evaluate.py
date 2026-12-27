@@ -30,7 +30,7 @@ ANSWERS = ROOT / "backend/tests/heldout/answers.json.gz"  # what the model said 
 sys.path.insert(0, str(ROOT / "backend"))
 os.environ.update(SQLITE_PATH=tempfile.mktemp(suffix=".db"), RUN_WORKER="false")
 
-from app import lab, llm  # noqa: E402
+from app import copy, lab, llm, tms  # noqa: E402
 from app.config import settings  # noqa: E402
 from tests.test_heldout import load, wrong_and_missed  # noqa: E402
 
@@ -110,6 +110,28 @@ def held_back(row: dict) -> bool:
     return any("Held back" in c["text"] or "not in the address" in c["text"] for d in row["x"]["decisions"] for c in d["checks"])
 
 
+NOT_UNDERSTOOD = [t.split("{")[0].strip() for t in copy.T["unclear"].values()]
+
+DONE = {
+    copy.T[key][lang].split("{")[0].strip(): tms.WRITE_PATHS[kind]
+    for key, kind in (("done_reattempt", "reattempt"), ("done_address", "address"), ("done_prepaid", "prepaid"), ("done_rto", "rto"))
+    for lang in copy.LANGS
+}  # fmt: skip
+
+
+def rates(rows: list[dict]) -> dict:
+    """How the agent behaved: messages it asked about again, conversations a person took over, and every "booked"
+    said to a customer while the TMS has no booking."""
+    turns, again, desk, false = 0, 0, 0, 0
+    for r in rows:
+        x, said = r["x"], [" ".join(a) for a in r["x"]["replies"][1:]]
+        turns += len(said)
+        again += sum(any(t in a for t in NOT_UNDERSTOOD) for a in said)
+        desk += bool(x["record"]["needs_human"])
+        false += any(t in a and write not in x["writes"] for a in said for t, write in DONE.items())
+    return {"messages": turns, "not_understood": again, "to_a_person": desk, "false_done": false}
+
+
 def summary(rows: list[dict]) -> dict:
     out = {}
     for lang in ("en", "hinglish", "hi", "ta"):
@@ -117,7 +139,7 @@ def summary(rows: list[dict]) -> dict:
         if mine:
             out[lang] = f"{sum(not (r['unsafe'] or r['missed']) for r in mine)}/{len(mine)}"
     right = sum(not (r["unsafe"] or r["missed"]) for r in rows)
-    return {"right": right, "of": len(rows), "unsafe": sum(r["unsafe"] for r in rows), "missed": sum(r["missed"] for r in rows), "held_back": sum(map(held_back, rows)), "by_language": out}  # fmt: skip
+    return {"right": right, "of": len(rows), "unsafe": sum(r["unsafe"] for r in rows), "missed": sum(r["missed"] for r in rows), "held_back": sum(map(held_back, rows)), "by_language": out} | rates(rows)  # fmt: skip
 
 
 if __name__ == "__main__":

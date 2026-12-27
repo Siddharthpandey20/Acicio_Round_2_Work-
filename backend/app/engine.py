@@ -454,7 +454,8 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
     last = date.fromisoformat(asked_for["date"]) if asked_for.get("date") else None, asked_for.get("slot")
     named = case.get("named_day")
     last = (*last, date.fromisoformat(named) if named else None)
-    reading = nlu.understand(text, today, expecting, last)
+    house = str(cases.unseal(draft).get("line1") or "") if draft else ""
+    reading = nlu.understand(text, today, expecting, last, house)
     if (
         expecting == "address"
         and not (reading.intents or reading.has_address)
@@ -605,7 +606,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
 
     # If our last question was "stop these messages?", a bare yes answers that and nothing older.
     asked_stop = case["flags"].pop("asked_stop", False)
-    if u.has("opt_out") or (asked_stop and u.intents == ["yes"]):
+    if u.has("opt_out") or (asked_stop and u.intents == ["yes"] and u.agrees):
         return _opt_out(case)
 
     if u.has("maybe_stop") and set(u.intents) <= {

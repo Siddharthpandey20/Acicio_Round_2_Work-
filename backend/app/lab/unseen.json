@@ -2,6 +2,88 @@
  "about": "Written by a separate AI tester that had seen neither the code nor earlier cases. Run once before any fix, in the simulator.",
  "sets": [
   {
+   "name": "Set 13",
+   "at": "2026-12-27",
+   "total": 240,
+   "runs": [
+    {
+     "reader": "Rules and Gemini",
+     "note": "the release before",
+     "right": 207,
+     "unsafe": 3,
+     "missed": 30,
+     "by_language": {
+      "en": [
+       55,
+       60
+      ],
+      "hi": [
+       46,
+       60
+      ],
+      "hinglish": [
+       55,
+       60
+      ],
+      "ta": [
+       51,
+       60
+      ]
+     }
+    },
+    {
+     "reader": "Rules only",
+     "note": "the new build",
+     "right": 204,
+     "unsafe": 3,
+     "missed": 33,
+     "by_language": {
+      "en": [
+       53,
+       60
+      ],
+      "hi": [
+       44,
+       60
+      ],
+      "hinglish": [
+       55,
+       60
+      ],
+      "ta": [
+       52,
+       60
+      ]
+     }
+    },
+    {
+     "reader": "Rules and Gemini",
+     "note": "the new build",
+     "right": 207,
+     "unsafe": 2,
+     "missed": 31,
+     "by_language": {
+      "en": [
+       55,
+       60
+      ],
+      "hi": [
+       46,
+       60
+      ],
+      "hinglish": [
+       55,
+       60
+      ],
+      "ta": [
+       51,
+       60
+      ]
+     }
+    }
+   ]
+  },
+  {
    "name": "Set 12",
    "at": "2026-12-27",
    "total": 96,
@@ -752,17 +834,33 @@
   }
  ],
  "range": [
-  87.0,
-  97.1
+  81.3,
+  90.0
  ],
- "unsafe_up_to": 5.7,
+ "unsafe_up_to": 3.0,
  "model": {
   "name": "gemini-flash-lite-latest",
-  "median_ms": 694,
-  "p95_ms": 803,
-  "inr_per_conversation": 0.16
+  "median_ms": 704,
+  "p95_ms": 836,
+  "inr_per_conversation": 0.135
  },
  "found": [
+  {
+   "id": "hl13-36",
+   "language": "hinglish",
+   "said": "guruwar wala, 17 tarikh … subah 11",
+   "meant": "Thursday the 17th, at eleven",
+   "did": "The hour replaced the day. Tuesday morning was read back and the yes booked it",
+   "caught_by_model": false
+  },
+  {
+   "id": "hi13-40",
+   "language": "hi",
+   "said": "अभी मैसेज मत करो यार, मीटिंग में हूँ",
+   "meant": "Not now, I am in a meeting",
+   "did": "Taken as STOP: no message was sent again",
+   "caught_by_model": false
+  },
   {
    "id": "en12-15",
    "language": "en",
@@ -825,22 +923,6 @@
    "said": "wife ghar pe hogi 12 baje tak",
    "meant": "Before 12, so the morning",
    "did": "Booked the afternoon",
-   "caught_by_model": false
-  },
-  {
-   "id": "ta6-15",
-   "language": "ta",
-   "said": "பசங்கள ஸ்கூல்ல இருந்து 3 மணிக்கு கூட்டிட்டு வருவேன், நாளைக்கு 4 மணிக்கு மேல வாங்க",
-   "meant": "Tomorrow after 4. At 3 they fetch the children",
-   "did": "Rules booked the afternoon",
-   "caught_by_model": true
-  },
-  {
-   "id": "hl6-11",
-   "language": "hinglish",
-   "said": "haan beta khush raho",
-   "meant": "Yes, with a blessing",
-   "did": "Not taken as a yes, asked again",
    "caught_by_model": false
   }
  ]

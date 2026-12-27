@@ -301,7 +301,7 @@ WEEKDAYS = [
 ]
 MONTHS = [
     rx("jan", "january", "जनवरी", "ஜனவரி"), rx("feb", "february", "फरवरी", "பிப்ரவரி"),
-    rx("mar", "march", "मार्च", "மார்ச்"), rx("apr", "april", "अप्रैल", "ஏப்ரல்"), rx("may", "मई", "மே"),
+    rx("mar", "march", "मार्च", "மார்ச்"), rx("apr", "april", "अप्रैल", "ஏப்ரல்"), rx("may", "मई", r"மே(?![\u0b80-\u0bff])"),
     rx("jun", "june", "जून", "ஜூன்"), rx("jul", "july", "जुलाई", "ஜூலை"), rx("aug", "august", "अगस्त", "ஆகஸ்ட்"),
     rx("sep", "sept", "september", "सितंबर", "செப்டம்பர்"), rx("oct", "october", "अक्टूबर", "அக்டோபர்"),
     rx("nov", "november", "नवंबर", "நவம்பர்"), rx("dec", "december", "दिसंबर", "டிசம்பர்"),
@@ -793,10 +793,14 @@ _BEFORE_THAT = re.compile(  # "the wedding is on the 17th, send it before that":
 )
 
 
+_NOBODY = re.compile(r"(?<![a-z])(?:nobody|no\s?one|koi\s+(?:nahi|nhi|nahin))(?![a-z])|कोई\s+नहीं|யாரும்")
+
+
 def _before_that(folded: str, today: date) -> tuple[str, list[date]]:
     """What is left of the message, and the days it only counts back from."""
     m = _BEFORE_THAT.search(folded)
-    if m and UNAVAILABLE.search(folded[m.end() :]):
+    around = re.split(r"[,.;।]", folded[: m.start()])[-1] + folded[m.end() :] if m else ""
+    if UNAVAILABLE.search(around) or _NOBODY.search(around):
         return folded, []  # "Thursday afternoon, nobody is home before that"
     if (
         not m
@@ -1806,6 +1810,9 @@ HESITATE = rx(
 ASKS_TO_COME = re.compile(
     r"deliver|bring|send|come|bhej|\blao|le aa|aana|aao|parcel|भेज|लाओ|आना|पार्सल|வாங்க|கொண்டு|அனுப்பு|பார்சல்"
 )
+_SAY_AGAIN = re.compile(  # "sorry, say that again"
+    r"(?<![a-z])(?:say|tell|repeat)\s+(?:me\s+)?(?:it|that|this)?\s*(?:once\s+)?(?:again|once\s+more)(?![a-z])|come\s+again|(?:phir|fir|dobara|dubara|ek\s+baar)\s+(?:se\s+|phir\s+)?(?:bol\w*|bata\w*)|(?:फिर|दोबारा|एक\s+बार)\s+(?:से\s+|फिर\s+)?(?:बोल|बता)\S*|(?:மறுபடி|திரும்ப)\S*\s+சொல்\S*"
+)
 QUESTION = re.compile(
     r"\?|^\W*(?:is|are|am|will|would|can|could|do|does|did|why|what|when|how|kya|kyu|kyun|क्या|क्यों)(?![a-z\u0900-\u097f])"
 )
@@ -1980,7 +1987,7 @@ _FOR_GOOD = re.compile(
 )
 
 
-def _not_now(folded: str) -> bool:
+def not_now(folded: str) -> bool:
     """ "Don't message now, I am in a meeting" asks for a pause. With any word that means "for good" it is a STOP."""
     return bool(
         _NOW.search(folded)
@@ -1991,8 +1998,9 @@ def _not_now(folded: str) -> bool:
 
 
 def understand(
-    text: str, today: date, expecting: str | None = None, last: When = (None, None)
+    text: str, today: date, expecting: str | None = None, last: When = (None, None), house: str = ""
 ) -> Understanding:
+    """`house` is the address being agreed right now, if there is one: its numbers are not dates."""
     folded = fold(text)
     u = Understanding(language=detect_language(text))
     if not folded:
@@ -2001,7 +2009,7 @@ def understand(
     u.no_first = bool(
         re.match(r"\W*(?:no|nahi|nahin|nhi|नहीं|illai|illa|இல்லை|இல்ல)\s*[,.!;:]+\s*\w", text.strip().lower())
     )
-    if _not_now(folded):
+    if not_now(folded):
         u.intents, u.confidence = ["hesitate"], 0.9
         return u
     if STOP_WHOLE.search(folded) or OPT_OUT.search(OR_NOT_AT_ALL.sub(" ", folded)):
@@ -2030,7 +2038,10 @@ def understand(
         scan = re.sub(r"\d+", " ", scan)
     elsewhere = not u.has_address and NEW_PLACE.search(folded)
 
-    day, slot = extract_when(scan, today, last)
+    days = _DATE_ALONE.sub(  # "16 theek hai" about house number 16
+        lambda m: " " if expecting == "address" or m[1] in re.findall(r"\d+", house) else m[0], scan
+    )
+    day, slot = extract_when(days, today, last)
     if not slot and len(gone := turned_down(scan, today)[1]) == 2:
         slot = (set(SLOT_WORDS) - gone).pop()  # "neither morning nor evening" leaves the afternoon
     if not day and LAST_DAY.search(scan) and not QUESTION.search(scan):
@@ -2120,7 +2131,7 @@ def understand(
             found.remove("refuse")  # "ok, but not the evening" turns down a time, not the parcel
     if HESITATE.search(scan) or SEE_LATER.search(scan):
         found.append("hesitate")
-    if QUESTION.search(folded):
+    if QUESTION.search(folded) or _SAY_AGAIN.search(folded):
         found.append("question")
     from . import consent  # it is built on the word lists above
 

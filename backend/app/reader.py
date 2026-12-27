@@ -117,13 +117,27 @@ _SENDS_BACK = re.compile(
 )
 
 
-def _names_day(folded: str, day: date | None) -> bool:
+_TODAYISH = re.compile(
+    nlu.DAY_WORDS[1][1].pattern
+    + r"|(?<![a-z])(?:now|right away|asap|immediately|urgent\w*|abhi|turant|jaldi|earliest|soon\w*|ippo\w*|ippa\w*|ippave|udane|"
+    r"mon\w*|som\w*|thingal\w*|week\w*|day|days|din)(?![a-z])|अभी|तुरंत|जल्दी|फौरन|सोमवार|मंडे|दिन|இப்ப|இப்போ|உடனே|சீக்கிரம்|திங்க|நாள்"
+)
+# What a wish for another address may be read from. Behind a "[WORD]" the model likes to guess one.
+_PLACEISH = re.compile(
+    r"(?<![a-z])(?:add?res+\w*|pata|patta|place|location|pin\w*|flat|house|home|shift\w*|mov(?:e|ed|ing)|ghar|office|makan|room|street|road|area|city|town|gaon|village|veedu|vee?t\w*|there|elsewhere|somewhere|wahan|yahan|jagah|send\s+it\s+to|deliver\s+to)(?![a-z])"
+    r"|पता|पते|एड्रेस|अड्रेस|ऐड्रेस|जगह|पिन|घर|मकान|ऑफिस|दफ्तर|दुकान|शिफ्ट|वहां|यहां|गांव|शहर|முகவரி|அட்ரஸ்|வீடு|வீட்|இடம்|இடத்|ஆபீஸ்|கடை|அங்க|ஊரு|ஊர்|பின்"
+)
+
+
+def _names_day(folded: str, day: date | None, today: date) -> bool:
     """Is there anything in the message the model can have this day from? Of the figures only its own number counts:
     "subah 11" is an hour."""
     if not day:
         return False
     if re.search(rf"(?<!\d){day.day}(?!\d)", folded):
         return True
+    if day == today:
+        return bool(_TODAYISH.search(folded))  # "today" is what a model says when no day was given at all
     return bool(_DAYISH.search(re.sub(r"\d+", " ", folded)))
 
 
@@ -132,8 +146,14 @@ def agree(
 ) -> Understanding:
     """One reading out of two. `note` says which side was followed and why."""
     said, sure = set(model.intents) - {"unclear"}, model.confidence
+    if not _PLACEISH.search(folded) and not re.search(r"\d", folded) or nlu.keeps_address(folded):
+        said.discard("change_address")
+    if nlu.not_now(folded):
+        said.discard("opt_out")
     no_hours = nlu.HOUR.sub(" ", nlu.HOUR_RANGE.sub(" ", folded))  # "before 5 pm" names no day
-    day = model.day if _names_day(no_hours, model.day) else None  # a day nobody mentioned is an invention
+    day = (
+        model.day if _names_day(no_hours, model.day, today) else None
+    )  # a day nobody mentioned is an invention
     if day and not today <= day <= today + timedelta(days=60):
         day = None
     slot = model.slot if model.slot != "none" and _TIMEISH.search(folded) else None
