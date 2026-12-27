@@ -31,6 +31,12 @@ def bookable_days(now: datetime, slot: str | None = None) -> list[date]:
     return [d for d in days if is_bookable(d, slot, now)]
 
 
+def last_day(today: date) -> date:
+    """The furthest day a customer can choose."""
+    days = (today + timedelta(days=i) for i in range(MAX_DAYS_AHEAD, -1, -1))
+    return next(d for d in days if d.weekday() != 6)
+
+
 def check(day: date, slot: str | None, now: datetime) -> SlotCheck:
     if is_bookable(day, slot, now):
         return SlotCheck(True)

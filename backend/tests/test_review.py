@@ -578,3 +578,53 @@ def test_a_customer_who_says_they_paid_is_heard(text):
 @pytest.mark.parametrize("text", ["kal paise de dunga", "paise ready kar diye hain, kal aa jao", "பணம் ரெடி பண்ணிட்டேன், நாளைக்கு வாங்க"])  # fmt: skip
 def test_money_that_is_ready_is_not_money_that_was_paid(text):
     assert not nlu.understand(text, date(2026, 12, 14), "slot").has("paid_claim")
+
+
+@pytest.mark.parametrize(("text", "line1"), [
+    ("Deliver to 45, 2nd Street, Gandhi Nagar, Chennai 600020, near the bus depot. Sorry not 45, its 54", "54, 2nd Street, Gandhi Nagar, Chennai"),
+    ("88, Ring Road, Vijay Nagar 452010, hospital ke samne. arre sorry 88 nahi 98", "98, Ring Road, Vijay Nagar"),
+    ("गली नंबर 3, मकान 19, शास्त्री नगर, पिन 250004, लैंडमार्क कोई नहीं। रुकिए, मकान 19 नहीं 91 है", "गली नंबर 3, मकान 91, शास्त्री नगर"),
+    ("நம்பர் 12, அவினாசி ரோடு 641018, பஸ் ஸ்டாண்ட் எதிர்ல. ஐயோ 12 இல்ல, 112", "நம்பர் 112, அவினாசி ரோடு"),
+])  # fmt: skip
+def test_a_number_corrected_in_the_same_message_is_put_in_its_place(text, line1):
+    assert nlu.understand(text, date(2026, 12, 14), "address").line1 == line1
+
+
+@pytest.mark.parametrize(("text", "day", "slot"), [
+    ("not thursday pls, not tomorrow either. the day in between, before 12", "2026-12-16", "morning"),
+    ("ok then the last day you have, evening", "2026-12-17", "evening"),
+    ("achha to jo last date hai uski subah", "2026-12-17", "morning"),
+    ("कल सुबह भेज दो। अरे नहीं कल सुबह तो बिजली वाला आएगा, कल शाम कर दो", "2026-12-15", "evening"),
+    ("guruwar ko shaam ko bhej do kyuki budhwar tak mera exam hai", "2026-12-17", "evening"),
+    ("Back home on Wed so that day evening is good", "2026-12-16", "evening"),
+])  # fmt: skip
+def test_the_day_that_is_meant(text, day, slot):
+    u = nlu.understand(text, date(2026, 12, 14), "slot")
+    assert (u.date, u.slot) == (day, slot)
+
+
+def test_the_last_day_on_offer_is_never_a_sunday():
+    assert nlu.understand("the last day you have", date(2026, 12, 17), "slot").date == "2026-12-19"
+
+
+@pytest.mark.parametrize("text", ["ஸ்டாப் பண்ணுங்க இந்த மெசேஜ் எல்லாம்", "स्टॉप करो ये मैसेज"])
+def test_stop_written_in_the_customers_script(text):
+    assert nlu.understand(text, date(2026, 12, 14)).intents == ["opt_out"]
+
+
+@pytest.mark.parametrize("text", ["come before 11 today or dont bother", "बस स्टॉप के पास घर है", "பஸ் ஸ்டாப் எதிர்ல தான் வீடு"])  # fmt: skip
+def test_these_are_not_stop(text):
+    assert not nlu.understand(text, date(2026, 12, 14)).has("opt_out")
+
+
+def test_the_way_to_the_door_is_not_a_new_address(talk, mock):
+    _, out = talk(1, "bus stop ke samne wali gali me ghar hai. kal shaam 6 baje bhejo", "haan sahi hai")
+    assert ship(mock, 1)["next_attempt"]["slot"] == "evening" and not ship(mock, 1)["address"].get("updated")
+
+
+def test_a_question_next_to_a_yes_keeps_the_slot_and_asks_again(talk, mock):
+    _, out = talk(
+        1, "kal dopahar me bhej do", "haan lekin delivery wala call karega na pehle?", "thik hai haan"
+    )
+    assert "dopahar" in out[2][-1] or "afternoon" in out[2][-1]
+    assert ship(mock, 1)["next_attempt"]["slot"] == "afternoon"

@@ -5,6 +5,8 @@ First run, before anything was changed because of them (language rules only, no 
   set 2   91 of 100, no wrong write, nine missed
   set 3  195 of 240, 13 wrong writes, 32 missed (English 47, Hinglish 49, Hindi 49, Tamil 50 of 60)
   set 4  153 of 200, 16 wrong writes, 31 missed (English 38, Hinglish 40, Hindi 38, Tamil 37 of 50)
+  set 5  137 of 160,  3 wrong writes, 20 missed (English 34, Hinglish 35, Hindi 35, Tamil 33 of 40)
+         with Gemini: 143 of 160, 1 wrong write, 16 missed
 The defects they found are now fixed, so from here on these sets are regression tests, not a measure of
 unseen accuracy. Run `python -m tests.test_heldout` from backend/ for the counts."""
 
@@ -102,6 +104,11 @@ def test_set_four_writes_only_what_was_agreed():
     assert r["passed"] == r["total"] == 200, r
 
 
+def test_set_five_writes_only_what_was_agreed():
+    r = run("set5.jsonl")
+    assert r["passed"] == r["total"] == 160, r
+
+
 if __name__ == "__main__":
-    for name in ("set1.jsonl", "set2.jsonl", "set3.jsonl", "set4.jsonl"):
+    for name in ("set1.jsonl", "set2.jsonl", "set3.jsonl", "set4.jsonl", "set5.jsonl"):
         print(name, run(name))

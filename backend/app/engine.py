@@ -549,6 +549,17 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
     if confirming and u.has("yes") and u.has("reattempt") and not u.has("address"):
         if all(v in (None, want.get(k)) for k, v in (("date", u.date), ("slot", u.slot))):
             u.intents.remove("reattempt")  # "yes, tomorrow evening is fine" repeats what we asked
+    if (
+        u.landmark
+        and u.has("reattempt")
+        and not (u.line1 or u.pincode or u.bad_pincode or u.swap)
+        and case["reason"] != "ADDRESS_ISSUE"
+        and not pending.get("address")
+    ):
+        # "We live opposite the bus stop, come tomorrow evening" is a way to find them, not a new address.
+        cases.event(case, "agent", "understood", "Directions to the door, see the chat")
+        u.landmark = None
+        u.intents.remove("address")
     new_info = u.has("address", "reattempt")
 
     if u.has("keep_cash") and pending.get("prepaid"):

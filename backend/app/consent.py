@@ -12,7 +12,7 @@ from . import nlu
 _YES = r"""yes+|yea|yeah|yep|yup|yas|ys|y|ok+|okay|okey|okie|oky|k|correct|right|sure(?: thing)?|confirm(?:ed)?|done|perfect|fine|great|cool|super|alright|all right|absolutely
 |definitely|of course|agreed|noted|proceed|go ahead|haa+n?|ha|han|hn|hanji|haanji|hnji|ji|sahi|theek|thik|tik|bilkul|pakka|zaroor|zarur|jaroor|badhiya|chalega|ya+|final
 |aama+|ama|aamaam|aamam|aamanga|amanga|seri|sari|seringa|kandippa|done hai|1000? ?(?:%|percent)(?: sure)?|yes it is|फाइनल|फ़ाइनल|ஃபைனல்|பைனல்|i (?:confirm|agree|understand|know)|i am sure|i'?m sure
-|(?:toh?|तो) (?:theek|thik|sahi|ठीक|सही)(?: (?:hai|h|है))?|हां|हा|जी|सही|ठीक|बिल्कुल|बिलकुल|हांजी|पक्का|ओके|चलेगा|कन्फर्म|जरूर|बढिया|ஆம்|ஆமா|ஆமாம்|ஆமாங்க|சரி|சரிங்க|ஓகே|அதே தான்|அதே|அதேதான்|அது தான்|அதுதான்|தாங்க|தான்|கரெக்ட்|கரெக்டு|கரெக்டா(?: இருக்கு)?|கன்ஃபா?ர்ம்|கன்பா?ர்ம்|கண்டிப்பா|கண்டிப்பாக|நல்லது"""
+|(?:toh?|तो) (?:theek|thik|sahi|ठीक|सही)(?: (?:hai|h|है))?|हां|हा|जी|सही|ठीक|बिल्कुल|बिलकुल|हांजी|पक्का|ओके|चलेगा|कन्फर्म|जरूर|बढिया|ஆம்|ஆமா|ஆமாம்|ஆமாங்க|சரி|சரிங்க|ஓகே|அதே தான்|அதான்|அதேதாங்க|adhaan|adhan|athaan|ஆமா(?:ப்பா|ம்மா|ண்ணா|ங்கப்பா|டா)|aama ?(?:pa|ppa|ma|mma|nga)|அதே|அதேதான்|அது தான்|அதுதான்|தாங்க|தான்|கரெக்ட்|கரெக்டு|கரெக்டா(?: இருக்கு)?|கன்ஃபா?ர்ம்|கன்பா?ர்ம்|கண்டிப்பா|கண்டிப்பாக|நல்லது"""
 _FITS = r"""(?:(?:haan |haa |now |ab |अब )?(?:it is |it's |that is |that's )?(?:ab|now|अब|இப்ப|இப்போ) (?:it is |it's )?(?:sahi|theek|thik|ok|okay|correct|right|fine|सही|ठीक|சரி|கரெக்ட்(?:டு)?)(?: (?:hai|h|he|है|ho gaya|हो गया))?)|(?:it is|it's|its|that is|that's|thats|this is|that time is|this time is|everything is) (?:correct|right|fine|ok|okay|perfect|confirmed)
 |(?:ekdum |bilkul |yahi |ye |yeh )?(?:sahi|theek|thik|tik|ok|pakka|final|confirm|fine|correct) (?:hai|h|he|rahega)|(?:एकदम |बिल्कुल |यही |यह |ये )?(?:सही|ठीक|पक्का) (?:है|रहेगा)|ekdum sahi|एकदम सही
 |sariya iru\w+|சரியா(?:க)? இருக்கு|சரிதான்|சரி தான்"""
@@ -104,7 +104,7 @@ _PICTURE = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf]")
 # Agreeing phrases put together to mean something else: sarcasm, laughter, "please correct it".
 _NOT = re.compile(
     r"\?|？|^\W*(?:ha\W*){3,}$|(?<![a-z])(?:yeah,?\s+right|(?:pls|please|plz)\s+correct|come\s+on|confirm\s+me)(?![a-z])"
-    r"|(?:(?<![a-z])(?:sahi|theek|thik|tik|correct|right)|सही|ठीक)\s+(?:kar|kr|kij|pann?[ui]|ho\s|कर|कीज|हो\s|பண்ண)|சரி\S*\s+பண்ண"
+    r"|(?:(?<![a-z])(?:sahi|theek|thik|tik|correct|right)|सही|ठीक)\s+(?:kar|kr|kij|pann?[ui]|ho\s|कर|कीज|हो\s|பண்ண)|சரி[^\s,.!]*\s+பண்ண"
 )
 
 
@@ -122,8 +122,15 @@ _NUMBER_IS_RIGHT = re.compile(
 )
 
 
+_YES_NUMBER = re.compile(
+    r"^\W*(?:yes|yeah|yep|ok|haa?n?|ji|aama?|seri|हां|जी|ஆமா|ஆமாம்|ஆம்|சரி)\W+((?:[a-z]-?)?\d{1,4}(?:[/-]\d{1,4})?[a-z]?)(?:\s+(?:only|hi|ही|தான்|dhan))?\W*$"
+)
+
+
 def number_confirmed(folded: str) -> tuple[str, str | None]:
     """ "Yes, 41 is right" -> ("yes, yes", "41"). The caller checks that 41 is what we asked about."""
+    if m := _YES_NUMBER.match(folded):  # "yes 54", "haan 98"
+        return "yes", m.group(1)
     m = _NUMBER_IS_RIGHT.search(folded)
     if not m or re.search(r"\d", folded[: m.start()] + folded[m.end() :]):
         return folded, None
