@@ -13,12 +13,11 @@ concurrency: deploy
 jobs:
   model:
     runs-on: ubuntu-latest
-    env:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - id: ready
+        env: { KEY: "${{ secrets.GEMINI_API_KEY }}" }
         run: |
-          if [ -n "$GEMINI_API_KEY" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
+          if [ -n "$KEY" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
           else echo "::notice::Not tested with a real model. Add the GEMINI_API_KEY secret, then re-run this job."; fi
       - if: steps.ready.outputs.yes
         uses: actions/checkout@v4
@@ -26,22 +25,18 @@ jobs:
         uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - if: steps.ready.outputs.yes
-        run: pip install -q -r backend/requirements.txt && python scripts/live_llm_check.py --verbose
+        run: pip install -q -r backend/requirements.txt
+      - if: steps.ready.outputs.yes
+        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: python scripts/live_llm_check.py --verbose
   deploy:
     runs-on: ubuntu-latest
-    env:
-      AWS_REGION: ap-south-1
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      TMS_API_KEY: ${{ secrets.TMS_API_KEY }}
-      APP_ENCRYPTION_KEY: ${{ secrets.APP_ENCRYPTION_KEY }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      OPS_PASSCODE: ${{ secrets.OPS_PASSCODE }}
-      WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+    env: { AWS_REGION: ap-south-1 }
     steps:
       - id: ready
+        env: { KEY: "${{ secrets.AWS_ACCESS_KEY_ID }}" }
         run: |
-          if [ -n "$AWS_ACCESS_KEY_ID" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
+          if [ -n "$KEY" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
           else echo "::notice::Not deployed. Add the AWS secrets, then re-run this job."; fi
       - if: steps.ready.outputs.yes
         uses: actions/checkout@v4
@@ -51,14 +46,34 @@ jobs:
       - if: steps.ready.outputs.yes
         uses: actions/setup-python@v5
         with: { python-version: "3.13" }
+      - name: Build, with no secret in reach of the installed packages
+        if: steps.ready.outputs.yes
+        run: BUILD_ONLY=1 scripts/deploy_aws.sh && pip install -q -r <(grep -E '^httpx' backend/requirements.txt)
       - if: steps.ready.outputs.yes
         id: deploy
-        run: scripts/deploy_aws.sh
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          TMS_API_KEY: ${{ secrets.TMS_API_KEY }}
+          APP_ENCRYPTION_KEY: ${{ secrets.APP_ENCRYPTION_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPS_PASSCODE: ${{ secrets.OPS_PASSCODE }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          VOICE_FROM: ${{ secrets.VOICE_FROM }}
+          VOICE_ALLOWED: ${{ secrets.VOICE_ALLOWED }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: SKIP_BUILD=1 scripts/deploy_aws.sh
       - name: Check both evaluator endpoints on the live URL
         if: steps.ready.outputs.yes
-        run: pip install -q httpx && python scripts/live_check.py --app "${{ steps.deploy.outputs.url }}"
+        run: python scripts/live_check.py --app "${{ steps.deploy.outputs.url }}"
       - name: Fill the desk with labelled demo replies once, then check it signed in
         if: steps.ready.outputs.yes
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          OPS_PASSCODE: ${{ secrets.OPS_PASSCODE }}
         run: |
           [ -n "$OPS_PASSCODE" ] || OPS_PASSCODE=$(aws ssm get-parameter --region "$AWS_REGION" --name /rescue-desk/OPS_PASSCODE --with-decryption --query Parameter.Value --output text)
           echo "::add-mask::$OPS_PASSCODE"

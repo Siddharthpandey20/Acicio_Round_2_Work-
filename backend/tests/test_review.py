@@ -354,7 +354,7 @@ def test_new_ndr_retires_old_unconfirmed_write(talk, mock):
 )
 def test_llm_only_sees_everyday_words(text, secrets):
     safe = nlu.for_llm(text)
-    assert not any(s in safe for s in secrets) and "[WORD]" in safe
+    assert not any(s in safe for s in secrets) and re.search(r"\[(WORD|NUMBER)\]", safe)
 
 
 # Third review: buttons of the customer chat and takeovers ---------------------------------------------

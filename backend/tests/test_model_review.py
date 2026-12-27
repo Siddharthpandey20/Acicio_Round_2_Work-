@@ -388,7 +388,9 @@ def test_wrong_gemini_key_is_named(talk, gemini, monkeypatch):  # noqa: F811
 
 NAMES = """Asha Priya Rahul Vikram Meena Rohit Sneha Karthik Divya Anjali Ganesh Pooja Ravi Lakshmi Murugan Kiran Suman Kamal Jyoti
 Prem Shanti Khushi Andheri Bandra Kothrud Koramangala Saket Rohini Adyar Mylapore Velachery Sion Dadar Rose Lily Grace Hope Mark
-आशा प्रिया राहुल विक्रम सुमन किरण ज्योति खुशी प्रेम शांति दादर रोहिणी அனிதா பிரியா முருகன் லட்சுமி கார்த்திக் கமல் அடையார்""".split()
+आशा प्रिया राहुल विक्रम सुमन किरण ज्योति खुशी प्रेम शांति दादर रोहिणी Sharma Gupta Reddy Iyer Nair Khan Singh
+Delhi Mumbai Chennai Pune Jaipur Lucknow Patna Hyderabad Bengaluru Coimbatore Shanthi Jothi Arvind Farhan Fatima Joseph
+शर्मा गुप्ता दिल्ली मुंबई जयपुर சென்னை கோயம்புத்தூர் செல்வி அனிதா பிரியா முருகன் லட்சுமி கார்த்திக் கமல் அடையார்""".split()
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -403,6 +405,10 @@ def test_names_and_places_never_pass_the_word_filter(name):
         "ठीक है लेकिन मत भेजना अभी",
         "எனக்கு இப்போ இது தேவைப்படாது",
         "I'm sick, don't come today",
+        "not the 16th, come on the 18th after office hours",
+        "main us din shehar se bahar hoon, wapas aake lunga",
+        "naalaiku venam, adutha naal kaalaila vaanga",
+        "मैं उस दिन शहर से बाहर हूँ, लौटकर ले लूँगा",
     ],
 )
 def test_everyday_sentences_reach_the_model_whole(text):

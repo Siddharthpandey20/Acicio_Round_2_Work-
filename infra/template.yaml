@@ -8,6 +8,12 @@ Parameters:
   GeminiApiKey: { Type: String, NoEcho: true, Default: "" }
   OpsPasscode: { Type: String, NoEcho: true, MinLength: 8, Description: Opens the operations desk. }
   WebhookSecret: { Type: String, NoEcho: true, Default: "" }
+  # Phone calls stay off until all of these are set. Only numbers in VoiceAllowed can be called.
+  TwilioAccountSid: { Type: String, Default: "" }
+  TwilioAuthToken: { Type: String, NoEcho: true, Default: "" }
+  VoiceFrom: { Type: String, Default: "" }
+  VoiceAllowed: { Type: String, NoEcho: true, Default: "" }
+  PublicUrl: { Type: String, Default: "", Description: "This app's own address, for the phone provider." }
   TmsBaseUrl: { Type: String, Default: "https://d2fx6o52qv8n2b.cloudfront.net" }
   TmsFallbackUrl: { Type: String, Default: "https://em6eedf3kv.ap-south-1.awsapprunner.com", Description: The sandbox address used before. Its keys still work. }
 
@@ -30,6 +36,11 @@ Globals:
         GEMINI_API_KEY: !Ref GeminiApiKey
         OPS_PASSCODE: !Ref OpsPasscode
         WEBHOOK_SECRET: !Ref WebhookSecret
+        TWILIO_ACCOUNT_SID: !Ref TwilioAccountSid
+        TWILIO_AUTH_TOKEN: !Ref TwilioAuthToken
+        VOICE_FROM: !Ref VoiceFrom
+        VOICE_ALLOWED: !Ref VoiceAllowed
+        PUBLIC_URL: !Ref PublicUrl
 
 Resources:
   # Named for the official sandbox. The table of the earlier sandbox was retained, not deleted.

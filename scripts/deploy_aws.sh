@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 # Build and deploy to AWS. Needs: aws CLI with credentials, node, python3 with pip.
 # TMS_API_KEY, APP_ENCRYPTION_KEY and OPS_PASSCODE are optional: on the first run they are created and
-# kept in SSM Parameter Store. Also optional: GEMINI_API_KEY, WEBHOOK_SECRET.
+# kept in SSM Parameter Store. Also optional: GEMINI_API_KEY, WEBHOOK_SECRET, and for phone calls TWILIO_ACCOUNT_SID,
+# TWILIO_AUTH_TOKEN, VOICE_FROM, VOICE_ALLOWED (the only numbers that may be called) and PUBLIC_URL (this app's address).
+# BUILD_ONLY=1 builds without credentials, SKIP_BUILD=1 deploys what was built.
 # infra/deploy-policy.json lists the only permissions it needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TMS=${TMS_BASE_URL:-https://d2fx6o52qv8n2b.cloudfront.net}
 REGION=${AWS_REGION:-ap-south-1} STACK=${STACK:-rescue-desk} OUT=build/lambda
 
+if [ -z "${SKIP_BUILD:-}" ]; then
 rm -rf "$OUT" && mkdir -p "$OUT"
-(cd frontend && npm ci --no-audit --no-fund && npm run build)
+(cd frontend && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
 grep -vE '^(boto3|uvicorn)' backend/requirements.txt > build/requirements.txt # boto3 ships with Lambda
 python3 -m pip install -q -r build/requirements.txt -t "$OUT" --platform manylinux2014_x86_64 --only-binary=:all: --python-version 3.13 --implementation cp
 cp -r backend/app "$OUT/app" && cp -r frontend/dist "$OUT/dist"
 find "$OUT" -name __pycache__ -prune -exec rm -rf {} +
+fi
 [ "${BUILD_ONLY:-}" ] && { du -sh "$OUT"; exit 0; }
 
 # Reuse a stored value, or store a new one. Losing the encryption key would make saved chats unreadable.
@@ -52,7 +56,9 @@ aws cloudformation package --region "$REGION" --template-file infra/template.yam
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" --template-file build/packaged.yaml \
   --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset \
   --parameter-overrides TmsBaseUrl="$TMS" TmsApiKey="$TMS_API_KEY" EncryptionKey="$APP_ENCRYPTION_KEY" GeminiApiKey="${GEMINI_API_KEY:-}" \
-  OpsPasscode="$OPS_PASSCODE" WebhookSecret="${WEBHOOK_SECRET:-}" > /dev/null
+  OpsPasscode="$OPS_PASSCODE" WebhookSecret="${WEBHOOK_SECRET:-}" \
+  TwilioAccountSid="${TWILIO_ACCOUNT_SID:-}" TwilioAuthToken="${TWILIO_AUTH_TOKEN:-}" VoiceFrom="${VOICE_FROM:-}" \
+  VoiceAllowed="${VOICE_ALLOWED:-}" PublicUrl="${PUBLIC_URL:-}" > /dev/null
 URL=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='Url'].OutputValue" --output text)
 echo "Deployed: $URL"
 curl -fsS --retry 5 --retry-all-errors "${URL}api/health" && echo
