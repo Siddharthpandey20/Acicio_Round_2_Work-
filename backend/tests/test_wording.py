@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app import engine, lab, nlu
+from app import engine, lab, llm, nlu, reader
 
 MONDAY = date(2026, 12, 14)
 HOME = "CUSTOMER_NOT_REACHABLE"
@@ -81,3 +81,19 @@ def test_the_street_after_a_question_for_the_pincode_is_not_a_pincode():
     u = nlu.understand("77, Tagore Marg, near the crossing", MONDAY, "pincode")
     assert u.line1.startswith("77") and not u.bad_pincode
     assert nlu.understand("4000", MONDAY, "pincode").bad_pincode == "4000"
+
+
+@pytest.mark.parametrize(
+    "text, model, day, slot",
+    [
+        ("subah mat aana, beech me aana 1-2 baje. parson", (16, "morning"), 16, "afternoon"),
+        ("not tomorrow, wednesday or thursday evening", (15, "evening"), 16, "evening"),
+        ("not in the morning, wednesday after 5", (16, "morning"), 16, "evening"),
+    ],
+)
+def test_the_model_cannot_bring_back_what_the_customer_turned_down(text, model, day, slot):
+    said = llm.Reading(
+        language="en", intents=["reattempt"], date=f"2026-12-{model[0]}", slot=model[1], confidence=0.95, why="", opening=""
+    )  # fmt: skip
+    out = reader.agree(nlu.understand(text, MONDAY), said, nlu.fold(text), MONDAY, None)
+    assert (int(out.date[-2:]), out.slot) == (day, slot)

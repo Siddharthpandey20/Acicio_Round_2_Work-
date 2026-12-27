@@ -156,6 +156,9 @@ def agree(
         # named ("exam on the 15th, viva on the 16th, come the day after"): telling them apart is a question of
         # meaning, where the model is better. Either way the customer sees the date and has to say yes to it.
         many_days, many_times = nlu.several(folded, today)
+        no_days, no_times = nlu.turned_down(folded, today)
+        if day in no_days or slot in no_times:  # "not in the morning": the model may not bring that back
+            day, slot = None if day in no_days else day, None if slot in no_times else slot
         if day and day.isoformat() != rules.date and (many_days or not rules.date):
             if rules.date:
                 out.note = (

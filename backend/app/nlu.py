@@ -699,6 +699,20 @@ def extract_when(folded: str, today: date, last: When = (None, None)) -> When:
     return day, slot
 
 
+def turned_down(folded: str, today: date) -> tuple[set[date], set[str]]:
+    """The days and times of day the customer said no to, in any part of the message."""
+    folded = _in_figures(respell(NOT_A_TIME.sub(" ", I_MEANT.sub(" ", folded))))
+    days, times = set(), set()
+    for clause in filter(None, CLAUSE.split(HOUR_RANGE.sub(_start_of_range, folded))):
+        dates = _dates_in(clause, today)
+        slots = [(m.start(), name) for name, pat in SLOT_WORDS.items() for m in pat.finditer(clause)]
+        out, only_a_part = _ruled_out(clause, dates, slots, later="", today=today)
+        times |= {name for p, name in slots if p in out}
+        if not only_a_part:
+            days |= {d for p, d in dates if p in out}
+    return days, times
+
+
 def several(text: str, today: date) -> tuple[bool, bool]:
     """Does the message name more than one day, and more than one time of day? Then their roles must be weighed."""
     folded = _in_figures(respell(NOT_A_TIME.sub(" ", fold(text))))
