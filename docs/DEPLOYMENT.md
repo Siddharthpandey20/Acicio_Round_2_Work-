@@ -30,7 +30,48 @@ The TMS sandbox answers on two addresses with separate keys: `https://d2fx6o52qv
 - [ ] `/demo` completes a booking and shows its TMS receipt
 - [ ] Desk opens with the passcode. FDE Studio, "Run pre-deployment checks" passes
 - [ ] If a Gemini key is set, the integration check shows the model as answering
-- [ ] The AWS account allows enough parallel Lambda runs. New accounts are often limited to 10, and each customer message holds one while the TMS answers. On 27 December 2026 this account turned away 25 of 120 requests when 60 came at once. The pages retry by themselves, an evaluator's script may not. To raise it, free of charge: AWS console, Mumbai region, Service Quotas, AWS Lambda, "Concurrent executions", request 1,000
+- [ ] The AWS account allows enough parallel requests (next section)
+
+## Capacity
+
+A Lambda run serves one request at a time. New AWS accounts are limited to 10 runs at once, and this one is too (27 December 2026).
+
+| Measured on the live app | |
+|---|---|
+| One customer message with the model | about 1.1 seconds, so about 9 messages a second in total |
+| 25 requests at the same moment | 0 turned away |
+| 60 requests at the same moment | 25 of 120 turned away with status 429 |
+| Our pages | Retry by themselves. A refusal happens before our code runs, so nothing is done twice |
+
+**What is needed.** If all 2,000 pilot customers answered within one hour with four messages each, that would be 2 to 3 messages a second, or about 3 runs. The pilot fits in 10. A burst does not: 60 messages in the same second need 60. So 100 would be enough for the pilot and for a test script that sends many at once without retrying.
+
+**How to raise it** (free, the owner has to do it, usually answered by AWS within days):
+
+1. AWS console, region Mumbai (`ap-south-1`), Service Quotas, AWS services, AWS Lambda
+2. "Concurrent executions", "Request increase at account level"
+3. Enter 1,000. That is the normal value for an account, and we do not know whether AWS accepts a smaller request. Unused capacity costs nothing
+4. Nothing to deploy afterwards
+
+## A real phone call
+
+No real call has been placed. The call flow is built and tested against a stand-in for the provider, and it stays off without credentials. Two steps, in this order.
+
+**1. One test call to the owner's own phone** (Twilio trial, about ₹5 a minute from the trial credit)
+
+1. Open a Twilio trial account with your own Indian mobile and verify that number. A trial can call only verified numbers and plays a trial notice first ([source](https://www.twilio.com/docs/usage/trials/try-out-voice))
+2. Take the trial number. In Voice, Settings, Geo permissions, allow India. The caller number will not be Indian ([source](https://www.twilio.com/en-us/guidelines/in/voice))
+3. Add the GitHub secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `VOICE_FROM` (the trial number) and `VOICE_ALLOWED` (your mobile, and only that)
+4. Run "Deploy to AWS". FDE Studio then shows the call channel as connected, and only numbers on that list can be called
+
+**2. Calls to customers** need more than a key:
+
+| | |
+|---|---|
+| Provider | Plivo is our first choice: Indian numbers for ₹200 to 250 a month, about ₹0.40 a minute, signed callbacks ([numbers](https://www.plivo.com/docs/numbers/rent-india-numbers), [prices](https://www.plivo.com/voice/pricing/in/)). It asks for company documents. The adapter speaks Twilio today, so one class has to be added in `backend/app/voice.py` |
+| Rules | Automated calls must be declared to the operator ([TRAI, February 2025](https://www.trai.gov.in/sites/default/files/2025-02/Regulation_12022025.pdf)). Couriers are moving to numbers that start with 1601. A lawyer should confirm both |
+| Languages | Voices for Hindi and Tamil have not been heard by us. A native speaker must listen before any customer does |
+
+Always on: one call for each failed delivery, only after the reminder stayed unanswered, 10 am to 7 pm, a daily limit, never after STOP, never while a person has the conversation, never the address aloud. Anything unclear goes to the desk.
 
 ## Roll back
 
