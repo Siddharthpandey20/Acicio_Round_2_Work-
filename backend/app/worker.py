@@ -53,6 +53,8 @@ def _tick(deadline: float) -> dict:
         if time.monotonic() > deadline:
             return done
         awb = case["awb"]
+        if case["state"] == cases.ACTION_PENDING and case["flags"].get("retry", {}).get("at", "") > now:
+            continue  # tried a moment ago. Asking a failing TMS every minute would only use up the shared limit
         if (
             case["state"] == cases.ACTION_PENDING
             or (
@@ -162,6 +164,8 @@ def _last_page(body, batch: list) -> bool:
         return True
     if isinstance(body, dict) and "next_page" in body:
         return body["next_page"] is None
+    if isinstance(body, dict) and body.get("total") and body.get("page") and body.get("per_page"):
+        return body["page"] * body["per_page"] >= body["total"]
     return len(batch) < 50
 
 

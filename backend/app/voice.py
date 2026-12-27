@@ -366,9 +366,19 @@ def _from_keys(case: dict, digits: str) -> str:
 _RUPEES = {"en": "{} rupees", "hi": "{} रुपये", "ta": "{} ரூபாய்"}
 
 
+# The chat says "write", "send" and "reply". On a call the customer says it.
+_SAY = {
+    "en": ((r"\bReply (?=\w)", "Say "), (r"\breply (?=\w)", "say "), (r"\b(?:type|write) ", "say ")),
+    "hi": ((r"(?:लिखें|लिखिए)", "बोलें"),),
+    "ta": ((r"என்று (?:அனுப்புங்கள்|பதிலளிக்கவும்|எழுதுங்கள்)", "என்று சொல்லுங்கள்"),),
+}  # fmt: skip
+
+
 def spoken(text: str, lang: str) -> str:
     """Chat text made fit for a voice: no bullets, no symbols a voice would read out or skip."""
     text = text.replace(say("stop_hint", lang), " ")
+    for written, said in _SAY[lang]:
+        text = re.sub(written, said, text)
     text = re.sub(r"₹\s?([\d,]+)", lambda m: _RUPEES[lang].format(m[1].replace(",", "")), text)
     text = re.sub(r"[•*_#\"“”]", " ", text)
     text = re.sub(r"\s*\(([^)]*)\)", r", \1", text)

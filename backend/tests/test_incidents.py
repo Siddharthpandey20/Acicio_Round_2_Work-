@@ -5,7 +5,7 @@ handled. They run against the mock TMS, some of them on the DynamoDB store as we
 
 import threading
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 
 import boto3
 import httpx
@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
-from app import actions, cases, clock, engine, llm, store, throttle, tms, worker
+from app import actions, cases, clock, engine, llm, nlu, store, throttle, tms, worker
 from app.config import settings
 from app.main import app
 from tests.conftest import ndr
@@ -303,3 +303,32 @@ def test_a_lock_whose_answer_was_lost_is_still_ours(both_stores):
     both_stores.db = Flaky()
     with store.lock("x", wait_s=2):
         assert sent
+
+
+def test_a_failing_tms_is_asked_less_and_less_often(talk, mock, monkeypatch):
+    """One write that cannot get through must not use up the calls every other customer needs."""
+    talk(1, "tomorrow evening")
+    asked = []
+    monkeypatch.setattr(engine, "resume_pending", lambda awb: asked.append(awb))
+    with engine.lock(A(1)):
+        case = cases.get(A(1))
+        case["state"] = cases.ACTION_PENDING
+        case["flags"]["retry"] = {"n": 3, "at": clock.iso(clock.utcnow() + timedelta(minutes=4))}
+        cases.save(case)
+    worker.tick()
+    assert asked == []
+    with engine.lock(A(1)):
+        case = cases.get(A(1))
+        case["flags"]["retry"]["at"] = clock.iso(clock.utcnow() - timedelta(seconds=1))
+        cases.save(case)
+    worker.tick()
+    assert asked == [A(1)]
+
+
+def test_stop_is_found_at_the_end_of_a_very_long_message():
+    assert nlu.understand("blah " * 600 + ". STOP", date(2026, 12, 14)).intents == ["opt_out"]
+    assert nlu.understand("tomorrow evening please " + "blah " * 600, date(2026, 12, 14)).slot == "evening"
+
+
+def test_free_delivery_is_never_agreed_to():
+    assert "promise" in nlu.understand("give it to me for free then", date(2026, 12, 14)).intents

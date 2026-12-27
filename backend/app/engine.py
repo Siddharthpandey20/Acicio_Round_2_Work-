@@ -1429,7 +1429,14 @@ def resume_pending(awb: str) -> None:
             replies = _execute(case, actor="human" if by_desk else "agent", background=True)
             if case["state"] != ACTION_PENDING:
                 case["approval"] = None
-            if case["state"] == ACTION_PENDING:
+            if case["state"] != ACTION_PENDING:
+                case["flags"].pop("retry", None)
+            else:
+                tries = (
+                    case["flags"].get("retry", {}).get("n", 0) + 1
+                )  # after 1, 2, 4, 8, then every 15 minutes
+                wait = timedelta(minutes=min(2 ** (tries - 1), 15), seconds=-10)
+                case["flags"]["retry"] = {"n": tries, "at": iso(utcnow() + wait)}
                 first = parse_iso(actions.history(awb)[-1]["created_at"])
                 if utcnow() - first > timedelta(minutes=30) and not case["needs_human"]:
                     _escalate(case, "TMS has not confirmed for 30 minutes", "Check TMS status")

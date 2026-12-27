@@ -1082,7 +1082,7 @@ ABUSE = rx(
     "பயனற்ற", "தொல்லை", "முட்டாள்", "பைத்திய", "கேவலம", "மோசமான", "loosu", "thollai",
 )  # fmt: skip
 PROMISE = rx(
-    "discounts?", r"\d+\s*%", r"\d+\s*percent", "refunds?", "cashback", "coupons?", "offer", "free delivery", "compensation", "compensate",
+    "discounts?", r"\d+\s*%", r"\d+\s*percent", "refunds?", "cashback", "coupons?", "offer", "free delivery", r"for\s+free", r"free\s+(?:of\s+cost|me\s+do|mein\s+do|gift)", "compensation", "compensate",
     "chhoot", "chhut", "choot", "muft", "sasta", "kam karo", "paise wapas", "paisa wapas", "paise kam",
     "छूट", "डिस्काउंट", "रिफंड", "मुआवजा", "मुफ्त", "पैसे वापस", "पैसा वापस", "कैशबैक", "தள்ளுபடி", "ரீஃபண்ட்", "பணத்தை திருப்பி", "இலவச", "கேஷ்பேக்",
 )  # fmt: skip
@@ -1326,6 +1326,9 @@ def number_swap(folded: str) -> tuple[str, str] | None:
     return next((m[f"n{i}"], m[f"o{i}"]) for i in (1, 2, 3, 4, 5) if m[f"n{i}"])
 
 
+MAX_READ = 1000
+
+
 def understand(
     text: str, today: date, expecting: str | None = None, last: When = (None, None)
 ) -> Understanding:
@@ -1340,6 +1343,9 @@ def understand(
     if STOP_WHOLE.search(folded) or OPT_OUT.search(folded):
         u.intents, u.confidence = ["opt_out"], 1.0
         return u
+    if len(text) > MAX_READ:  # STOP was looked for everywhere. A request does not need more than this.
+        text = text[:MAX_READ].rsplit(" ", 1)[0]
+        folded = fold(text)
 
     u.swap = number_swap(folded)
     corrects = None if u.swap else NUMBER_WRONG.search(folded)
