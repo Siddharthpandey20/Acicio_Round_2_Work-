@@ -148,8 +148,8 @@ function Desk({ name }: { name: string }) {
         {stopped && (
           <div role="alert" className="on-ink bg-bad flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2 text-white sm:px-6 print:hidden">
             <OctagonX size={16} className="shrink-0" aria-hidden="true" /><span className="font-semibold">Agent stopped</span>
-            <span className="min-w-0 flex-1">{stopped.by && `by ${stopped.by}`}{stopped.at && `, ${dateTime(stopped.at)}`}. No messages and no TMS changes on pilot shipments.</span>
-            {pathname !== '/studio' && <Link to="/studio" className="font-medium underline">Open FDE Studio</Link>}
+            <span className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full">{stopped.by && `by ${stopped.by}`}{stopped.at && `, ${dateTime(stopped.at)}`}. No messages and no TMS changes on pilot shipments.</span>
+            {pathname !== '/studio' && <Link to="/studio" className="font-medium underline max-sm:ml-auto">Open FDE Studio</Link>}
           </div>
         )}
         <Suspense fallback={<Skeleton className="m-6 h-96" />}><Outlet /></Suspense>

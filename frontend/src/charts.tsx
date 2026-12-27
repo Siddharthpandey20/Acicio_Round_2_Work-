@@ -138,11 +138,11 @@ export function Funnel({ total, contacted, replied, after }: { total: Step; cont
       <span className="relative mt-2 flex items-end" style={{ height: H }}>
         {s.value ? <span className={cx('w-full transition-[filter] group-hover:brightness-110', first && 'rounded-l-[4px]', tone)} style={{ height: Math.max(3, h * H) }} /> : <span className="hatch border-line-2 w-full rounded-[4px] border border-dashed" style={{ height: H * 0.28 }} />}
       </span>
-      <span className="text-muted mt-2 text-xs">{s.note}</span>
+      <span className="text-muted mt-2 h-8 text-xs leading-4">{s.note}</span>
     </Link>
   )
   const Join = ({ a, b, tone }: { a: number; b: number; tone: string }) => (
-    <span className="flex flex-col justify-end pb-[25px]" aria-hidden="true"><svg viewBox={`0 0 10 ${H}`} preserveAspectRatio="none" className={cx('w-full', tone)} style={{ height: H }}>{b > 0 && a > 0 && <path d={`M0 ${H - Math.max(3, a * H)} L10 ${H - Math.max(3, b * H)} V${H} H0Z`} fill="currentColor" />}</svg></span>
+    <span className="flex flex-col justify-end pb-10" aria-hidden="true"><svg viewBox={`0 0 10 ${H}`} preserveAspectRatio="none" className={cx('w-full', tone)} style={{ height: H }}>{b > 0 && a > 0 && <path d={`M0 ${H - Math.max(3, a * H)} L10 ${H - Math.max(3, b * H)} V${H} H0Z`} fill="currentColor" />}</svg></span>
   )
   const base = replied.value
   const steps = [replied, ...after]
@@ -163,7 +163,7 @@ export function Funnel({ total, contacted, replied, after }: { total: Step; cont
         <Col s={total} h={1} tone="bg-line-2" first />
         <Join a={1} b={share(contacted.value, total.value)} tone="text-line" />
         <Col s={contacted} h={share(contacted.value, total.value)} tone="bg-ink-3" />
-        <span className="flex flex-col justify-end pb-[25px]" aria-hidden="true">
+        <span className="flex flex-col justify-end pb-10" aria-hidden="true">
           <svg viewBox={`0 0 40 ${H}`} preserveAspectRatio="none" className="w-full" style={{ height: H }}>
             {base > 0 && <><path d={`M0 ${H - Math.max(3, slice * H)} L40 0 V${H} H0Z`} fill="var(--color-sign-soft)" /><path d={`M0 ${H - Math.max(3, slice * H)} L40 0 M0 ${H} H40`} stroke="var(--color-sign-2)" strokeWidth="1.5" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" /></>}
           </svg>
