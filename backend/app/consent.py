@@ -11,14 +11,14 @@ from . import nlu
 
 _YES = r"""yes+|yea|yeah|yep|yup|yas|ys|y|ok+|okay|okey|okie|oky|k|correct|right|sure(?: thing)?|confirm(?:ed)?|done|perfect|fine|great|cool|super|alright|all right|absolutely
 |definitely|of course|agreed|noted|proceed|go ahead|haa+n?|ha|han|hn|hanji|haanji|hnji|ji|sahi|theek|thik|tik|bilkul|pakka|zaroor|zarur|jaroor|badhiya|chalega|ya+|final
-|aama+|ama|aamaam|aamam|aamanga|amanga|seri|sari|seringa|kandippa|done hai|1000? ?(?:%|percent)(?: sure)?|yes it is|फाइनल|फ़ाइनल|ஃபைனல்|பைனல்|i (?:confirm|agree|understand|know)|i am sure|i'?m sure
+|aama+|ama|aamaam|aamam|aamanga|amanga|seri|sari|seringa|kandippa|done hai|1000? ?(?:%|percent)(?: sure)?|yes it is|डन|டன்|फाइनल|फ़ाइनल|ஃபைனல்|பைனல்|i (?:confirm|agree|understand|know)|i am sure|i'?m sure
 |(?:toh?|तो) (?:theek|thik|sahi|ठीक|सही)(?: (?:hai|h|है))?|हां|हा|जी|सही|ठीक|बिल्कुल|बिलकुल|हांजी|पक्का|ओके|चलेगा|कन्फर्म|जरूर|बढिया|ஆம்|ஆமா|ஆமாம்|ஆமாங்க|சரி|சரிங்க|அவசியம்|अवश्य|उचित|यही उचित रहेगा|उचित (?:है|रहेगा)|ஓகே|அதே தான்|அதான்|அதேதாங்க|adhaan|adhan|athaan|ஆமா(?:ப்பா|ம்மா|ண்ணா|ங்கப்பா|டா)|aama ?(?:pa|ppa|ma|mma|nga)|அதே|அதேதான்|அது தான்|அதுதான்|தாங்க|தான்|கரெக்ட்|கரெக்டு|கரெக்டா(?: இருக்கு)?|கன்ஃபா?ர்ம்|கன்பா?ர்ம்|கண்டிப்பா|கண்டிப்பாக|நல்லது"""
 _FITS = r"""(?:(?:haan |haa |now |ab |अब )?(?:it is |it's |its |that is |that's )?(?:ab|now|अब|இப்ப|இப்போ) (?:it is |it's |its )?(?:sahi|theek|thik|ok|okay|correct|right|fine|सही|ठीक|சரி|கரெக்ட்(?:டு)?)(?: (?:hai|h|he|है|ho gaya|हो गया))?)|(?:it is|it's|its|that is|that's|thats|this is|that time is|this time is|everything is) (?:correct|right|fine|ok|okay|perfect|confirmed)
 |(?:ekdum |bilkul |yahi |ye |yeh )?(?:sahi|theek|thik|tik|ok|pakka|final|confirm|fine|correct) (?:hai|h|he|rahega)|(?:एकदम |बिल्कुल |यही |यह |ये )?(?:सही|ठीक|पक्का) (?:है|रहेगा)|ekdum sahi|एकदम सही
 |sariya iru\w+|சரியா(?:க)? இருக்கு|சரிதான்|சரி தான்"""
 _POLITE = r"""please|kindly|mm+|(?:khush|sukhi) raho|jeet?e raho|god bless(?: you)?|bahut(?: bahut)?|dhanyavaad|dhanyawaad|nga|pls|plz|sir|madam|ma'?am|mam|beta|beti|babu|yaar|didi|akka|thambi|tambi|bhaisaab|achha|acha|accha|bro|bhai|bhaiya|boss|anna|bhaiyya|sar|thanks|thank you|thank u|thx|so much|a lot|very much|dhanyavad|dhanyawad|shukriya|da
-|भाई|भई|जीते रहो|खुश रहो|बहुत(?: बहुत)?|ராசா|கண்ணு|செல்லம்|ணா|ங்க|ரொம்ப(?: சந்தோஷம்| நன்றி)?|भैया|दीदी|बेटा|यार|अच्छा|அண்ணா|தம்பி|அக்கா|பா|ம்|धन्यवाद|शुक्रिया|कृपया|प्लीज|सर|நன்றி|தயவுசெய்து|சார்"""
-_DO = r"""do it|do that|do so|do the needful|go ahead with (?:it|this|that)|(?:kar|kr) ?(?:do|dijiye|dijie|dijiyega|dena|dein)|karo|kardo|krdo|kariye|kijiye
+|भाई|भई|जीते रहो|खुश रहो|बहुत(?: बहुत)?|ராசா|கண்ணு|செல்லம்|ணா|ங்க|ரொம்ப(?: சந்தோஷம்| நன்றி)?|भैया|दीदी|बेटा|यार|अच्छा|அண்ணா|தம்பி|அக்கா|பா|ம்+|ம்ம்|धन्यवाद|शुक्रिया|कृपया|प्लीज|सर|நன்றி|தயவுசெய்து|சார்"""
+_DO = r"""appadiye (?:pannunga|panunga|podunga|seiyunga)|அப்படியே (?:பண்ணுங்க|பண்ணிடுங்க|செய்யுங்க|செய்யுங்கள்|போடுங்க|போட்டுடுங்க|வெச்சுடுங்க)|(?:yahi |wahi |यही |वही )?(?:rakhiye|rakho|rakh do|रखिए|रखिये|रखो|रख (?:दो|दीजिए))|do it|do that|do so|do the needful|go ahead with (?:it|this|that)|(?:kar|kr) ?(?:do|dijiye|dijie|dijiyega|dena|dein)|karo|kardo|krdo|kariye|kijiye
 |(?:samajh|समझ) (?:gaya|gayi|गया|गई)|pannunga|panunga|pannidunga|pannalam|panlam|कर (?:दो|दीजिए|दीजिये|दीजिएगा|देना|दें)|करो|करें|कीजिए|பண்ணுங்க|பண்ணுங்கள்|பண்ணிடுங்க|பண்ணலாம்|செய்யுங்கள்|செய்யவும்|செய்யலாம்"""
 # Said to a booking, an address or a payment link. To "shall I send it back?" most of these mean the opposite.
 _YES_SEND = r"""(?:yes|haan|ha|haa|ji haan|हां|जी हां|हां जी|haan ji|aama|ama|ஆமா|ஆம்) (?:please )?(?:send(?: it)?|bhej ?do|bhejo|bhej dijiye|bhej dena|भेज (?:दो|दीजिए|दीजिये)|भेजो|அனுப்புங்க|அனுப்புங்கள்|anuppunga)"""
@@ -27,6 +27,7 @@ _GOOD = r"""go|that'?s it|that is it|(?:that|it|this) (?:would|will) be (?:wonde
 |suits me|(?:that|it) suits me|not a problem(?: at all)?|book|1000? (?:yes|sure)|go for it|confirm it|proceed with it|confirm (?:kar ?do|karo|kar dijiye|pannunga|pannidunga)|कन्फर्म कर (?:दो|दीजिए|दीजिये)"""
 _COME = rf"""(?:and |but )?this time (?:please |pls |actually |really |surely |pakka )*(?:do )?come|(?:and )?(?:please |pls )?(?:actually|really|surely|definitely) come(?: this time)?|book|book it|book the slot|confirm (?:this|the booking|the slot|my slot)|proceed with this|(?:i )?(?:do )?want it|need it|book (?:kar ?do|karo|kar dijiye|pannunga|pannidunga)|बुक कर (?:दो|दीजिए|दीजिये)
 |(?:you can |u can |do )?(?:deliver|bring|send|come)(?: it| the parcel)?|see you(?: then)?|milte hain|make sure (?:he|you) comes?|(?:ho|हो) (?:jayega|jaega|जाएगा|जायेगा)|(?:that time is )?ok for me
+|de ?do|de dena|de dijiye|de dijiyega|de jana|de jaiye|(?:दे|भिजवा) (?:दो|दें|दीजिए|दीजिये|दीजिएगा|देना|जाना|जाइए|जाइएगा)|kudunga|kuduthudunga|kudutt?hudunga|podunga|குடுங்க|குடுத்துடுங்க|கொடுங்க|கொடுங்கள்|குடுத்துருங்க|போடுங்க|போட்டுடுங்க
 |(?:bhej|bhijwa|bhejwa) ?do|bhejo|(?:bhej|bhijwa|bhejwa) dijiye|(?:bhej|bhijwa|bhejwa) dena|aa jao|aa jana|aa jaiye|aa jaiyega|aana|aao|aaiye|le aao|le aana|(?:भेज|भिजवा) (?:दो|दीजिए|दीजिये|देना)|भेजो|भेजें|भिजवाएं|आ (?:जाओ|जाना|जाइए|जाइएगा)|आना|आइए|ले आओ
 |vaanga|vanga|anuppunga|வாங்க|வாருங்கள்|அனுப்புங்க|அனுப்புங்கள்|கொண்டு வாங்க|i'll be waiting(?: for you)?|waiting for you
 |{_WHO} (?:will|shall) be (?:at )?(?:home|there|available)(?: only)?|(?:i'll|we'll) be (?:at )?(?:home|there|available)(?: only)?
@@ -40,14 +41,14 @@ _PAY = r"""online|(?:cod|cash) hata (?:do|dijiye|dena)|(?:kar ?do|krdo|karo|kar 
 _RELAY = r"""(?:papa|mummy|mumma|mom|dad|bhai|bhaiya|wife|husband|didi|appa|amma|anna|akka|he|she|they|my (?:father|mother|wife|husband|son|daughter|brother|sister))(?: ne)?(?: bhi)? (?:(?:has |have |also )*(?:said|says|say) (?:yes|ok|okay)|(?:haan|ha|ok|yes) (?:bola|boli|bole|bol diya|kaha|keh diya|kar diya)(?: (?:hai|h))?|(?:ok|okay|seri|sari|yes) (?:sollitaru|sollitanga|solliyachu|sonnaru|sonnanga|solraru|solranga))
 |(?:पापा|मम्मी|माँ|मां|भाई|भैया|पिताजी|उन्होंने|दीदी|पति|पत्नी)(?: ने)?(?: भी)? (?:हां|ओके|ठीक है) (?:बोला|बोली|बोल दिया|कहा|कह दिया|कर दिया)(?: है)?|(?:அப்பா|அம்மா|அண்ணா|அக்கா)(?:வும்)? (?:ஓகே|சரி|சரின்னு) (?:சொல்லிட்டார்|சொல்லிட்டாரு|சொல்லிட்டாங்க|சொன்னார்|சொன்னாங்க)"""
 _WHEN = r"on|at|by|in the|only|ko|ke time|hi|me|mein|को|में|ही|is (?:fine|ok|okay|good|perfect|correct)"
-_IT = r"it|this|this order|the order|my order|order|this parcel|the parcel|parcel|the product"
+_IT = r"it|this one|that one|mine|my one|the item|this|this order|the order|my order|order|this parcel|the parcel|parcel|the product"
 _NOT_NEXT = r"(?! (?:the |my |this |that )?(?:return|rto|cancel|refus|reject|nahi|nahin|nhi|mat|mt|na|not|vendam|venam)\w*)"
 _SEND_BACK = rf"""(?:kar ?do|krdo|karo|kar dijiye|कर दो|कर दीजिए|करो) (?:return|cancel|wapas|wapis|vapas|रिटर्न|कैंसल|वापस)|(?:return|wapas|wapis|vapas|वापस|रिटर्न) (?:hi|ही)(?: (?:kar ?na|kar ?do|karo|bhejna|bhej ?do|करना|कर दो|भेजना|भेज दो|करो)(?: (?:hai|h|है))?)?|(?:return|ரிட்டர்ன்|ரிட்டன்) (?:thaan|than|dhan|dhaan|தான்)
-|(?:haan|haa|ha|yes|हां|जी हां) (?:wapas|wapis|vapas|वापस)|cancel (?:{_IT}|the delivery|delivery){_NOT_NEXT}|return (?:it|this|this order|the order|the parcel|this parcel)(?: back)?(?: to (?:the )?seller)?{_NOT_NEXT}|(?:send|take) (?:it|this|the parcel|the order|my order|this order) back(?: to (?:the )?seller)?|take back
+|(?:haan|haa|ha|yes|हां|जी हां) (?:wapas|wapis|vapas|वापस)|cancel (?:{_IT}|the delivery|delivery){_NOT_NEXT}|return (?:{_IT})(?: back)?(?: to (?:the )?seller)?{_NOT_NEXT}|(?:send|take) (?:it|this|the parcel|the order|my order|this order) back(?: to (?:the )?seller)?|take back
 |(?:proceed|go ahead) with (?:the )?(?:return|cancellation)|(?:order )?(?:cancel|cancle|return) (?:hi )?(?:kar ?do|kr ?do|karo|kardo|kar dijiye|kar dena|kijiye|pannunga|pannidunga|hi karna hai|karna hai)
 |(?:wapas|wapis|waapas|vapas|vapis) (?:le jao|le jaiye|le jana|bhejo|bhej ?do|bhej dijiye|bhej dena|kar ?do|kar dijiye|karo)|lauta (?:do|dijiye|dena)
 |(?:order |ऑर्डर )?(?:कैंसल|कैंसिल|रद्द|रिटर्न) (?:कर (?:दो|दीजिए|दीजिये|देना|दें)|करो|करें|कीजिए)|(?:वापस|वापिस) (?:भेजो|भेज (?:दो|दीजिए|दीजिये|देना|दें)|ले (?:जाओ|जाइए|जाना)|कर (?:दो|दीजिए))|(?:le jao|le jaiye|bhej do|kar do) (?:wapas|wapis|vapas|vapis)|लौटा (?:दो|दीजिए|दीजिये)
-|(?:thiruppi|thirupi) (?:anuppunga|anupunga|anuppidunga)|திருப்பி (?:அனுப்புங்கள்|அனுப்புங்க|அனுப்பவும்|அனுப்பிடுங்க|அனுப்பி விடுங்கள்|அனுப்பி விடுங்க)
+|(?:thiruppi|thirupi) (?:anuppunga|anupunga|anuppidunga)|திருப்பி (?:அனுப்புங்கள்|அனுப்புங்க|அனுப்பவும்|அனுப்பிடுங்க|அனுப்பி ?விடுங்கள்|அனுப்பி ?விடுங்க)
 |(?:ஆர்டர் |ஆர்டரை )?(?:ரத்து|கேன்சல்|ரிட்டர்ன்) (?:செய்யுங்கள்|செய்யவும்|பண்ணுங்க|பண்ணுங்கள்|பண்ணிடுங்க|செய்து விடுங்கள்)|(?:aama|ama|ஆமா|ஆமாம்) (?:anuppidunga|அனுப்பிடுங்க|அனுப்புங்க)"""
 _REFUSE = r"""(?:i )?(?:really )?(?:do not|don't|dont) (?:want|need) (?:it|this|this order|the order|this parcel|the parcel)(?: any ?more)?|i no longer (?:want|need) (?:it|this)
 |(?:mujhe )?(?:ye |yeh |ab )?(?:pakka )?(?:hi )?(?:nahi|nahin|nhi) (?:chahiye|chaiye|chahie|lena|lena hai)|(?:मुझे )?(?:यह |ये |अब )?(?:नहीं) (?:चाहिए|चाहिये|लेना|लेना है)
@@ -93,7 +94,7 @@ _ONE_BACK = _one(
     "cancel(?: (?:the )?(?:order|delivery))? and return(?: it)?|go ahead and (?:cancel|return)(?: it)?|cancel|return|return back|return to (?:the )?seller",
 )
 _TO_RETURN = re.compile(
-    rf"(?:(?:{_SURE}|{_KNOWS})(?: |$))*(?:(?:(?:{_one(_REFUSE)}) (?:(?:{_one(_POLITE, 'so|and|aur|और')}) )?(?:{_one(_SEND_BACK)})|{_ONE_BACK})(?: |$))?(?:(?:{_SURE}|{_KNOWS})(?: |$))*"
+    rf"(?:(?:{_SURE}|{_KNOWS})(?: |$))*(?:(?:(?:mera|meri|mere|apna|ye|yeh|is|hamara|मेरा|मेरी|यह|ये|अपना|हमारा)(?: (?:wala|wali|parcel|order|वाला|वाली|पार्सल|ऑर्डर))? (?:ko |को )?)?(?:(?:{_one(_REFUSE)}) (?:(?:{_one(_POLITE, 'so|and|aur|और')}) )?(?:{_one(_SEND_BACK)})|{_ONE_BACK})(?: |$))?(?:(?:{_SURE}|{_KNOWS})(?: |$))*"
 )
 _DECIDES = re.compile(rf"(?:^| )(?:{_one(_YES, _DO)}|{_ONE_BACK})(?= |$)")
 # "Vendam" to "shall we send it back?" may be a no to either. With a clear "aama" before it, it is not.
@@ -137,12 +138,8 @@ def number_confirmed(folded: str) -> tuple[str, str | None]:
     return f"{folded[: m.start()]} yes {folded[m.end() :]}", m.group(1)
 
 
-def to_change(folded: str) -> frozenset[str]:
-    """Which of the questions this is a plain yes to."""
-    if _unclear(folded):
-        return frozenset()
-    if sum(bool(p.search(folded)) for p in nlu.SLOT_WORDS.values()) > 1:
-        return frozenset()  # "ok, evening and morning"
+def _without_time(folded: str) -> str:
+    """The reply without the day and time it repeats. Whether they are the ones we asked about is checked elsewhere."""
     text = nlu.NO_PROBLEM.sub(" yes ", nlu.respell(folded))
     text = nlu.CALL_FIRST.sub(" ", nlu.ON_TIME.sub(" ", text))
     for month in nlu.MONTHS:
@@ -152,7 +149,16 @@ def to_change(folded: str) -> frozenset[str]:
     text = re.sub(_HOURS, " ", _plain(text))
     for pattern in (*(p for _, p in nlu.DAY_WORDS), *nlu.WEEKDAYS, *nlu.SLOT_WORDS.values()):
         text = re.sub(rf"(?:{pattern.pattern})[{nlu.TAM}]*", " ", text)  # with its Tamil case ending
-    text = " ".join(text.split())
+    return " ".join(text.split())
+
+
+def to_change(folded: str) -> frozenset[str]:
+    """Which of the questions this is a plain yes to."""
+    if _unclear(folded):
+        return frozenset()
+    if sum(bool(p.search(folded)) for p in nlu.SLOT_WORDS.values()) > 1:
+        return frozenset()  # "ok, evening and morning"
+    text = _without_time(folded)
     if not text or not _AGREES.search(text):
         return frozenset()
     return frozenset(kind for kind, grammar in _TO_CHANGE.items() if grammar.fullmatch(text))
@@ -173,9 +179,9 @@ _OBJECTS = re.compile(
 |when|whenever|while|once|after|before|first|then|later|instead|rather|or|maybe|perhaps|may|might|probably|possibly|guess|think|suppose|hope|wish|wait|hold|stop|leave|forget|cancel\w*|return\w*|refund\w*|refus\w*|reject\w*
 |what|which|who|whom|whose|why|how|where|wrong|incorrect|mistake|change\w*|different|another|other|else|new|old|check\w*|ask\w*|confirm with|tell|told|talk|call\w*|phone|decid\w*|busy|out of|travel\w*|also|plus|early|earlier|late|free|discount|offer|less|last time|previous\w*|like you|money|pay|paid|cash|amount|price|open|see|already
 |nahi+|nahin|nhi|nai|nay|na|mat|mt|bina|agar|par|pr|lekin|magar|toh?|tabhi|jab|jabtak|tab|warna|varna|ya|shayad|sayad|pehle|pahle|phir|fir|baad|ruko|ruk|rukiye|kya|kyu|kyun|kyon|kaun|kon|kaunsa|konsa|kaise|kese|kab|kaha|kahan|kitna|kitne|galat|galt|badal\w*|badl\w*|dusra|dusri|dusre|doosra|doosri|alag|naya|nayi|purana|purani|puch\w*|pooch\w*|bata\w*|wapas|wapis|vapas|sirf|bas|bus|paisa|paise|abhi|aur|bhi|dekh\w*|soch\w*|bol\w*|pi[ck]h?hl\w*|jaise|laut\w*|gaadi
-|illa+|illai|illainga|illana|vendam|venam|venda|vena|aana+|aanal|aanaa|mattum|appuram|apuram|apram|piragu|munnadi|enna|yenna|yaru|yaar|eppo|epo|enga|evlo|evalo|yean|yen|thappu|maathu\w*|maatha\w*|maathi|kettu|kekkanum|paathu|irunga|iru|kooda|vera|vere|pudhu|pazhaya|kaasu|sol\w*|pona|maari|maathiri|pes\w*|paar\w*|paath\w*|paak\w*)(?![a-z])
-|नहीं|नही|मत|ना(?= |$)|न(?= |$)|बिना|अगर|यदि|पर(?= |$)|लेकिन|मगर|किंतु|परंतु|तो(?= |$)|तभी|जब|तब|वरना|या(?= |$)|शायद|पहले|फिर|बाद|रुक|क्या|क्यों|कौन|कैसे|कब|कहां|कितन|गलत|बदल|दूसर|अलग|नया|नई|पुरान|पूछ|बता|वापस|सिर्फ|केवल|बस(?= |$)|पैस|अभी|और(?= |$)|भी(?= |$)|देख|सोच|बोल|पिछल|जैसे|लौट
-|இல்ல|இல்லை|வேண்டா|வேணா|ஆனா|ஆனால்|மட்டும்|அப்புறம்|அப்பறம்|பிறகு|முன்னாடி|முன்பு|முதல்ல|என்ன|யார்|யாரு|எப்போ|எப்ப|எங்க|எவ்வள|எவ்ளோ|ஏன்|தப்பு|தவறு|மாத்த|மாத்து|மாற்ற|மாற்று|கேட்|பாத்து|பார்த்து|இருங்க(?= |$)|கூட(?= |$)|வேற|புது|பழைய|காசு|பணம்|சொல்|பேசு|பேசி|பாரு|பாக்க|போன |மாதிரி|மாரி|ரிட்டர்|திருப்பி|கேன்ச|னா(?= |$)|\S+(?:னா|ன்னா|லன்னா|ால்)(?= |$)|\S+ணுமா""".replace(
+|illa+|illai|illainga|illana|vendam|venam|venda|vena|aana+|aanal|aanaa|mattum|appuram|apuram|apram|piragu|munnadi|enna|yenna|yaru|yaar|eppo|epo|enga|evlo|evalo|yean|yen|thappu|maathu\w*|maatha\w*|maathi|kettu|kekkanum|paathu|irunga|iru|kooda|vera|vere|\w+aath(?:ee|i)ng\w*|\w+aadh(?:ee|i)ng\w*|\w+(?:iyathu|iyadhu|iyala|maaten|maatten)|pudhu|pazhaya|kaasu|sol\w*|pona|maari|maathiri|pes\w*|paar\w*|paath\w*|paak\w*)(?![a-z])
+|नहीं|नही|मत|(?<!\S)ना(?= |$)|(?<!\S)न(?= |$)|बिना|अगर|यदि|(?<!\S)पर(?= |$)|लेकिन|मगर|किंतु|परंतु|(?<!\S)तो(?= |$)|तभी|जब|तब|वरना|(?<!\S)या(?= |$)|शायद|पहले|फिर|बाद|रुक|क्या|क्यों|कौन|कैसे|कब|कहां|कितन|गलत|बदल|दूसर|अलग|नया|नई|पुरान|पूछ|बता|वापस|सिर्फ|केवल|(?<!\S)बस(?= |$)|पैस|अभी|(?<!\S)और(?= |$)|(?<!\S)भी(?= |$)|देख|सोच|बोल|पिछल|जैसे|लौट
+|இல்ல|இல்லை|வேண்டா|வேணா|ஆனா|ஆனால்|மட்டும்|அப்புறம்|அப்பறம்|பிறகு|முன்னாடி|முன்பு|முதல்ல|என்ன|யார்|யாரு|எப்போ|எப்ப|எங்க|எவ்வள|எவ்ளோ|ஏன்|தப்பு|தவறு|மாத்த|மாத்து|மாற்ற|மாற்று|கேட்|பாத்து|பார்த்து|இருங்க(?= |$)|கூட(?= |$)|வேற|புது|பழைய|காசு|பணம்|சொல்|பேசு|பேசி|பாரு|பாக்க|போன |மாதிரி|மாரி|ரிட்டர்|திருப்பி|கேன்ச|னா(?= |$)|\S+(?:னா|ன்னா|லன்னா|ால்)(?= |$)|\S+ணுமா|\S*ாதீ\S*|\S*ாதே(?= |$)|\S*(?:யாது|டாது|காது|ராது)(?= |$)|\S+வில்லை|\S+மாட்ட\S*|\S+(?:க்க|ண்ண|ய்ய|ட்ட|டிய|ரிய)ல(?= |$)""".replace(
             "\n", ""
         )
     )
@@ -188,10 +194,10 @@ _BRINGS = re.compile(rf"(?:^| )(?:{_one(_COME)})(?= |$)")
 def near_yes(folded: str) -> frozenset[str]:
     """Which questions a reply may be a yes to, when it has friendly words around the yes that the grammar does not
     know. Not enough on its own: the caller also needs the model to read a plain yes."""
-    if _unclear(folded) or re.search(r"\d", folded):
+    if _unclear(folded):
         return frozenset()
-    text = _plain(nlu.NO_PROBLEM.sub(" yes ", nlu.respell(folded)))
-    if not text or len(text.split()) > 14 or _OBJECTS.search(text):
+    text = _without_time(folded)
+    if not text or re.search(r"\d", text) or len(text.split()) > 14 or _OBJECTS.search(text):
         return frozenset()
     if not (_OPENS_WITH_YES.match(text) or _ENDS_WITH_YES.search(text)):
         return frozenset()

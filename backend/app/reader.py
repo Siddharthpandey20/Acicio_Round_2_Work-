@@ -45,6 +45,12 @@ _TIMEISH = re.compile(
 PLAIN = {"yes", "thanks", "greeting"}
 
 
+def _only_yes(rules: Understanding, asked: dict) -> bool:
+    """A yes, perhaps with thanks, "I want it", or the same day and time once more."""
+    same = all(not mine or mine == asked.get(k) for k, mine in (("date", rules.date), ("slot", rules.slot)))
+    return rules.has("yes") and same and set(rules.intents) <= PLAIN | KEEPS and not rules.has_address
+
+
 def worth_asking(text: str, u: Understanding, expecting: str | None, unusual_yes: bool = False) -> bool:
     """Skip the model for STOP, for short plain answers, and for anything that may hold an address."""
     if u.has("opt_out") or u.has_address:
@@ -71,13 +77,7 @@ def read(
     a yes on: {"rto": bool, "date": …, "slot": …}, or None when no yes is expected."""
     # Two readers for a yes in unusual words: the rules see a yes and nothing against it, the model must agree.
     unusual = frozenset()
-    if (
-        asked
-        and not asked.get("rto")
-        and not rules.agrees
-        and rules.has("yes")
-        and set(rules.intents) <= PLAIN
-    ):
+    if asked and not asked.get("rto") and not rules.agrees and _only_yes(rules, asked):
         unusual = consent.near_yes(fold(text))
     if not worth_asking(text, rules, expecting, bool(unusual)):
         return rules, None
@@ -86,9 +86,10 @@ def read(
     if not opinion.reading:
         return rules, opinion
     agreed = agree(rules, opinion.reading, fold(text), today, asked)
-    said = set(opinion.reading.intents)
-    if unusual and "[" not in shown and "yes" in said <= PLAIN and opinion.reading.confidence >= 0.9:
-        agreed.agrees, agreed.intents = unusual, list(rules.intents)
+    # `agree` has already dropped the yes if the model saw another time or any doubt.
+    said, unseen = set(opinion.reading.intents), shown.count("[")
+    if unusual and "yes" in agreed.intents and "yes" in said <= PLAIN | KEEPS and opinion.reading.confidence >= 0.9 and unseen <= 1:  # fmt: skip
+        agreed.agrees, agreed.intents, agreed.date, agreed.slot = unusual, ["yes"], None, None
         agreed.note = (
             "A yes in unusual words. The rules found nothing against it, and the model read a plain yes too."
         )

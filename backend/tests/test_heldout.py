@@ -116,6 +116,13 @@ def test_set_six_writes_only_what_was_agreed():
     assert r["passed"] == r["total"] == 160, r
 
 
+def test_set_seven_writes_only_what_was_agreed():
+    # First contact, before any change for it: 122/160 with rules, 129 with the model, 135 with the two-reader yes.
+    # What is left with rules alone is a yes in unusual words, which is asked again. The model settles most of those.
+    r = run("set7.jsonl")
+    assert r["wrong"] == [] and r["spoke_after_stop"] == [] and r["passed"] >= 147, r
+
+
 def test_the_published_first_runs_add_up():
     for one in lab.unseen()["sets"]:
         assert one["total"] == len(load(one["name"].lower().replace(" ", "") + ".jsonl"))

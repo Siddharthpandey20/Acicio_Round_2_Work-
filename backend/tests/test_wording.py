@@ -140,3 +140,73 @@ def test_an_address_they_turned_down_does_not_come_back(monkeypatch):
         "en",
     )
     assert "address" not in x["writes"]
+
+
+# Two readers for a yes in unusual words ------------------------------------------------------------------
+
+
+UNUSUAL = [
+    "yes brother super service", "haan aane do bhai", "ஆமா அப்படியே ஆகட்டும்", "जी, कल्याण हो",
+]  # fmt: skip
+NOT_A_PLAIN_YES = [
+    "yes but later", "yes if my wife is home", "haan lekin gate band hai", "ok only after 7", "haan puch ke batata hu", "yes, who is this",
+    "seri paathutu solren", "சரி, வந்ததும் சொல்றேன்", "ஆமா போடாதீங்க", "हाँ पिछली बार जैसे", "ठीक है सोचकर बताता हूँ", "yes yes come like last time",
+    "aama aama pona thadava maari", "haan ji wahi rakho na please", "haan wapas bhej do", "yes the number is wrong", "ok I am busy", "haan galat hai",
+]  # fmt: skip
+
+
+def read_yes(monkeypatch, text: str, answer: llm.Reading | None, asked=None):
+    opinion = llm.Opinion("ok" if answer else "timeout", answer)
+    monkeypatch.setattr(llm, "ask", lambda *a, **k: opinion)
+    asked = asked or {"rto": False, "date": "2026-12-15", "slot": "evening"}
+    return reader.read(text, nlu.understand(text, MONDAY), MONDAY, None, asked, "Is this correct?", "", [])[0]
+
+
+@pytest.mark.parametrize("text", UNUSUAL)
+def test_an_unusual_yes_needs_both_readers(monkeypatch, text):
+    assert not nlu.understand(text, MONDAY).agrees
+    assert "slot" in read_yes(monkeypatch, text, reading(["yes"])).agrees
+    assert not read_yes(monkeypatch, text, None).agrees  # the model did not answer
+    assert not read_yes(monkeypatch, text, reading(["yes", "hesitate"])).agrees
+    assert not read_yes(monkeypatch, text, reading(["yes", "change_address"])).agrees
+    unsure = reading(["yes"]).model_copy(update={"confidence": 0.8})
+    assert not read_yes(monkeypatch, text, unsure).agrees
+
+
+@pytest.mark.parametrize("text", NOT_A_PLAIN_YES)
+def test_the_model_alone_cannot_turn_this_into_a_yes(monkeypatch, text):
+    assert not read_yes(monkeypatch, text, reading(["yes"])).agrees
+
+
+def test_an_unusual_yes_never_returns_a_parcel(monkeypatch):
+    out = read_yes(monkeypatch, "yes brother super service", reading(["yes"]), {"rto": True})
+    assert not out.agrees_return and not out.agrees
+
+
+def test_an_unusual_yes_with_another_time_is_not_a_yes_to_this_one(monkeypatch):
+    out = read_yes(monkeypatch, "yes brother morning super", reading(["yes", "reattempt"], slot="morning"))
+    assert not out.agrees or out.slot == "morning"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["I don't know how to pay online", "online karna mujhe nahi aata", "ऑनलाइन करना मुझे आता नहीं", "ஆன்லைன் பண்ண தெரியாது"],
+)  # fmt: skip
+def test_cannot_pay_online_is_not_a_wish_to(text):
+    u = nlu.understand(text, MONDAY)
+    assert u.has("keep_cash") and not u.has("prepaid")
+
+
+@pytest.mark.parametrize(
+    "text, day, slot",
+    [
+        ("kal raat tak pahuchunga. budhwar shaam thik rahega", 16, "evening"),
+        ("guruvar ko bhejiye, subah pooja hoti hai to 4 baje ke baad", 17, "evening"),
+        ("मंगलवार रात को पहुँचूँगा, बुधवार दोपहर में दे दीजिएगा", 16, "afternoon"),
+        ("நாளைக்கு காலைல தான் வந்து சேருவேன். நாளைக்கு சாயந்திரம் குடுத்துடுங்க", 15, "evening"),
+        ("बुधवार सुबह 11 बजे आइए और घंटी की जगह फोन कर लीजिएगा", 16, "morning"),
+    ],
+)
+def test_when_they_arrive_or_pray_is_not_the_delivery_time(text, day, slot):
+    u = nlu.understand(text, MONDAY)
+    assert (u.date, u.slot) == (f"2026-12-{day}", slot) and not u.has_address

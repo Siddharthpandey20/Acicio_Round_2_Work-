@@ -94,7 +94,9 @@ def fold(text: str, lower: bool = True) -> str:
         .replace("\u093c", "")
         .replace("\u0901", "\u0902")
     )
-    return unicodedata.normalize("NFC", text).replace("’", "'").replace("‘", "'")
+    text = unicodedata.normalize("NFC", text).replace("’", "'").replace("‘", "'")
+    # Kongu and temple Tamil end the polite form in -ngo: பண்ணுங்கோ, pannungo.
+    return re.sub(r"ங்கோ(?![\u0b80-\u0bff])", "ங்க", re.sub(r"(?<=[a-z][ua]n)go(?![a-z])", "ga", text))
 
 
 def rx(*terms: str) -> re.Pattern:
@@ -293,7 +295,7 @@ MONTHS = [
 SLOT_WORDS = {
     "morning": rx("early hours", "tadke", "तड़के", "विहान", "விடிஞ்ச", "விடிய", "அதிகாலை","morning", "mornings", "mrng", "mng", "morng", "mrg", "subah", "subha", "savere", "forenoon", "before noon", "before lunch", "first half", "kalaila", "savera", "subeh", "सुबह", "सवेरे", "सवेरा", "सबेरे", "सुबे", "मॉर्निंग", "மார்னிங்", "காலை", "kaalai", "kaalaila", "kalaila"),
     "afternoon": rx("ma+dh?h?ya+na+m","afternoon", "(?<!before )noon", "second half", "aftn", "aft?rnoon", "aftnoon", "dopahr", "dopahar", "dopeher", "dophr", "dupeher", "dopehar", "dophar", "dupahar", "(?<!before )lunch", "दोपहर", "दुपहर", "दोपहरी", "दुपहरी", "दुपहरिया", "आफ्टरनून", "ஆஃப்டர்நூன்", "மதியான", "மதியம்", "மதிய", "மத்தியான", "மத்யான", "பிற்பகல்", "mathiyam", "madhiyam", "mad?h?th?[iy]+ya*nam\\w*", "math?iyanam\\w*", "madhiy?anam\\w*"),
-    "evening": rx("(?<=war |aaj |kal |rso )shyam", "sa+y+a*n+dh?ra+m","(?<!before )(?<!last )evening", "(?<!before )eve", "evng", "evening's", "shaam", "sham", "night", "tonight", "raat", "sanjh", "evn", "शाम", "साम", "सांझ", "संध्या", "रात", "इवनिंग", "ईवनिंग", "நைட்", "ஈவினிங்", "ஈவ்னிங்", "ராத்திரி", "சாய்ந்தர", "மாலை", "இரவு", "சாயங்கால", "சாயந்திர", "சாயந்தர", "maalai", "malai", "saa?ya+n?g{0,2}a+l\\w*"),
+    "evening": rx("(?<=war |aaj |kal |rso )shyam", "sa+y+a*n+dh?ra+m","(?<!before )(?<!last )evening", "(?<!before )eve", "evng", "evening's", "shaam", "sham", "night", "tonight", "raat", "sanjh", "evn", "शाम", "साम", "सांझ", "संझा", "sanjha", "sanjhya", "संध्या", "रात", "इवनिंग", "ईवनिंग", "நைட்", "ஈவினிங்", "ஈவ்னிங்", "ராத்திரி", "சாய்ந்தர", "மாலை", "இரவு", "சாயங்கால", "சாயந்திர", "சாயந்தர", "maalai", "malai", "saa?ya+n?g{0,2}a+l\\w*"),
 }  # fmt: skip
 ANYTIME = rx("any time", "anytime", "kabhi bhi", "kisi bhi time", "whenever", "कभी भी", "किसी भी समय", "எப்போது வேண்டுமானாலும்", "எப்ப வேணா")  # fmt: skip
 # Words that push the date or slot before them out of consideration.
@@ -321,6 +323,7 @@ NOT_A_TIME = re.compile(
     r"(?<![a-z])(?:good|gud|very good|shubh)\s+(?:morning|mrng|evening|eve|afternoon|noon|night)(?![a-z])"
     r"|(?<![a-z])(?:work|working|duty|shift|office)\s+(?:is\s+)?(?:at|in|till|until|on|during)?\s*(?:the\s+)?(?:night|morning|evening|afternoon)s?(?![a-z])"
     r"|(?<![a-z])(?:night|morning|evening|afternoon)\s+(?:shift|duty)(?![a-z])"
+    r"|(?:நைட்|டே)\s+(?:ஷிப்ட்|ஷிஃப்ட்|டியூட்டி)|(?:नाइट|डे|रात\s+की|दिन\s+की)\s+(?:शिफ्ट|ड्यूटी)"
     r"|(?<![a-z])not\s+(?:after|before)\s+\d{1,2}(?:\s*(?:am|pm))?(?![\d:])"
 )
 
@@ -482,7 +485,8 @@ SAME_TIME = rx(
 # Leaving and coming back have days of their own: "we reach back on the 17th early morning, so give it after lunch".
 TRAVEL = re.compile(
     r"(?<![a-z])(?:reach(?:ing)?\s+(?:back|home)|back\s+home|(?:be\s+)?back\s+(?:on|by)|com(?:e|ing)\s+back|return(?:ing)?\s+(?:on|by|home)|(?:have\s+to|going)\s+(?:to\s+)?(?:go|travel)"
-    r"|laut\w*|wapas\s+aa\w*|se\s+aa\s+rah\w*|jana\s+(?:hai|h)|ja\s+rah\w*)(?![a-z])|लौट\S*|वापस\s+आ\S*|जाना\s+है|जा\s+रह\S*|से\s+आ\s+रह\S*|திரும்பு\S*|திரும்பி\s+வ\S*|போறோம்|போறேன்|போகணும்|போகிறோம்"
+    r"|(?:i|we|i'll|we'll|will)\s+(?:only\s+)?(?:reach|arrive|land)|arriving|reaching|discharged?|chh?utti\s+mil\w*|pahu+n?ch\s?(?:unga|ungi|enge|engi|oonga|rah\w*)|varuv(?:en|om)|vanthuruv\w*|vandhuduv\w*"
+    r"|laut\w*|wapas\s+aa\w*|se\s+aa\s+rah\w*|jana\s+(?:hai|h)|ja\s+rah\w*)(?![a-z])|लौट\S*|वापस\s+आ\S*|जाना\s+है|जा\s+रह\S*|से\s+आ\s+रह\S*|पहुंच(?:ूं\S*|ेंगे|ेंगी|\s+रह\S*)|छुट्टी\s+मिल\S*|डिस्चार्ज|சேருவ(?:ேன்|ோம்)|வந்து(?:டு|ரு|விடு)வ(?:ேன்|ோம்)|வருவ(?:ேன்|ோம்)|டிஸ்சார்ஜ்|திரும்பு\S*|திரும்பி\s+வ\S*|போறோம்|போறேன்|போகணும்|போகிறோம்"
 )
 BRING = re.compile(
     r"(?<![a-z])(?:bhej\w*|send|deliver\w*|give|bring|aana|aa\s+jao|lana|anupp?u\w*|vaanga)(?![a-z])|भेज|दे\s+(?:दो|जाना|देना)|आ\s+जा|आना|அனுப்ப|வாங்க|குடுங்க"
@@ -519,7 +523,8 @@ BUSY = re.compile(
     r"(?<![a-z])(?<!delivery )(?<!courier )(?<!parcel )(?:wala|wale|guy|man|plumber|electrician|carpenter)\s+(?:\w+\s+)?(?:aa?yega|aa?yenge|aa\s+rah\w*|is\s+coming|will\s+(?:come|be\s+here))(?![a-z])"
     r"|(?<!डिलीवरी )(?<!कूरियर )(?<!पार्सल )(?:वाला|वाले|मिस्त्री|प्लंबर)\s+(?:\S+\s+)?(?:आएगा|आयेगा|आएंगे|आ\s+रह\S*)"
     r"|(?<![a-z])(?:meeting|exam|interview|function|wedding|engagement|marriage|shaadi|shadi|appointment|kaam\s+hai|(?:mornings?|evenings?|afternoons?|today|tomorrow|that|it|'s|day)\s+(?:(?:is|are|will\s+be|would\s+be|is\s+going\s+to\s+be|might\s+be|may\s+be|gets?)\s+)?(?:(?:a\s+(?:bit|little)|very|really|quite|too|so|kind\s+of)\s+)?(?:bad|not\s+good|busy|tough|difficult|hard|tricky|impossible|a\s+problem|packed|hectic)(?!\s+to\s+find)"
-    r"|mushkil|muskil|mushqil|dikkat\s+(?:hai|hogi|ho))(?![a-z])|मीटिंग|परीक्षा|काम\s+है|मुश्किल|दिक्कत|வேலை\s+இருக்க|மீட்டிங்|கஷ்டம்|சிரமம்"
+    r"|(?:pooja|puja|namaz|prayers?|class(?:es)?|coaching|tuition|school|office|duty)\s+(?:hoti|hota|hote|rehti|rehta|rahti|rahta|chalti|chalta|irukk?um?)"
+    r"|mushkil|muskil|mushqil|dikkat\s+(?:hai|hogi|ho))(?![a-z])|(?:पूजा|नमाज|क्लास|कोचिंग|ट्यूशन|स्कूल|ऑफिस|ड्यूटी|आरती|कथा)\s+(?:होती|होता|होते|रहती|रहता|चलती|चलता)|(?:பூஜை|அபிஷேகம்|கிளாஸ்|டியூட்டி)\s+இருக்|मीटिंग|परीक्षा|काम\s+है|मुश्किल|दिक्कत|வேலை\s+இருக்க|மீட்டிங்|கஷ்டம்|சிரமம்"
 )
 SPOKEN_HOUR = {w: str(n) for n, ws in {1: "ek एक", 2: "do दो", 3: "teen तीन", 4: "char chaar चार", 5: "paanch panch पांच", 6: "chhe che छह छः", 7: "saat सात", 8: "aath आठ", 9: "nau नौ", 10: "das दस", 11: "gyarah ग्यारह", 12: "barah बारह"}.items() for w in ws.split()}  # fmt: skip
 SPOKEN_HOUR |= {fold(w): str(n) for n, ws in {1: "ஒரு", 2: "ரெண்டு இரண்டு", 3: "மூணு மூன்று", 4: "நாலு நான்கு", 5: "அஞ்சு ஐந்து", 6: "ஆறு", 7: "ஏழு", 8: "எட்டு", 9: "ஒன்பது", 10: "பத்து", 11: "பதினொரு", 12: "பன்னிரண்டு"}.items() for w in ws.split()}  # fmt: skip
@@ -766,8 +771,10 @@ def _ruled_out(
             out |= set(near)
     for m in EXCEPT_BEFORE.finditer(clause):
         out |= after(m.start(), dates + slots)
-    for m in EXCEPT_AFTER.finditer(clause):
-        out |= before(m.start(), dates + slots)
+    for m in EXCEPT_AFTER.finditer(
+        clause
+    ):  # "Wednesday evening ke bajay". Not "come at 11, call instead of the bell"
+        out |= {p for p in before(m.start(), dates + slots) if len(clause[p : m.start()].split()) <= 3}
     other_day = bool(_dates_in(later, today))
     for p, _ in dates + slots:
         if NOT_JUST_BEFORE.search(clause[:p]) or (other_day and NO_JUST_BEFORE.search(clause[:p])):
@@ -957,6 +964,7 @@ HOME_IS = re.compile(
 
 # Numbers that count something or name a day or an hour, so they are not a house.
 COUNTS = re.compile(
+    r"(?:till|until|past)\s+\d+|\d+\s*(?:ke\s+baad|के\s+बाद|tak|तक|வரை|se\s+pehle|से\s+पहले)(?![a-z\u0900-\u0963])|"
     r"\d+\s*(?:cash|cod|नकद|कैश|काश|காசு|கேஷ்)(?![a-z\u0900-\u0963])|"
     r"\d+\s*(?:st|nd|rd|th|am|pm|baje|bje|bajhe|o'? ?clock|din|days?|hours?|hrs?|ghante|minutes?|mins?|times?|baar|बार|दिन|बजे|घंटे|मिनट|நாள்|மணி|தடவை|தேதி|tarikh|तारीख|ko|को|dec|jan|%|rs|rupees|rupaye|रुपये)(?![a-z\u0900-\u0963])(?!\s*(?:cross|main|floor|street|lane|road|block|phase|stage))"
     r"|(?:rs\.?|₹|after|before|around|by|at)\s*\d+"
@@ -1042,7 +1050,7 @@ def extract_address(raw: str, expecting: str | None) -> dict:
     folded = fold(rest)
     has_digit, has_word = bool(HOUSE_NUMBER.search(rest)), bool(ADDRESS_WORDS.search(folded))
     listed = rest.count(",") >= 1 and len(rest) > 10 and has_digit
-    if not re.search(r"\d", COUNTS.sub(" ", folded)) and not has_word:
+    if not re.search(r"\d", COUNTS.sub(" ", folded)):
         listed = has_digit = False  # "not 15th, not 16th, 17th" and "after 10 days, really?" have digits too
     named_house = re.match(rf"(?i)(?:{HOUSE_LABEL})\s*(?:{_NO}\.?)?\s*[:#-]?\s*(?=[a-z]?-?\d)", rest)
     listed = listed or bool(named_house and has_digit and len(rest) < 40)
@@ -1124,7 +1132,7 @@ OPT_OUT = rx(
     r"(?<!பஸ் )(?<!டெலிவரி )(?<!டெலிவரிய )ஸ்டாப்\s+பண்ண?\S*(?=\s*(?:$|[^\w\s])|\s+(?:இந்த|எல்லா|மெசேஜ்|செய்தி))",
     rf"(?<!you )(?<!u )stop\s+(?:the\s+|these\s+|sending\s+|all\s+|me\s+|this\s+|your\s+|delivery\s+)*(?:{MSG}|send\w*(?![a-z])(?!\s+(?:the|it|him|this|that|same|wrong)(?![a-z]))|bhej\w*|bother\w*|disturb\w*|harass\w*|annoy\w*|calling(?!\s+(?:my|the|at|on|to)(?![a-z])))",
     rf"(?:do not|don't|dont)\s+want\s+(?:(?:any|more|your|these|such|further|to|get|receive|be)\s+)*{MSG}(?:\s+me)?",
-    r"(?:do not|don't|dont|never|no more)\s+(?:(?:call|disturb|bother|or|and|send|me|any|more|these)\s+)*(?:messag(?:e|es|ing)|msgs?|text|texts|sms|(?<!never )whatsapp|contact)(?!\s+(?:you|my|on|the|at|him|her)(?![a-z]))(?:\s+me)?",
+    r"(?:do not|don't|dont|never|no more)\s+(?:(?:call|disturb|bother|or|and|send|me|us|any|more|these|further|future|such|other|your|again|ever)\s+)*(?:messag(?:e|es|ing)|msgs?|text|texts|sms|(?<!never )whatsapp|contact)(?!\s+(?:you|my|on(?!\s+(?:this|my)\s+(?:number|phone|mobile|no))|the|at|him|her)(?![a-z]))(?:\s+me)?",
     r"(?:enough|too many)\s+(?:messag\w*|msgs?|pings|texts)(?=\W|$)", r"(?:cease|refrain\s+from|halt)\s+(?:all\s+|any\s+)?(?:messag|contact|text|send)\w*(?:\s+me)?", r"block\s+my\s+number", r"(?:sms|msg|message)\s+(?:bnd|band)\s+krdo",
     r"quit\s+(?:messaging|texting|calling|contacting)\w*(?:\s+me)?", "leave me alone", r"(?:do not|don't|dont|stop)\s+(?:disturb|bother)\w*(?!\s+(?!me|us|again|any)\w)(?:\s+(?:me|us))?",
     "unsubscribe", "अनसब्सक्राइब", "अनसबस्क्राइब", "அன்சப்ஸ்கிரைப்", "opt out", "opt me out", rf"cancel\s+(?:the\s+|these\s+|your\s+|all\s+)*{MSG}(?=\W*$)", r"thond?h?arav\w*\s+(?:pann?a+[dt]h?[ei]+\w*|seyy?a+[dt]h?[ei]+\w*)", r"(?:remove|delete|take)\s+(?:me|my number|my name)(?:\s+off)?(?=\s*(?:$|[.!,;]|please|pls|now|(?:from\s+)?(?:your|this|the)\s+(?:list|system|database|record\w*|contact\w*|messag\w*|sms)))",
@@ -1157,6 +1165,9 @@ PROMISE = rx(
     "छूट", "डिस्काउंट", "रिफंड", "मुआवजा", "मुफ्त", "पैसे वापस", "पैसा वापस", "कैशबैक", "தள்ளுபடி", "ரீஃபண்ட்", "பணத்தை திருப்பி", "இலவச", "கேஷ்பேக்",
 )  # fmt: skip
 NOT_ORDERED = rx(
+    r"(?:not|don't|dont)\s+(?:even\s+)?(?:recall|remember)\s+(?:ever\s+)?(?:placing|ordering|buying|booking)(?:\s+(?:any|this|such|an?|it))*(?:\s+order)?",
+    r"(?:किसी\s*ने|हमने|मैंने)\s+(?:\S+\s+){0,3}?(?:भी\s+)?(?:नहीं\s+मंग\S+|मंग\S+\s+(?:ही\s+)?नहीं)", r"(?:kisi\s*ne|humne|maine)\s+(?:\w+\s+){0,3}?(?:(?:nahi|nahin|nhi)\s+mang[aw]\w*|mang[aw]\w*\s+(?:hi\s+)?(?:nahi|nahin|nhi))",
+    r"(?:யாரும்|யாருமே|இருவரும்|இருவருமே|ரெண்டு\s+பேரும்|ரெண்டு\s+பேருமே|நாங்க|நாங்கள்)\s+(?:\S+\s+)?(?:செய்ய|பண்ண|போட)(?:வில்லை|வே\s*இல்ல|ல)",
     r"(?:never|did not|didn't|didnt|haven't|havent|not)\s+(?:order\w*|place\w*|book\w*|buy|bought|purchase\w*)(?:\s+(?:this|it|any\s?thing|any order))?",
     r"(?:not|isn't|isnt)\s+my\s+(?:order|parcel|package)", "wrong person", r"(?:nobody|no one|none of us)\s+(?:\w+\s+){0,4}order\w*", r"kisi\s*ne\s+(?:bhi\s+)?(?:order\s+)?(?:nahi|nahin|nhi)\s+(?:kiya|mangaya|mangwaya)", r"किसी\s*ने\s+(?:भी\s+)?(?:ऑर्डर\s+)?नहीं\s+(?:किया|मंगाया|मंगवाया)", r"யாரும்\s+(?:\S+\s+)?ஆர்டர்\s+(?:பண்ண|செய்ய)(?:ல|வில்லை)",
     r"order\s+(?:hi\s+|toh\s+)?(?:nahi|nahin|nhi)\s+(?:kiya|ki|kia|diya|kara)", r"(?:nahi|nhi)\s+(?:mangaya|mangwaya|manga)", r"(?:mangaya|mangwaya|manga)\s+(?:hi\s+|toh\s+)?(?:nahi|nahin|nhi)",
@@ -1201,7 +1212,7 @@ OTHER_RETURN = rx(
     r"(?:aaj|abhi|today|call)\s+(?:nahi|nahin|nhi)\s+chahiye", r"cancel\w*\s+(?:order\s+)?kaise(?:\s+\w+){0,3}", r"(?:yen|en)\s+(?:cancel|return)\s+\w+", r"ஏன்\s+(?:ரத்து|கேன்சல்|ரிட்டர்ன்)\s*\S*", r"(?:delay|late)\s+(?:vendam|venam|panna\w*)", r"(?:want|need)\s+it\s+at\s+(?:office|work)",
     r"(?:kyun?|kyo|kyon|kisne|why|who)\s+(?:\w+\s+){0,3}(?:cancel\w*|return\w*|wapas|wapis)(?:\s+\w+){0,2}", r"(?:cancel\w*|return\w*|wapas|wapis)\s+(?:kyun?|kyo|kyon|kisne)(?:\s+\w+){0,3}",
     r"(?:किसने|क्यों)\s+(?:\S+\s+)?(?:कैंसल|कैंसिल|रद्द|वापस)(?:\s+\S+)?", r"(?:कैंसल|कैंसिल|रद्द|वापस)\s+(?:किसने|क्यों)(?:\s+\S+)?",
-    r"(?:rider|courier|boy|wala|bhaiya|wo|woh)\s+(?:\w+\s+)?(?:wapas|wapis|return\w*)(?:\s+(?:chala|chale|gaya|gaye|ho))*", r"(?:flight|train|bus|trip|meeting|plan|leave|exam|class|ticket)\s+(?:\w+\s+){0,2}cancel\w*",
+    r"(?:rider|courier|boy|(?<!mera )(?<!ye )(?<!yeh )(?<!apna )(?<!hamara )(?<!same )wala|bhaiya|wo|woh)\s+(?:\w+\s+)?(?:wapas|wapis|return\w*)(?:\s+(?:chala|chale|gaya|gaye|ho))*", r"(?:flight|train|bus|trip|meeting|plan|leave|exam|class|ticket)\s+(?:\w+\s+){0,2}cancel\w*",
     r"(?:cancel|return|refuse)\s+(?:pannala|pannalai|pannave\s*illa\w*)", r"(?:ரத்து|கேன்சல்|ரிட்டர்ன்)\s+(?:செய்யவில்லை|செய்யல|செய்யலை|பண்ணல|பண்ணவில்லை|பண்ணலை)",
     r"(?:do not|don't|dont)\s+(?:want|need)\s+(?:to\s+wait|(?:any\s+|more\s+|the\s+)*(?:delay|problem|issue|tension|trouble)\w*)(?:\s+any\s?more)?", r"(?:der|deri|delay|late)\s+(?:nahi|nahin|nhi)\s+chah?iye",
     r"(?:galti|galati|mistake)\s+(?:se|mein)?\s*(?:\w+\s+)?(?:cancel|return)(?:\s+\w+){0,2}",
@@ -1218,6 +1229,11 @@ PREPAID = rx(
 )  # fmt: skip
 # They want to stay on cash. Checked before PREPAID.
 KEEP_CASH = rx(
+    # "I don't know how to pay online", "online karna mujhe aata nahi", "ஆன்லைன் தெரியாது"
+    r"(?:not|don't|dont|can't|cant|cannot|never|no)\s+(?:(?:know|use|used|have|having|understand|trust|do|doing|how|to|any|the|a|an|about|comfortable|familiar|with|sure|pay|paying|make|making|good|at|got|payment|payments)\s+)*(?:online|upi|gpay|google\s+pay|phonepe|paytm|net\s?banking)(?:\\s+(?:pay\\w*|account|id|app))?",
+    r"(?:online|upi|gpay|google\s+pay|phonepe|paytm|net\s?banking)\s+(?:\w+\s+){0,4}?(?:(?:aata|aati|hota|hoti|pata|chalta|chalti)\s+(?:nahi|nahin|nhi)|(?:nahi|nahin|nhi)\s+(?:aata|aati|hota|hoti|pata|chalta|chalti|ho\s+pa\w*|kar\s+(?:pa\w*|sakt\w*))|theriya\w*|varathu|varadhu|mudiya\w*|illa)",
+    r"(?:ऑनलाइन|यूपीआई|जीपे|फोनपे|पेटीएम)\s+(?:\S+\s+){0,4}?(?:(?:आता|आती|होता|होती|पता|चलता|चलती)\s+(?:ही\s+)?नहीं|नहीं\s+(?:आता|आती|होता|होती|पता|चलता|चलती|हो\s+पा\S*|कर\s+(?:पा\S*|सक\S*)))",
+    r"(?:ஆன்லைன்|யுபிஐ|யூபிஐ|ஜிபே|போன்பே)\S*\s+(?:\S+\s+){0,3}?(?:தெரியா|தெரியல|வராது|பழக்கமில்ல|பழக்கம்\s+இல்ல)",
     r"pay\w*\s+(?:it\s+)?(?:on|at|upon|during|after)\s+(?:the\s+)?(?:delivery|door|home)", r"(?:delivery|ghar|door)\s+(?:pe|par|pr)\s+(?:hi\s+)?(?:pay\w*|paise|paisa|cash)(?:\s+\w+)?",
     r"(?:no|not|don't|dont|do not|can't|cant|cannot|won't|wont|never)\s+(?:(?:want|like|wish|able|going)\s+)?(?:to\s+)?(?:pay\w*\s+)?(?:it\s+)?(?:by\s+|via\s+|through\s+)?(?:online|upi|prepaid|card)(?:\s+pay\w*)?",
     r"(?:online|upi|prepaid)\s+(?:pay\w*\s+)?(?:se\s+)?(?:nahi|nahin|nhi|mat|na|vendam|venam|mudiyathu)(?:\s+(?:karna|karunga|karungi|dunga|dungi|chahiye|hoga|karo|hai))*",
