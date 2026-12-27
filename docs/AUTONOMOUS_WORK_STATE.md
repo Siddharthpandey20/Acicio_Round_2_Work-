@@ -4,7 +4,12 @@ A short log, so that work can continue from the last verified point. Newest firs
 
 | Time (UTC) | Verified point |
 |---|---|
-| 27 Dec 05:44 | `9bab9ae` live and verified: 13 of 13 on both sandbox addresses, signed-in desk check, call rehearsal. 1,384 tests. Set 12 again with fresh Gemini answers: 96 of 96. **Rollback point** |
+| 27 Dec 09:46 | Fresh Gemini run on ten known sets, code of `37f05c1`: 1,679 of 1,696, no wrong change, 17 missed. 300 of 300 pilot conversations, 79 of 79 hard cases, 1,606 tests |
+| 27 Dec 09:36 | Set 15 opened after one sealed run. Fixed: "16 am thethi", two dates in one reply, money and age taken for an address, more ways to say yes |
+| 27 Dec 09:18 | Set 14 opened after one sealed run. Fixed: "on a call, don't disturb" taken for a STOP, returns confirmed in other words, trips out of town, whole address in a dispute |
+| 27 Dec 08:55 | Set 13 opened after one sealed run. Fixed: a pause taken for a STOP, a day lost at a bare hour |
+| 27 Dec 05:48 | `ac297c8` live and verified on both sandbox addresses. **Rollback point** |
+| 27 Dec 05:44 | `9bab9ae` live and verified: 13 of 13 on both sandbox addresses, signed-in desk check, call rehearsal. 1,384 tests. Set 12 again with fresh Gemini answers: 96 of 96. Older rollback point |
 | 27 Dec 05:35 | Set 12, 96 long conversations, opened after one sealed run on the live code. Fixed: house number kept when the area comes on its own, landmark given early, "return it" after a refused discount, back to the old address |
 | 27 Dec 05:31 | `52ce236` live and verified on both sandbox addresses, 135 of 135 requests with 25 at once. Older rollback point |
 | 27 Dec 05:27 | Fresh Gemini run on sets 3 to 11, code of `54d27fc`: 1,549 of 1,560, no wrong change, 11 missed. 300 of 300 pilot conversations, 79 of 79 hard cases |
@@ -23,7 +28,7 @@ A short log, so that work can continue from the last verified point. Newest firs
 | 26 Dec 19:26 | Real model with the old filter: 151 of 200 on set 4, 16 wrong writes. The filter hid most words, so the model could not help |
 | 26 Dec 18:50 | `268dd11` live and verified: 13 of 13 on both sandbox addresses. Older rollback point |
 
-No work was done between 26 Dec 19:30 and 27 Dec 02:45 UTC (usage limit).
+No work was done between 26 Dec 19:30 and 27 Dec 02:45 UTC, nor between about 06:43 and 08:26 UTC on 27 Dec (usage limit).
 
 ## Experiments, all kept
 
@@ -37,9 +42,13 @@ Right / wrong / missed. "Sealed" means committed unopened and played once.
 | 10 (160), sealed | same | 131 / 4 / 25 | 146 / 4 / 10 |
 | 11 (160), sealed | same, the new build being the live release | 136 / 2 / 22 | 150 / 1 / 9 |
 | 12 (96 long), sealed | same | 88 / 2 / 6 | 90 / 1 / 5 |
+| 13 (240), sealed | Live release `ac297c8` and new build with the last look | 207 / 3 / 30 | 207 / 2 / 31 |
+| 14 (160), sealed | same | 137 / 3 / 20 | 139 / 1 / 20 |
+| 15 (160), sealed | same | 139 / 4 / 17 | 141 / 1 / 18 |
+| 138 + 146 wrong changes put in on purpose | Last look with the real model | none were checked | all stopped, 77 of them known from earlier |
 | AWS, 120 requests | 60 at once, then 25 at once | 25 refused | none refused |
 
-All twelve sets are opened now. The next honest number needs a new one.
+All fifteen sets are opened now. The next honest number needs a new one.
 
 **Next:** nothing is half done. Useful later: native speakers review the Hindi and Tamil, a load test against a TMS that allows it, single sign-on.
 

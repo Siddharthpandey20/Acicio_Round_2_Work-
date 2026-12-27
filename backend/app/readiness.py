@@ -4,6 +4,8 @@ Two questions are kept apart. `shadow`: may the agent talk and recommend while p
 may it change shipments on the customer's yes? A gate without a recorded fact is not met.
 """
 
+import math
+
 from . import health, lab, metrics, worker
 from .config import settings
 
@@ -78,12 +80,18 @@ def _tests(offline: dict | None) -> list[dict]:
     ]  # fmt: skip
 
 
+def _up_to(k: int, n: int) -> float:
+    """The highest rate, in percent, that still fits k of n (95% Wilson interval)."""
+    z = 1.96
+    return round(100 * (k + z * z / 2 + z * math.sqrt(k * (n - k) / n + z * z / 4)) / (n + z * z), 1)
+
+
 def _new_words(unseen: dict) -> dict:
     """The tests above are known to us. This one is the first run on wording nobody had prepared for."""
     newest = unseen["sets"][:NEWEST]
     wrong, total = sum(s["runs"][-1]["unsafe"] for s in newest), sum(s["total"] for s in newest)
     ok = 100 * wrong <= WRONG_PER_100 * total
-    detail = f"{wrong} of {total} on the newest {len(newest)} sets, first runs"
+    detail = f"{wrong} of {total} on the newest {len(newest)} sets, first runs. The true rate could be up to {_up_to(wrong, total)}%"
     return _gate("unseen", "alone", f"At most {WRONG_PER_100} wrong change in 100 new conversations", ok, detail, "too many wrong changes on new wording")  # fmt: skip
 
 

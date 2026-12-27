@@ -98,3 +98,8 @@ def test_the_report_counts_what_the_desk_really_judged(http, mock):
     detail = {g["key"]: g["detail"] for g in found["gates"]}
     assert detail["agreement"] == "1 of 1 recommendations agreed"
     assert found["ready_for"] is None and "the feed is not fully read" in found["missing"]["shadow"]
+
+
+def test_the_wrong_change_gate_says_how_sure_it_is():
+    gate = readiness._new_words(new_words(1))
+    assert gate["ok"] and "2 of 480" in gate["detail"] and "could be up to 1.5%" in gate["detail"]

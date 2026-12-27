@@ -43,18 +43,21 @@ Before a message goes to the model, code removes names, numbers, addresses and e
 
 ## How good is it
 
-The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote twelve sets, and we ran each one once **before** fixing anything.
+The 300 conversations in the pack all pass. That proves little: they are templated and we built against them. So a separate AI tester, without access to the code, wrote fifteen sets, and we ran each one once **before** fixing anything.
 
 | First run, rules and Gemini | Right | Wrong change | Missed |
 |---|---|---|---|
-| Set 12, newest, 96 long conversations | 90 (94%) | 1 | 5 |
+| Set 15, newest, 160 conversations | 141 (88%) | 1 | 18 |
+| Set 14, 160 conversations | 139 (87%) | 1 | 20 |
+| Set 13, 240 conversations | 207 (86%) | 2 | 31 |
+| Set 12, 96 long conversations | 90 (94%) | 1 | 5 |
 | Set 11, 160 conversations | 150 (94%) | 1 | 9 |
 | Set 10, 160 conversations | 146 (91%) | 4 | 10 |
 | Set 9, 160 conversations | 145 (91%) | 3 | 12 |
 | Set 8, 160 conversations | 129 (81%) | 3 | 28 |
-| Sets 8 to 12 with the release before | 611 of 736 (83%), now 660 (90%) | 14, now 12 | 111, now 64 |
+| Sets 13 to 15 with the release before | 483 of 560, now 487 | 10, now 4 | 67, now 69 |
 
-"Missed" means something agreed was not written, mostly because the agent asked again or left it to the desk. "Wrong" is the number to talk about: about 2 in 100, and we cannot show that the new build lowered it. It understands more people, but each new set brought a new kind of mistake. *"We're busy till the 16th, so the day after that"* was offered as the 15th. The agent read it back, and the tester's script said yes without looking. A real customer may notice. We have not measured that, so it counts as wrong.
+"Missed" means something agreed was not written, mostly because the agent asked again or left it to the desk. "Wrong" is the number to talk about. It was about 2 in 100 until set 12. Then we added the last look, which compares each finished change with the whole conversation, and on the newest three sets it was 4 of 560. The old release made 10 on the same ones. Each new set still brings a new kind of mistake. *"16 am thethi"* is "the 16th" in Tamil typed in Latin letters. The agent read "am" as morning and offered the 15th, read it back, and the tester's script said yes without looking. A real customer may notice. We have not measured that, so it counts as wrong.
 
 **What we learned on the way**
 
@@ -71,7 +74,7 @@ The 300 conversations in the pack all pass. That proves little: they are templat
 Let us look. Decisions shows what was written, who read it and what released it. I take over so the agent stops, ask the hub to correct the booking and tell the customer. The pilot goes back to assisted. The sentence becomes a test, so we see at once if it returns.
 
 **"Can you promise it never happens?"**
-No. In the last 576 new conversations nine changes were wrong, about 2 in 100, and the true rate could be up to 3%. Every one was read back to the customer first. That is why we start in shadow, with one brand, where your team makes every change.
+No. In the last 560 new conversations four changes were wrong, 0.7%, and the true rate could be up to 1.8%. Two were customers who said "not now" and were taken off the list, two were parcels booked for the wrong day, read back to the customer first. That is why we start in shadow, with one brand, where your team makes every change.
 
 **"So 20 are resolved. Are they delivered?"**
 No. It means your TMS accepted a change. Delivered is counted apart, and stays "Not measurable yet" until your TMS reports it.

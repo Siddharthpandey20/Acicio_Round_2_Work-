@@ -13,10 +13,10 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 
 | Name | Command | Result |
 |---|---|---|
-| Tests | `cd backend && pytest -q` | 1,384 passed, 1 skipped |
+| Tests | `cd backend && pytest -q` | 1,606 passed, 1 skipped |
 | Live check | `python scripts/live_check.py --app <live URL>`, in each deployment | 13 of 13 conversations. Every result is read back from the official TMS sandbox |
 | Desk check | `python scripts/desk_check.py --app <live URL>`, in each deployment | 13 of 13, signed in: numbers, filters, ranking, drill, timeline order, takeover and hand-back |
-| Unseen conversations | `python scripts/evaluate.py set12.jsonl --model` | Newest set, first run: 90 of 96 long conversations right, 1 wrong change, 5 not finished. See M3 |
+| Unseen conversations | `python scripts/evaluate.py set15.jsonl --model` | Newest set, first run: 141 of 160 right, 1 wrong change, 18 not finished. See M3 |
 | Pilot replay | `python scripts/lab_run.py …` | 300 of 300, no double booking, no write without a key. Simulated TMS with 10% failed calls and 10% lost answers |
 | Gemini | `python scripts/live_llm_check.py`, in each deployment | 20 hard messages: 19 valid answers (the other is a STOP and is never sent), 16 to 18 right depending on the run, rules alone 12. Median 0.7 s |
 | Browser | Playwright on a local copy | Every page at 1440, 1280 and 390 wide: no sideways scrolling, no console errors |
@@ -96,7 +96,7 @@ Backend: `backend/app/nlu.py` (rules), `llm.py` and `reader.py` (model, merge), 
 
 ### Conversations the agent had never seen
 
-Twelve sets, 1,867 conversations, were written by a separate AI tester without access to the code or earlier cases. Each was run once **before** any fix. The same table is in the app: Agent Lab, "Unseen conversations".
+Fifteen sets, 2,427 conversations, were written by a separate AI tester without access to the code or earlier cases. Each was run once **before** any fix. The same table is in the app: Agent Lab, "Unseen conversations".
 
 | | Reader | English | Hindi | Hinglish | Tamil | Right | Wrong change | Missed |
 |---|---|---|---|---|---|---|---|---|
@@ -119,35 +119,78 @@ Twelve sets, 1,867 conversations, were written by a separate AI tester without a
 | | Rules and Gemini | 37/40 | 35/40 | 36/40 | 38/40 | 146 of 160 (91%) | 4 | 10 |
 | Set 11 | Rules | 37/40 | 35/40 | 38/40 | 36/40 | 146 of 160 (91%) | 2 | 12 |
 | | Rules and Gemini | 38/40 | 36/40 | 39/40 | 37/40 | 150 of 160 (94%) | 1 | 9 |
-| **Set 12**, long | Rules | 20/24 | 21/24 | 24/24 | 22/24 | 87 of 96 (91%) | 4 | 5 |
-| | **Rules and Gemini** | 22/24 | 22/24 | 23/24 | 23/24 | **90 of 96 (94%)** | **1** | 5 |
+| Set 12, long | Rules | 20/24 | 21/24 | 24/24 | 22/24 | 87 of 96 (91%) | 4 | 5 |
+| | Rules and Gemini | 22/24 | 22/24 | 23/24 | 23/24 | 90 of 96 (94%) | 1 | 5 |
+| Set 13 | Rules | 53/60 | 44/60 | 55/60 | 52/60 | 204 of 240 (85%) | 3 | 33 |
+| | Rules and Gemini | 55/60 | 46/60 | 55/60 | 51/60 | 207 of 240 (86%) | 2 | 31 |
+| Set 14 | Rules | 33/40 | 35/40 | 34/40 | 31/40 | 133 of 160 (83%) | 2 | 25 |
+| | Rules and Gemini | 34/40 | 36/40 | 35/40 | 34/40 | 139 of 160 (87%) | 1 | 20 |
+| **Set 15** | Rules | 35/40 | 35/40 | 33/40 | 33/40 | 136 of 160 (85%) | 2 | 22 |
+| | **Rules and Gemini** | 36/40 | 35/40 | 34/40 | 36/40 | **141 of 160 (88%)** | **1** | 18 |
 
-Most conversations in sets 1 to 11 have two to four customer messages. Set 12 has only long ones, with five to eight messages: questions in the middle, second thoughts, an address in parts.
+Most conversations have two to four customer messages. Set 12 has only long ones, with five to eight: questions in the middle, second thoughts, an address in parts. Set 13 is about people who wander off, and sets 14 and 15 came from two further testers. In set 15 four conversations expect a second booking after the first. The agent leaves that to the desk on purpose, so it cannot pass them.
 
-**Is the new build better than the one before?** Sets 8 to 12 were committed unopened and played once through both builds, with Gemini. The new build had learned from every earlier set, never from the one it played:
+**Is the new build better than the one before?** Sets 8 to 15 were committed unopened and played once through both builds, with Gemini. The new build had learned from every earlier set, never from the one it played:
 
-| | Release before (`8a2eb57`) | New build | Wrong, before and after |
+| | Release before | New build | Wrong, before and after |
 |---|---|---|---|
 | Set 8 | 117 | 129 | 2, 3 |
 | Set 9 | 139 | 145 | 4, 3 |
 | Set 10 | 131 | 146 | 4, 4 |
 | Set 11 | 136 | 150 | 2, 1 |
 | Set 12, of 96 | 88 | 90 | 2, 1 |
-| Together | 611 of 736 (83%) | **660 of 736 (90%)** | 14, 12 |
+| Together, against `8a2eb57` | 611 of 736 (83%) | **660 of 736 (90%)** | 14, 12 |
+| Set 13, of 240 | 207 | 207 | 3, 2 |
+| Set 14 | 137 | 139 | 3, 1 |
+| Set 15 | 139 | 141 | 4, 1 |
+| Together, against `ac297c8` | 483 of 560 (86%) | **487 of 560 (87%)** | **10, 4** |
 
-So it understands more people, and the rate of wrong changes stayed at about 2 in 100. Sets 11 and 12 look better with one each, but that is too few to prove it.
+Up to set 12 the work was on understanding more people, and the rate of wrong changes stayed at about 2 in 100. Since then it was on not being wrong, with the last look below. Wrong changes fell from 10 to 4 on the same 560 conversations, and understanding hardly moved. These are small numbers: a good sign, not a proof.
 
-How to read it: about nine in ten new conversations end in exactly the agreed change (sets 9 to 12 together 531 of 576, 95% range 90% to 94%). Nine of those 576 ended in a wrong change, so the true rate could be up to 2.9%. Each of the nine was read back to the customer first ("Tuesday, 15 Dec, morning. Is this correct?"), and the tester's script answered yes without reading it. A real customer may notice. We have not measured that, so we count all nine as wrong. This rate is the reason the pilot starts in shadow, where a person makes every change.
+How to read it: on the newest three sets 487 of 560 new conversations end in exactly the agreed change (95% range 84% to 89%). Four of the 560 ended in a wrong change (0.7%), so the true rate could be up to 1.8%: two people were taken off the list who had only said "not now", and two parcels were booked for the wrong day. Each booking was read back to the customer first ("Tuesday, 15 Dec, morning. Is this correct?"), and the tester's script answered yes without reading it. A real customer may notice. We have not measured that, so we count them as wrong. This rate is the reason the pilot starts in shadow, where a person makes every change.
 
 "Missed" is not always harmless. In one conversation of set 11 (`ta11-06`) the yes to a new address was not understood, and the next yes booked the time to the old address. Since then a time alone no longer goes through while an address change is open: the agent asks for the address once more, then a person takes over.
 
 Afterwards the defects are fixed and each set becomes a regression test (`backend/tests/test_heldout.py`), which no longer measures unseen accuracy. Two cases stay different on purpose: 4 pm counts as evening for us, and a bare "yes, send it" to a return is asked again. No customer and no native speaker wrote these sets.
 
-After the fixes, sets 3 to 11 were played again with fresh Gemini answers: 1,549 of 1,560 right, no wrong change, 11 missed (27 December, commit `54d27fc`). That is a regression result, not a forecast. Earlier reruns did find a wrong change twice, because the model's answers vary: a time the customer had ruled out, and an address they had just turned down. Both are now impossible by rule and tested (`test_wording.py`).
+After the fixes, sets 3 to 15 except 4 to 6 were played again with fresh Gemini answers: 1,679 of 1,696 right, no wrong change, 17 missed (27 December, commit `37f05c1`). That is a regression result, not a forecast. Earlier reruns did find a wrong change twice, because the model's answers vary: a time the customer had ruled out, and an address they had just turned down. Both are now impossible by rule and tested (`test_wording.py`).
 
-Gemini on set 12: median 694 ms, 803 ms at 95%, about ₹0.16 per long conversation at list price (₹0.07 on set 11).
+Other rates on the first runs of sets 14 and 15, with Gemini:
+
+| | Set 14 | Set 15 |
+|---|---|---|
+| Messages not understood, so the question was asked again | 20 of 492 (4%) | 18 of 528 (3%) |
+| Conversations handed to a person | 19 of 160 (12%) | 9 of 160 (6%) |
+| "Done" said without a change in the TMS | 0 | 0 |
+| Model answer, median and 95% | 658 and 794 ms | 612 and 718 ms |
+| Model cost per conversation, list price | ₹0.10 | ₹0.10 |
+
+### The last look
+
+Before a write, `backend/app/lastlook.py` compares the finished change with everything the customer wrote ([how](../ARCHITECTURE.md#the-last-look)). To test it, we put wrong changes in front of it on purpose (`scripts/tamper.py`), with the real model:
+
+| Wrong changes | Stopped |
+|---|---|
+| Made by older versions in earlier sets, collected in `wrong_changes.jsonl` | 77 of 77. First run 74 of 77, three of them were then used to improve it |
+| Swapped into set 14: another day, another time, a return | 61 of 61 |
+| Swapped into set 15 | 69 of 69 |
+
+It costs about 0.6 s and ₹0.03 for each change. On the first runs it held back three right or wrong bookings in 320 conversations and asked once more. In set 15 it caught one real mistake (`ta15-29`, a day too early) and let one through (`ta15-37`, the same cause). A swapped change is easier to see than a real misreading, so 100% here does not mean 100% in use. Tests: `test_lastlook.py`.
 
 The model cannot release a write. 60 conversations with a model that answers at random check exactly that (`test_random_model.py`).
+
+### The four wrong changes of set 10
+
+Kept as they happened: 146 of 160 right, four wrong. All have the same shape. The rules misread a day or a number, the model did not object, and the scripted yes released it. The full conversations are in `set10.jsonl` and `wrong_changes.jsonl`.
+
+| | Customer wrote | Agreed | Written | Cause and fix |
+|---|---|---|---|---|
+| `en10-26` | "we're busy till the 16th", then "so the day after that, say by 10 or 11 in the morning" | 17 Dec, morning | 15 Dec, morning | "The day after that" was counted from today. It now counts from the day they named |
+| `hl10-25` | "15 ki raat ko lautenge", then "to agle din 11 baje tak bhijwa do" | 16 Dec, morning | 15 Dec, morning | Same cause |
+| `hl10-22` | "pin 452001... nahi sorry 452010, bombay hospital ke paas" | 452010 | 452001 | The first of two pincodes was taken. Now the one they settle on, and with no word on which, neither |
+| `hi10-15` | "साढ़े चार बज जाते हैं", then "उसके बाद कभी भी भेज दो, आज ही" | Today, evening | Today, afternoon | "Any time after that" lost the hour. It is kept now |
+
+Each fix is a rule about the kind of sentence, tested with other sentences (`test_wording.py`, "Root causes from unseen set 10"). The last look is the second line of defence for the next unknown one.
 
 Status: VERIFIED. The live check covers English, Hinglish, Hindi script and Tamil script.
 
@@ -175,7 +218,7 @@ Backend: `api_ops.py`, `intelligence.py`, `api_studio.py`, `readiness.py`. Desk:
 | Exceptions | Needs the desk, with the agent, TMS unconfirmed, asked to stop | VERIFIED |
 | Queue | Priority with its reasons, AWB, customer, reason, language, status, waiting, next action. Filters for reason, language, status, brand, replied. Tabs for desk and TMS unconfirmed. Filters and scroll position survive a visit to a shipment | VERIFIED for reason, language and ranking. The rest checked locally |
 | Disputed attempts | Courier remark and customer statement side by side, the evidence that is missing, a decision by a person | VERIFIED live as data, locally as a page |
-| Ready to run alone? | Readiness report: each condition with its evidence. Today it says ready for shadow, and names what is missing before the agent may run alone, too many wrong changes on new wording included (`test_readiness.py`) | VERIFIED by test |
+| Ready to run alone? | Readiness report: each condition with its evidence. Today it says ready for shadow, and names what is missing before the agent may run alone: agreement of the desk in shadow, and a delivery result from the TMS (`test_readiness.py`) | VERIFIED by test |
 | Takeover | Pauses the agent. Only the person who took over can hand back | VERIFIED. `test_takeover_pauses_automation`, `test_only_the_operator_who_took_over_can_hand_back` |
 
 | Number | Definition |
@@ -199,7 +242,7 @@ Backend: `nlu.py` (`redact`, `for_llm`), `cases.py` (encryption), `reader.py` (c
 | No refund, discount or payment claims | `test_no_discount_in_any_language`, `test_prepaid_never_claims_payment` | VERIFIED |
 | Data at rest | Messages, phones and addresses are encrypted. `test_nothing_personal_is_stored_in_the_clear` | VERIFIED by test |
 
-STOP covers every shipment of that customer inside one TMS account.
+STOP covers every shipment of that customer inside one TMS account. One exception, for the sandbox only: test failures made with `POST /v1/sandbox/ndr` all carry the same phone number, so there STOP covers the one shipment. Otherwise one judge's STOP would silence every other test.
 
 ## Engineering
 
