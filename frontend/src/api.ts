@@ -92,6 +92,7 @@ export interface Decision {
   reason: string
   state: string
   missing?: string[]
+  versions?: { agent: string; rules: string; playbook: number }
   read: {
     intents?: string[]
     date?: string
@@ -101,7 +102,7 @@ export interface Decision {
     source?: 'rules' | 'llm' | 'both'
     why?: string
     note?: string
-    model?: { status: string; ms: number }
+    model?: { status: string; ms: number; name?: string; tokens?: [number, number]; sure?: number }
   }
   checks: { ok: boolean; text: string; detail?: string }[]
   writes: { kind: string; result: 'accepted' | 'rejected' | 'no_answer' }[]
@@ -177,7 +178,7 @@ export interface Overview {
   contacted_in_30_min: number | null
   replayed: number
   median_first_reply_min: number | null
-  reading: { turns: number; model_calls: number; model_failed: number }
+  reading: { turns: number; model_calls: number; model_failed: number; model_median_ms: number | null; model_p95_ms: number | null }
   desk_reasons: { key: string; count: number }[]
   outcomes: { key: string; count: number }[]
   by_language: Breakdown[]
@@ -186,6 +187,9 @@ export interface Overview {
   ndr_by_day: { date: string; total: number; reasons: Record<string, number> }[]
   cost: {
     llm_inr: number
+    tokens: [number, number]
+    calls: number
+    per_contact_inr: number | null
     messages: number
     message_unit_inr: number
     message_inr: number

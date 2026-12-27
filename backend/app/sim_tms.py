@@ -39,7 +39,7 @@ class MockTMS:
         return {
             "awb": n["awb"], "status": "NDR", "payment_mode": n["payment_mode"], "address": dict(n["address"]),
             "cod_amount": n["cod_amount"], "next_attempt": None, "opted_out": False,
-            "reattempts": [],  # kept to count double bookings, never sent to the client
+            "notes": [], "reattempts": [],  # kept to count double bookings, never sent to the client
         }  # fmt: skip
 
     def handle(
@@ -113,7 +113,9 @@ class MockTMS:
             return bad("NOT_FOUND", "No such shipment", 404)
 
         def view():
-            return 200, json.loads(json.dumps({k: v for k, v in shipment.items() if k != "reattempts"}))
+            return 200, json.loads(
+                json.dumps({k: v for k, v in shipment.items() if k not in ("reattempts", "notes")})
+            )
 
         if method == "GET":
             return view()
@@ -128,6 +130,7 @@ class MockTMS:
                 return bad("SUNDAY", "No deliveries on Sunday")
             shipment["next_attempt"] = {"date": body["date"], "slot": body["slot"]}
             shipment["reattempts"].append({"date": body["date"], "slot": body["slot"]})
+            shipment["notes"].append(body.get("note", ""))
             shipment["status"] = "REATTEMPT_SCHEDULED"
         elif action == "address":
             if not self._serves(body["pincode"]) or len(body["pincode"]) != 6:

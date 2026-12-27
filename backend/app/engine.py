@@ -11,7 +11,7 @@ import secrets
 import time
 from datetime import date, timedelta
 
-from . import actions, cases, disputes, nlu, reader, rollout, schedule
+from . import actions, cases, disputes, nlu, reader, rollout, schedule, version
 from .cases import (
     ACTION_PENDING,
     CLOSED,
@@ -28,7 +28,7 @@ from .cases import (
 )  # fmt: skip
 from .clock import iso, now_ist, parse_iso, utcnow
 from .config import log_failure
-from .copy import LANG_NAMES, PAY, SLOTS, day_label, join_or, say
+from .copy import HAND_TO, LANG_NAMES, PAY, SLOTS, day_label, join_or, say
 from .crypto import fingerprint
 from .store import get_store, lock
 from .tms import TMSClient, TMSRejected, TMSUnavailable, rows, unwrap
@@ -282,7 +282,21 @@ def handle(awb: str, text: str, channel: str = "chat") -> list[dict]:
             minutes = cases.brand(case["brand"])["reminder_minutes"]
             case["handoff_at"] = iso(utcnow() + timedelta(minutes=minutes))
         did, why = _explain(case, case.get("writes", 0) > had, bool(case["needs_human"]) and not waiting)
-        cases.event(case, "agent", "decision", did, reason=why, state=case["state"], missing=_missing(case))
+        versions = {
+            "agent": version.AGENT,
+            "rules": version.RULES,
+            "playbook": cases.brand(case["brand"]).get("version", 0),
+        }
+        cases.event(
+            case,
+            "agent",
+            "decision",
+            did,
+            reason=why,
+            state=case["state"],
+            missing=_missing(case),
+            versions=versions,
+        )
         case["armed"] = _shows_change(case, replies)
         if case["armed"]:
             cases.event(
@@ -338,6 +352,7 @@ def _polish(case: dict, u: nlu.Understanding, replies: list, disputed: bool = Fa
         "thanks",
         "yes",
         "torn",
+        "not_ordered",
     )
     if (
         u.opening
@@ -449,6 +464,14 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
         )
         if opinion and opinion.status != "off":
             status = {"status": opinion.status, "ms": opinion.ms}
+            if opinion.usage.input_tokens:
+                status |= {"name": opinion.usage.model, "tokens": [opinion.usage.input_tokens, opinion.usage.output_tokens]}  # fmt: skip
+                case["llm_tokens"] = [
+                    a + b for a, b in zip(case.get("llm_tokens") or [0, 0], status["tokens"], strict=True)
+                ]
+            if opinion.reading:
+                status["sure"] = opinion.reading.confidence
+                case["llm_ms"] = [*(case.get("llm_ms") or []), opinion.ms][-20:]
             if opinion.status != "paused":
                 case["llm_calls"] += 1
                 case["llm_cost_inr"] = round(case["llm_cost_inr"] + opinion.usage.cost_inr, 6)
@@ -456,6 +479,13 @@ def _understand(case: dict, text: str, ask_model: bool = True) -> nlu.Understand
                 case["llm_failed"] = case.get("llm_failed", 0) + 1
             if opinion.reading:
                 _record_refused_yes(case, opinion.reading, reading)
+
+    # "B-204 Silver Oak", then "Andheri West": a bare name while we collect the address belongs to it.
+    if case["state"] == COLLECTING_ADDRESS and draft and not (reading.intents or reading.has_address):
+        if cases.unseal(draft).get("line1") and (part := nlu.bare_landmark(text)):
+            reading.line1, reading.intents, reading.confidence = part, ["address"], 0.8
+    if not reading.line1 and (who := nlu.hand_to(text)) is not None:
+        case["flags"]["hand_to"] = who
 
     if reading.date or reading.slot:  # for "one day before that", "same time"
         case["asked_for"] = {k: v for k, v in (("date", reading.date), ("slot", reading.slot)) if v} | (
@@ -768,6 +798,9 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         return [say("take_time", lang)]
     if u.has("yes") and case["state"] == COLLECTING_ADDRESS:
         return [say("ask_address", lang)]
+    if u.has("yes") and case["state"] == WAITING and case["flags"].get("denied_order"):
+        # "I never ordered this" ... "yes, correct": not a wish for a delivery. Ask about the return.
+        return _refuse(case, "Customer says they did not order it", allowed)
     if u.has("yes", "keep_cash", "call_first") and case["state"] in (WAITING, COLLECTING_SLOT):
         return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang)))
     if u.has("no") and case["state"] == WAITING and case["reason"] == "CUSTOMER_REFUSED":
@@ -1052,6 +1085,8 @@ def _summary(case: dict) -> str:
     if want := pending.get("reattempt"):
         day = day_label(date.fromisoformat(want["date"]), lang)
         lines.append("• " + say("li_reattempt", lang, day=day, slot=SLOTS[lang][want["slot"]]))
+        if who := case["flags"].get("hand_to"):
+            lines.append("• " + say("li_handover", lang, who=HAND_TO[who][lang]))
     return "\n".join(lines) + "\n" + say("confirm_tail", lang)
 
 
@@ -1204,19 +1239,28 @@ def _confirmed(case: dict) -> list[str]:
     if want := (case["pending"] or {}).get("reattempt"):
         if not schedule.check(date.fromisoformat(want["date"]), want["slot"], now_ist()).ok:
             return _advance(case)
-        if case["flags"].get("call_first"):
-            want["note"] = "Customer confirmed this slot. Please call before coming."
+        if asks := _wishes(case):
+            want["note"] = f"Customer confirmed this slot. Please {asks}."
     if not case.get("approval"):
         cases.event(
             case,
             "customer",
             "customer_confirmed",
             "Customer said yes to the change",
-            detail=_change_words(case),
+            detail=", ".join(filter(None, (_change_words(case), _wishes(case)))),
         )
     if not case.get("approval") and (mode := rollout.mode_for(case)) != "automated":
         return _propose(case, mode)
     return _execute(case)
+
+
+def _wishes(case: dict) -> str:
+    """What the courier should know, in fixed words. Never the customer's own text, which may hold personal details."""
+    who = {"neighbour": "hand it to a neighbour", "guard": "hand it to the security guard"}
+    asks = ["call before coming"] if case["flags"].get("call_first") else []
+    if case["flags"].get("hand_to"):
+        asks.append(who[case["flags"]["hand_to"]])
+    return " and ".join(asks)
 
 
 def _change_words(case: dict) -> str:

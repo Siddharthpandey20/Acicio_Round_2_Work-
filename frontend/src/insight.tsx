@@ -1,7 +1,7 @@
 import { Check, MapPin, ShieldAlert, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Decision, Receipt } from './api'
-import { ACTION, FIELD, INTENT, LANG, MODEL_STATUS, SLOT, clock, dateTime, day } from './labels'
+import { ACTION, FIELD, INTENT, LANG, MODEL_STATUS, SLOT, clock, dateTime, day, num } from './labels'
 import { slotText } from './parts'
 import { More, Tag, cx } from './ui'
 
@@ -63,6 +63,8 @@ export function Decisions({ items }: { items: Decision[] }) {
                 {!!d.missing?.length && <Row label="Missing">{upper(d.missing.join(', '))}</Row>}
                 {d.read.language && <Row label="Language">{LANG[d.read.language]}</Row>}
                 <Row label="Read by">{readBy(d.read)}{(d.read.note || d.read.why) && <span className="text-muted block">{d.read.note} {d.read.why && `Model's reason: ${d.read.why}`}</span>}</Row>
+                {d.read.model?.name && <Row label="Model">{[d.read.model.name, `${d.read.model.ms} ms`, d.read.model.tokens && `${num(d.read.model.tokens[0] + d.read.model.tokens[1])} tokens`, d.read.model.sure !== undefined && `${Math.round(d.read.model.sure * 100)}% sure`].filter(Boolean).join(', ')}</Row>}
+                {d.versions && <Row label="Versions">Agent {d.versions.agent}, rules {d.versions.rules}, playbook v{d.versions.playbook}</Row>}
                 {!d.writes.length && <Row label="TMS">Nothing written</Row>}
               </dl>
             </More>

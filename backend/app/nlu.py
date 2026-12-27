@@ -570,6 +570,9 @@ def _respell(word: str) -> str:
 
 def respell(folded: str) -> str:
     """ "tmorow aftrnoon" -> "tomorrow afternoon". Only the names of days and times are touched."""
+    folded = re.sub(
+        r"(?<![a-z])(kl|kal|aaj|aj)ko(?![a-z])", lambda m: "aaj ko" if m[1][0] == "a" else "kal ko", folded
+    )
     return re.sub(r"(?<![a-z0-9'])[a-z]{5,11}(?![a-z0-9'])", lambda m: _respell(m.group()), folded)
 
 
@@ -904,6 +907,8 @@ def merge_line1(old: str, new: str) -> str:
     if was and not now:
         street = old[was.end() :].strip(" ,.")
         return old if fold(new) in fold(old) else f"{old}, {new}" if street else f"{old.strip(' ,.')}, {new}"
+    if not now and not re.search(r"\d", old + new) and not ADDRESS_WORDS.search(fold(new)):
+        return f"{old.strip(' ,.')}, {new}"  # "Rose Villa", then "Andheri West"
     return new
 
 
@@ -1446,6 +1451,35 @@ def number_swap(folded: str) -> tuple[str, str] | None:
     if not m or any(extract_when(folded, date(2024, 1, 1))) or re.search(r"(?<!\d)\d{6}(?!\d)", folded):
         return None
     return next((m[f"n{i}"], m[f"o{i}"]) for i in range(1, 8) if m[f"n{i}"])
+
+
+# "Give it to the neighbour": who, and that it is to be handed over. Not "the neighbour ordered it".
+_HAND = r"(?:give|leave|hand|drop|deliver|keep|de|dena|dedo|dijiye|dijiyega|rakh|rakhwa|pakda|chhod|chod|kudu\w*|kodu\w*|दे|देना|दें|दीजिए|रख|रखवा|पकड़ा|छोड़|குடு|கொடு)"
+_WHO = {
+    "neighbour": r"(?:neighbou?r\w*|padosi\w*|pados|padosan|next\s+door|पड़ोसी|पड़ोस|पड़ोसन|pakkathu\s+veet\w*|பக்கத்து\s+வீட்\S*)",
+    "guard": r"(?:security\s*(?:guard)?|guard|watchman|gatekeeper|reception|गार्ड|वॉचमैन|चौकीदार|सिक्योरिटी|செக்யூரிட்டி\S*|வாட்ச்மேன்\S*)",
+}
+_HANDED = {
+    who: rx(
+        rf"{_HAND}\s+(?:\S+\s+){{0,3}}?(?:to|with|at)\s+(?:\S+\s+){{0,2}}?{name}",
+        rf"{name}\s+(?:\S+\s+){{0,3}}?{_HAND}",
+        rf"(?<=[\u0900-\u0bff ]){name}\s+(?:\S+\s+){{0,3}}?{_HAND}\S*",
+    )
+    for who, name in _WHO.items()
+}
+_NOT_HANDED = rx(
+    "not", "don't", "dont", "never", "nahi", "nahin", "nhi", "mat", "नहीं", "मत", "வேண்டாம்", "வேணாம்", "கொடுக்காதீ", "குடுக்காதீ", r"\w+aath\w+",
+    "gave", "left", "number", "ordered", "said", "bola", "diya", "दिया", "बोला", "कहा",
+)  # fmt: skip
+
+
+def hand_to(text: str) -> str | None:
+    """Who may take the parcel, "" when the customer says nobody else may, None when it is not mentioned."""
+    for clause in re.split(r"[,.;!?।\n]+", fold(text)):
+        for who, pattern in _HANDED.items():
+            if pattern.search(clause):
+                return "" if _NOT_HANDED.search(clause) else who
+    return None
 
 
 MAX_READ = 1000

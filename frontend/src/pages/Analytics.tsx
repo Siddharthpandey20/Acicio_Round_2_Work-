@@ -79,7 +79,11 @@ export default function Analytics() {
   if (isPending) return <>{head}<div className="grid gap-4 p-6 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div></>
   if (!d.total) return <>{head}<Empty title="Nothing to analyse yet">Numbers appear once shipments are read from the TMS.</Empty></>
   const c = d.cost
-  const parts = [{ key: 'messages', label: `Messages, ${num(c.messages)} × ${inr(c.message_unit_inr)}`, inr: c.message_inr }, { key: 'llm', label: 'Language model', inr: c.llm_inr }]
+  const parts = [
+    { key: 'messages', label: `Messages, ${num(c.messages)} × ${inr(c.message_unit_inr)}`, how: 'price assumed', inr: c.message_inr },
+    { key: 'llm', label: `Language model, ${num(c.tokens[0] + c.tokens[1])} tokens`, how: 'tokens measured', inr: c.llm_inr },
+    { key: 'calls', label: `Phone calls, ${num(c.calls)}`, how: c.calls ? 'see the provider’s bill' : 'no provider connected', inr: c.calls ? null : 0 },
+  ]
   return (
     <>
       {head}
@@ -96,15 +100,16 @@ export default function Analytics() {
         <Panel title="Cost" note={<Tag>Estimate</Tag>} action={<Hint left>Messages at an assumed price per business message, plus model tokens at the configured price. It covers every message, also to people who never replied.</Hint>}>
           <Against label="Per accepted change" value={c.per_fix_inr} shown={c.per_fix_inr === null ? 'None yet' : inr(c.per_fix_inr)} target={c.target_inr} targetLabel={`Limit ${inr(c.target_inr)}`} note="Messages and model only, no desk time" />
           <dl className="divide-line border-line mt-4 divide-y border-t text-sm">
-            {parts.map((p) => <div key={p.key} className="flex justify-between gap-3 py-2"><dt>{p.label}</dt><dd className="text-ink font-medium">{inr(p.inr)}</dd></div>)}
-            <div className="flex justify-between gap-3 py-2"><dt>Per delivered parcel</dt><dd className="text-ink text-right font-medium">{d.delivered ? inr(c.total_inr / d.delivered) : 'Not known, the TMS has reported no delivery'}</dd></div>
+            {parts.map((p) => <div key={p.key} className="flex justify-between gap-3 py-2"><dt>{p.label} <span className="text-muted text-xs">{p.how}</span></dt><dd className="text-ink font-medium">{p.inr === null ? 'Not counted' : inr(p.inr)}</dd></div>)}
+            <div className="flex justify-between gap-3 py-2"><dt>Per contacted customer</dt><dd className="text-ink font-medium">{c.per_contact_inr === null ? 'None yet' : inr(c.per_contact_inr)}</dd></div>
+            <div className="flex justify-between gap-3 py-2"><dt>Per rescued parcel, delivered</dt><dd className="text-ink text-right font-medium">{d.delivered ? inr(c.total_inr / d.delivered) : 'Not known, the TMS has reported no delivery'}</dd></div>
             <div className="flex justify-between gap-3 py-2"><dt className="flex items-center gap-1.5">Return cost if all {num(d.fixed)} resolved had come back <Hint up>Not a saving. It is avoided only if the parcels are delivered.</Hint></dt><dd className="text-ink font-medium whitespace-nowrap">{inr(c.at_stake_inr[0])} to {inr(c.at_stake_inr[1])}</dd></div>
             <div className="flex justify-between gap-3 py-2"><dt>Confirmed returns, {num(d.rto_confirmed)}</dt><dd className="text-ink font-medium whitespace-nowrap">{inr(c.rto_exposure_inr[0])} to {inr(c.rto_exposure_inr[1])}</dd></div>
           </dl>
         </Panel>
         <Panel title="Why the desk was needed" note={d.reading.turns ? `${num(d.reading.turns)} messages read` : undefined}>
           {d.desk_reasons.length ? <Ranked rows={d.desk_reasons.map((r) => ({ key: r.key, label: r.key, value: r.count, tone: 'warn', to: `/queue?view=desk${s}` }))} /> : <p className="text-muted py-6 text-center">No hand-over yet</p>}
-          <p className="text-muted border-line mt-3 border-t pt-3 text-sm">{d.reading.model_calls ? `Language model asked ${num(d.reading.model_calls)} times, failed ${num(d.reading.model_failed)}. Rules read the rest.` : 'Every message was read by rules. The language model has not been asked.'}</p>
+          <p className="text-muted border-line mt-3 border-t pt-3 text-sm">{d.reading.model_calls ? `Language model asked ${num(d.reading.model_calls)} times, failed ${num(d.reading.model_failed)}.${d.reading.model_median_ms === null ? '' : ` It answers in ${num(d.reading.model_median_ms)} ms, 95% within ${num(d.reading.model_p95_ms!)} ms.`} Rules read the rest.` : 'Every message was read by rules. The language model has not been asked.'}</p>
         </Panel>
         <Compare d={d} s={s} />
       </div>

@@ -110,6 +110,7 @@ Good openings: "Sorry you had to wait at home for this." "Koi baat nahi, main sa
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
+    model: str = ""  # the exact version that answered. A "-latest" name can move from one day to the next
 
     @property
     def cost_inr(self) -> float:
@@ -205,6 +206,7 @@ class GeminiProvider:
         usage = Usage(
             (meta and meta.prompt_token_count) or 0,
             ((meta and meta.candidates_token_count) or 0) + ((meta and meta.thoughts_token_count) or 0),
+            getattr(res, "model_version", None) or self.model,
         )
         return res.text or "", usage
 
@@ -235,7 +237,11 @@ class OpenAICompatibleProvider:
             res.raise_for_status()
             body = res.json()
             meta = body.get("usage") or {}
-            usage = Usage(meta.get("prompt_tokens", 0), meta.get("completion_tokens", 0))
+            usage = Usage(
+                meta.get("prompt_tokens", 0),
+                meta.get("completion_tokens", 0),
+                body.get("model") or self.model,
+            )
             return body["choices"][0]["message"]["content"] or "", usage
         except httpx.HTTPStatusError as exc:
             raise ProviderError(_status_for(exc.response.status_code)) from exc

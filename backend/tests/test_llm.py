@@ -9,7 +9,7 @@ import json
 import httpx2
 import pytest
 
-from app import cases, llm, nlu, reader
+from app import cases, insight, llm, nlu, reader, version
 from app.config import settings
 from tests.test_review import ship
 
@@ -33,6 +33,7 @@ class FakeGemini:
         return httpx2.Response(
             200,
             json={
+                "modelVersion": "gemini-exact-001",
                 "candidates": [
                     {"content": {"role": "model", "parts": [{"text": text}]}, "finishReason": "STOP"}
                 ],
@@ -280,3 +281,15 @@ def test_a_canary_customer_never_reaches_the_model_or_the_logs(talk, gemini, moc
     for word in canary:
         assert word not in sent and json.dumps(word)[1:-1] not in sent, word
         assert word not in logs, word
+
+
+def test_a_decision_can_be_traced_without_personal_data(talk, gemini):
+    """Which versions decided, how long the model took and what it cost. Never what the customer wrote."""
+    talk(1, "Asha Rao 9876543210 here, hump day once the sun is going down")
+    case = cases.get("DLVTEST000001")
+    newest = insight.decisions(case, cases.timeline("DLVTEST000001"))[0]
+    assert (newest["versions"]["agent"], newest["versions"]["rules"]) == (version.AGENT, version.RULES)
+    model = newest["read"]["model"]
+    assert (model["name"], model["tokens"], model["sure"]) == ("gemini-exact-001", [400, 30], 0.9)
+    assert case["llm_tokens"] == [400, 30] and len(case["llm_ms"]) == 1
+    assert "9876543210" not in str(newest) and "Asha" not in str(newest)

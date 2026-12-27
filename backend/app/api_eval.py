@@ -15,8 +15,15 @@ router = APIRouter(prefix="/api/eval", tags=["evaluation"])
 
 
 class StartRequest(BaseModel):
-    awb: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    awb: str = Field(max_length=100)
     tms_api_key: str = Field(min_length=1, max_length=512)
+
+    @field_validator("awb")
+    @classmethod
+    def an_awb(cls, awb: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", awb.strip()):
+            raise ValueError("awb must be 1 to 64 letters, digits, - or _")
+        return awb.strip()
 
     @field_validator("tms_api_key")
     @classmethod
@@ -28,7 +35,13 @@ class StartRequest(BaseModel):
 
 
 class MessageRequest(BaseModel):
-    text: str = Field(max_length=4000)
+    text: str
+
+    @field_validator("text")
+    @classmethod
+    def not_endless(cls, text: str) -> str:
+        """A very long message is cut in the middle, not refused: a STOP can stand at either end."""
+        return text if len(text) <= 4000 else f"{text[:3000]}\n{text[-900:]}"
 
 
 class Message(BaseModel):

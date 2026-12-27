@@ -234,6 +234,12 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "Payment: cash ki jagah online",
         "ta": "பேமெண்ட்: ரொக்கத்திற்குப் பதிலாக ஆன்லைன்",
     },
+    "li_handover": {
+        "en": "Note for the courier: you asked us to hand it to {who}",
+        "hi": "कूरियर के लिए नोट: आपने इसे {who} को देने के लिए कहा है",
+        "hinglish": "Courier ke liye note: aapne ise {who} ko dene ke liye kaha hai",
+        "ta": "டெலிவரி ஊழியருக்குக் குறிப்பு: இதை {who} கொடுக்கச் சொல்லியுள்ளீர்கள்",
+    },
     "li_reattempt": {
         "en": "Delivery attempt: {day}, {slot}",
         "hi": "डिलीवरी का समय: {day}, {slot}",
@@ -538,3 +544,9 @@ def say(key: str, lang: str, **values) -> str:
 
 def join_or(parts: list[str], lang: str) -> str:
     return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + _OR[lang] + parts[-1]
+
+
+HAND_TO = {
+    "neighbour": {"en": "a neighbour", "hi": "पड़ोसी", "hinglish": "padosi", "ta": "பக்கத்து வீட்டில்"},
+    "guard": {"en": "the security guard", "hi": "गार्ड", "hinglish": "guard", "ta": "செக்யூரிட்டியிடம்"},
+}

@@ -4,7 +4,6 @@ Each case gets its own in-memory store and its own simulated TMS (`isolation`), 
 customer, a shipment or the TMS. Results are saved with the versions that produced them.
 """
 
-import hashlib
 import json
 import re
 import secrets
@@ -16,7 +15,7 @@ from pathlib import Path
 
 import httpx
 
-from . import cases, clock, copy, engine, insight, isolation, llm, nlu
+from . import cases, clock, copy, engine, insight, isolation, llm, nlu, version
 from .clock import iso
 from .config import settings
 from .lab_cases import CASES, CATEGORIES, judge, mask, mask_all
@@ -39,20 +38,15 @@ REMARK = {
 }
 
 
-def _hash(*parts: str) -> str:
-    return hashlib.sha256("\0".join(parts).encode()).hexdigest()[:8]
-
-
 def versions(use_model: bool) -> dict:
     """What a result depends on. A change in any of these makes it another version."""
-    source = lambda *names: _hash(*((HERE / n).read_text(encoding="utf-8") for n in names))  # noqa: E731
     status = llm.status()
     return {
-        "agent": source("engine.py", "actions.py", "schedule.py", "copy.py", "disputes.py"),
-        "rules": source("nlu.py", "reader.py"),
-        "prompt": _hash(llm.SYSTEM),
+        "agent": version.AGENT,
+        "rules": version.RULES,
+        "prompt": version.digest(llm.SYSTEM),
         "model": status["model"] if use_model and status["provider"] else None,
-        "dataset": _hash(json.dumps(CASES, ensure_ascii=False, sort_keys=True)),
+        "dataset": version.digest(json.dumps(CASES, ensure_ascii=False, sort_keys=True)),
     }
 
 

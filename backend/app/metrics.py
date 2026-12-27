@@ -5,7 +5,7 @@ from collections import Counter
 from datetime import timedelta
 from statistics import median
 
-from . import cases
+from . import cases, voice
 from .clock import IST, parse_iso
 from .config import settings
 
@@ -92,6 +92,7 @@ def overview(scope: str = "pilot") -> dict:
     llm_cost = sum(c["llm_cost_inr"] for c in rows)
     messages = sum(c["messages_out"] for c in rows)
     message_cost = messages * settings.message_cost_inr
+    waits = sorted(ms for c in rows for ms in c.get("llm_ms") or [])
     return {
         "total": len(rows),
         "open": sum(not cases.is_done(c) for c in rows),
@@ -134,6 +135,8 @@ def overview(scope: str = "pilot") -> dict:
             "turns": sum(c.get("turns", 0) for c in rows),
             "model_calls": sum(c["llm_calls"] for c in rows),
             "model_failed": sum(c.get("llm_failed", 0) for c in rows),
+            "model_median_ms": _median(waits),
+            "model_p95_ms": waits[int(0.95 * (len(waits) - 1))] if waits else None,
         },
         "desk_reasons": [
             {"key": k, "count": n}
@@ -148,6 +151,9 @@ def overview(scope: str = "pilot") -> dict:
         "by_brand": _breakdown(rows, "brand"),
         "cost": {
             "llm_inr": round(llm_cost, 2),
+            "tokens": [sum((c.get("llm_tokens") or [0, 0])[i] for c in rows) for i in (0, 1)],
+            "calls": voice.status()["phone_calls"],
+            "per_contact_inr": round((llm_cost + message_cost) / len(contacted), 2) if contacted else None,
             "messages": messages,
             "message_unit_inr": settings.message_cost_inr,
             "message_inr": round(message_cost, 2),
