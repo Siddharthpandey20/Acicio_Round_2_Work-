@@ -1922,6 +1922,12 @@ KEEP = rx(
 )  # fmt: skip
 # "Return" and "wapas" that are not about this parcel going back.
 OTHER_RETURN = rx(
+    # "no need to send it back", "I did not refuse", "is my order cancelled?", "I did not want it earlier", "no bag please"
+    r"(?:wapas|wapis|return|cancel)\s+(?:\w+\s+)?(?:ki\s+)?(?:zaru+rat|zaroorat|jaru+rat|jaroorat)\s+(?:nahi|nahin|nhi)(?:\s+hai)?", r"(?:वापस|रद्द)\s+(?:\S+\s+)?(?:की\s+)?(?:ज़रूरत|जरूरत|ज़रुरत)\s+नहीं(?:\s+है)?",
+    r"(?:refuse|cancel|return|mana)\s+(?:toh?\s+)?(?:nahi|nahin|nhi)\s+(?:kiya|ki|kari|hua|hui)(?:\s+(?:hai|tha|na))?", r"(?:bola|kaha|likha|likh\s+diya)\s+(?:ki\s+)?(?:refuse|cancel|return)\s+(?:kiya|hua)",
+    r"(?:nahi|nahin|nhi)\s+chahiye\s+tha", r"नहीं\s+(?:चाहिए|चाहिये)\s+था", r"(?:வேண்டாம்|வேணாம்)\S*\s+சொல்ல(?:ல|வில்லை)\S*",
+    r"(?:return|cancel)\s+pann\w*(?:th|dh|d)[ie]e?nga", r"(?:is|was|has)\s+(?:my|the|this|it)\s+(?:(?:order|parcel|delivery)\s+)?(?:been\s+)?(?:cancell?ed|returned|refused)", r"(?:ரத்து|கேன்சல்|ரிட்டர்ன்)\s*ஆ\S+",
+    r"(?:charge|bill|bag|kharab|discount|offer|receipt)\s+(?:nahi|nahin|nhi)\s+cha+hi?ye",
     r"(?:will|can|could|does|is|did)\s+(?:he|she|they|(?:the\s+|your\s+)?(?:delivery\s+)?(?:boy|guy|rider|man|person|courier|agent))\s+(?:be\s+)?return(?:ing)?(?!\s+(?:it|the|this|that|my))",
     r"return(?:ing)?\s+(?:my\s+|the\s+)?(?:money|cash|paisa|paise)",
     r"return\s+(?:my\s+)?(?:call|gift)\w*", r"(?:wapas|wapis|vapas)\s+(?:call|phone)(?:\s+kar\w*)?", r"(?:cancel|return)\s+(?:ho\s+gaya|kar\s+diya|kiya|hua)(?:\s+\w+){0,2}", r"in\s+time", r"(?:राइडर|कूरियर)\s+को\s+वापस\s+\S+", r"(?:cancel\w*)\s+in\s+time",

@@ -89,3 +89,33 @@ def test_a_return_is_still_a_return(text):
 @pytest.mark.parametrize("text", ["mat bhejo message", "mat bhejna msg", "मत भेजो मैसेज"])
 def test_no_messages_please_is_a_stop_in_any_word_order(text):
     assert play([text], language="hinglish")["writes"] == ["opt-out"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "wapas bhejne ki zaroorat nahi",
+        "वापस भेजने की ज़रूरत नहीं",
+        "refuse nahi kiya maine",
+        "courier wala bola refuse kiya, jhooth",
+        "pehle nahi chahiye tha ab chahiye",
+        "வேண்டாம்னு சொல்லல",
+        "return pannidathinga",
+        "is my order cancelled?",
+        "order cancel toh nahi hua na?",
+        "ரத்து ஆகிடுச்சா",
+        "carry bag nahi chahiye",
+        "extra charge nahi chahiye",
+    ],
+)
+def test_talk_about_returns_and_other_things_not_wanted_offers_no_return(text):
+    assert "refuse" not in nlu.understand(text, TODAY).intents
+    assert play([text, "yes"], "CUSTOMER_REFUSED")["writes"] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["cancel it", "wapas le jao", "cancel my order please", "venda cancel pannunga", "नहीं चाहिए वापस ले जाओ", "nahi chahiye bhai", "return kar do"],
+)  # fmt: skip
+def test_people_who_do_not_want_it_are_still_understood(text):
+    assert "refuse" in nlu.understand(text, TODAY).intents
