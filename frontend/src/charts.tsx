@@ -138,7 +138,7 @@ export function Funnel({ total, contacted, replied, after }: { total: Step; cont
       <span className="relative mt-2 flex items-end" style={{ height: H }}>
         {s.value ? <span className={cx('w-full transition-[filter] group-hover:brightness-110', first && 'rounded-l-[4px]', tone)} style={{ height: Math.max(3, h * H) }} /> : <span className="hatch border-line-2 w-full rounded-[4px] border border-dashed" style={{ height: H * 0.28 }} />}
       </span>
-      <span className="text-muted mt-2 truncate text-xs">{s.note}</span>
+      <span className="text-muted mt-2 text-xs">{s.note}</span>
     </Link>
   )
   const Join = ({ a, b, tone }: { a: number; b: number; tone: string }) => (

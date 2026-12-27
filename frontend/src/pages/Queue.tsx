@@ -96,7 +96,7 @@ function Selected({ rows, hidden, clear }: { rows: Row[]; hidden: number; clear:
       </div>
       {asking && (
         <Dialog title={`Take over from ${names}?`} onClose={() => setAsking(false)}>
-          <p>{num(theirs.length)} of the {num(can)} {can === 1 ? 'conversation is' : 'conversations are'} with {names}. After this only you can reply there. The timeline keeps both names.</p>
+          <p>{theirs.length === can ? (can === 1 ? 'This conversation is' : `All ${num(can)} conversations are`) : `${num(theirs.length)} of the ${num(can)} conversations ${theirs.length === 1 ? 'is' : 'are'}`} with {names}. After this only you can reply there. The timeline keeps both names.</p>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             {free.length > 0 && <Button busy={busy} onClick={() => take(free)}>Only the {num(free.length)} nobody has</Button>}
             <Button variant="primary" busy={busy} onClick={() => take([...free, ...theirs])}>Take over {num(can)}</Button>
@@ -268,9 +268,9 @@ export function Queue() {
           <Tabs label="Queue views" value={view} onChange={(v) => set({ view: v })} items={[...VIEWS, ...EXTRA.filter((v) => v.key === view)].map((v) => ({ ...v, count: data?.counts[v.key], hot: ['desk', 'tms', 'disputed'].includes(v.key), apart: v.key === 'disputed' }))} />
         </div>
         <div className="border-line flex flex-wrap items-center gap-2 border-b px-4 py-2.5 sm:px-6">
-          <div className="relative min-w-44 flex-1 max-sm:basis-full lg:max-w-52">
+          <div className="relative min-w-44 flex-1 max-sm:basis-full lg:max-w-46">
             <Search size={14} className="text-faint absolute top-2.5 left-2.5" aria-hidden="true" />
-            <input type="search" aria-label="Search shipments" placeholder="AWB, name, city, pincode" value={text} onChange={(e) => setText(e.target.value)} className="field h-8.5 pl-8 text-sm" />
+            <input type="search" aria-label="Search shipments" placeholder="AWB, name or city" value={text} onChange={(e) => setText(e.target.value)} className="field h-8.5 pl-8 text-sm" />
           </div>
           <Pick {...filter('owner')} label="Owner" options={[['@me', 'Mine'], ['@none', 'Unowned'], ...(data?.owners ?? []).filter((n) => n !== me).map((n): [string, string] => [n, n])]} />
           <button type="button" aria-expanded={more} aria-controls="filters" onClick={() => setMore(!more)} className={cx('field text-ink inline-flex h-8.5 w-auto items-center gap-1.5 px-2.5 text-sm', !open && 'min-[90rem]:hidden')}><SlidersHorizontal size={14} aria-hidden="true" /> Filters{inside.length > 0 && ` ${inside.length}`}</button>
@@ -285,7 +285,7 @@ export function Queue() {
             {inside.map((k) => <button key={k} type="button" aria-label={`Remove filter ${named(k)}`} onClick={() => set({ [k]: '' })} className="border-ink bg-sign-soft text-ink inline-flex h-8.5 items-center gap-1 rounded-md border px-2.5 text-sm font-medium">{named(k)} <X size={13} aria-hidden="true" /></button>)}
           </div>
           {filters.length > 0 && <Button variant="ghost" small onClick={clear}><X size={14} /> Clear {filters.length}</Button>}
-          <select aria-label="Sort" className="field h-8.5 w-auto max-w-42 pl-2.5 text-sm sm:ml-auto" value={sort} onChange={(e) => set({ sort: e.target.value === 'priority' ? '' : e.target.value })}>
+          <select aria-label="Sort" className="field h-8.5 w-auto max-w-38 pl-2.5 text-sm sm:ml-auto" value={sort} onChange={(e) => set({ sort: e.target.value === 'priority' ? '' : e.target.value })}>
             <option value="priority">Highest priority</option>
             <option value="waiting">Customer waiting longest</option>
             <option value="failed_oldest">Oldest failure</option>

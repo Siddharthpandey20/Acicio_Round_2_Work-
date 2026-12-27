@@ -26,8 +26,8 @@ function Metrics({ d, scope }: { d: Data; scope: Scope }) {
     <section aria-label="Main numbers" className="bg-card border-line grid grid-cols-2 border-b xl:grid-cols-5">
       {cells.map((c) => (
         <div key={c.label} className="border-line relative px-4 py-4 nth-[-n+4]:border-b odd:border-r last:col-span-2 last:border-r-0! sm:px-6 xl:last:col-span-1 xl:px-5 xl:border-r xl:border-b-0! xl:last:border-r-0">
-          <span className="text-body flex h-5 items-center gap-1.5 text-sm">{c.label}<span className="relative z-10"><Hint label={`About ${c.label.toLowerCase()}`}>{c.hint}</Hint></span>{c.estimate && <Tag>Estimate</Tag>}</span>
-          <Link to={c.to} className={cx('sign after:absolute after:inset-0 hover:underline hover:decoration-2 hover:underline-offset-4', c.soft ? 'text-muted block text-xl leading-9' : 'text-ink text-metric block')}>{c.value}</Link>
+          <span className="text-body flex h-5 items-center gap-1.5 text-sm"><span className="whitespace-nowrap">{c.label}</span><span className="relative z-10"><Hint label={`About ${c.label.toLowerCase()}`}>{c.hint}</Hint></span></span>
+          <span className="flex items-center gap-2"><Link to={c.to} className={cx('sign after:absolute after:inset-0 hover:underline hover:decoration-2 hover:underline-offset-4', c.soft ? 'text-muted block text-xl leading-9' : 'text-ink text-metric block')}>{c.value}</Link>{c.estimate && <Tag>Estimate</Tag>}</span>
           <span className="mt-2 block">{c.part === null ? <span className="hatch block h-2 rounded-r-[4px]" aria-hidden="true" /> : <Bar value={c.part} max={1} tone={c.tone} />}</span>
           <span className="text-muted mt-1.5 block text-sm">{c.note}</span>
         </div>
@@ -75,12 +75,12 @@ function Preview({ scope }: { scope: Scope }) {
     <Panel title="Queue" action={<span className="flex items-center gap-4"><Segmented label="Queue preview" value={which} onChange={setWhich} items={[{ key: 'replies', label: 'Latest replies' }, { key: 'priority', label: 'Top priority' }]} /><Link to={which === 'replies' ? `/queue?view=all&replied=true&sort=activity${s}` : `/queue?view=open${s}`} className={cx(link, 'max-sm:hidden')}>Open queue <ArrowRight size={14} /></Link></span>}>
       {!data ? <Skeleton className="h-60" /> : !data.rows.length ? <Empty title="No customer has replied yet" /> : (
         <table className="w-full table-fixed text-left">
-          <thead className="text-muted text-xs"><tr className="border-line border-b"><th className="pb-1.5 font-medium">Customer</th><th className="w-[21%] pb-1.5 font-medium max-md:hidden">Why it failed</th><th className="w-46 pb-1.5 font-medium">Status</th><th className="w-[30%] pb-1.5 font-medium max-md:hidden">Next</th><th className="w-16 pb-1.5 text-right font-medium max-sm:hidden">{which === 'replies' ? 'Replied' : 'Failed'}</th></tr></thead>
+          <thead className="text-muted text-xs"><tr className="border-line border-b"><th className="pb-1.5 font-medium">Customer</th><th className="w-[21%] pb-1.5 font-medium max-[90rem]:hidden">Why it failed</th><th className="w-46 pb-1.5 font-medium">Status</th><th className="w-[30%] pb-1.5 font-medium max-md:hidden">Next</th><th className="w-16 pb-1.5 text-right font-medium max-sm:hidden">{which === 'replies' ? 'Replied' : 'Failed'}</th></tr></thead>
           <tbody className="divide-line divide-y">
             {data.rows.map((r) => (
               <tr key={r.awb} onClick={() => navigate(`/shipments/${r.awb}`)} className="hover:bg-canvas h-10 cursor-pointer [&>td]:truncate [&>td]:pr-3">
                 <td><Link to={`/shipments/${r.awb}`} onClick={(e) => e.stopPropagation()} className="text-ink font-medium hover:underline">{r.name_masked}</Link> <span className="text-muted text-sm">{r.city}</span>{r.unread > 0 && !r.done && <MessageCircle size={13} className="text-warn-mark ml-1.5 inline" aria-label="Unanswered" />}</td>
-                <td className="max-md:hidden">{REASON[r.reason] ?? r.reason}</td>
+                <td className="max-[90rem]:hidden">{REASON[r.reason] ?? r.reason}</td>
                 <td className="text-sm"><StateOf r={r} /></td>
                 <td className="max-md:hidden">{next(r)}</td>
                 <td className="text-muted pr-0! text-right text-sm max-sm:hidden">{ago(which === 'replies' ? r.last_customer_at : r.attempted_at)}</td>
