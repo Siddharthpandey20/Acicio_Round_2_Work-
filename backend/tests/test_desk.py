@@ -2,7 +2,7 @@
 
 import pytest
 
-from app import cases, engine
+from app import cases, engine, rollout
 from tests.conftest import sign_in
 
 A = "DLVTEST{:06d}".format
@@ -188,6 +188,22 @@ def test_an_untouched_shipment_is_the_agents_work(desk):
     assert rows[A(1)]["next_action"] == "Agent waits for a reply"
 
 
+def test_the_step_filter_takes_a_status_or_a_step_or_a_list(desk):
+    def found(step):
+        return {
+            r["awb"]
+            for r in desk.get(f"/api/ops/shipments?view=all&per_page=100&state={step}").json()["rows"]
+        }
+
+    everyone = found("")
+    assert found("no_reply") == everyone
+    ask_for_a_person()
+    step = cases.get(A(1))["state"]
+    assert found("no_reply") == everyone - {A(1)}
+    assert found("desk") == {A(1)} == found(step)
+    assert found(f"no_reply,{step}") == everyone
+
+
 def test_waiting_means_a_customer_without_an_answer(desk):
     assert all(r["waiting_since"] is None for r in desk.get("/api/ops/shipments?view=all").json()["rows"])
     ask_for_a_person(3)
@@ -229,3 +245,35 @@ def test_an_operators_pincode_check_is_recorded_too(desk):
     change = {"kind": "address", "payload": {"line1": "9, Hill View", "pincode": "999999"}}
     assert desk.post(OPS + A(1) + "/actions", json=change).status_code == 409
     assert desk.get(OPS + A(1)).json()["pincode_check"]["serviceable"] is False
+
+
+# The phone number ------------------------------------------------------------------------------------------------------
+
+
+def test_only_the_holder_sees_the_number_and_no_other_answer_holds_it(desk, caplog):
+    number = "9000000001"
+    ask_for_a_person()
+    assert desk.post(OPS + A(1) + "/phone").status_code == 409
+    desk.post(OPS + A(1) + "/takeover")
+    assert sign_in("Karan").post(OPS + A(1) + "/phone").status_code == 409
+    shown = desk.post(OPS + A(1) + "/phone")
+    assert shown.json() == {"phone": number} and shown.headers["cache-control"] == "no-store"
+    row = desk.get(OPS + A(1))
+    assert row.json()["timeline"][-1]["title"] == "Fatima opened the customer's phone number"
+    chat = "/api/chat/" + row.json()["conversation_id"]
+    others = ("/api/ops/shipments?view=all", OPS + A(1) + "/evidence", "/api/ops/intelligence", chat)
+    assert all(number not in desk.get(url).text for url in others)
+    assert number not in row.text and number not in caplog.text
+
+
+def test_the_number_stays_closed_after_stop(desk):
+    desk.post(OPS + A(1) + "/takeover")
+    engine.handle(A(1), "STOP")
+    assert desk.post(OPS + A(1) + "/phone").status_code == 409
+
+
+def test_every_page_can_tell_that_the_agent_is_stopped(desk):
+    assert desk.get("/api/ops/overview").json()["stopped"] is None
+    rollout.change("Karan", "Wrong booking", None, True)
+    stopped = desk.get("/api/ops/overview").json()["stopped"]
+    assert (stopped["by"], stopped["note"]) == ("Karan", "Wrong booking") and stopped["at"]

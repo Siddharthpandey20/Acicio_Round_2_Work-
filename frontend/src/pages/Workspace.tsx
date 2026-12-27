@@ -232,6 +232,18 @@ function Timeline({ s }: { s: Shipment }) {
   )
 }
 
+/** The full number, only for the person who has the conversation, and only until they leave the page. */
+function Phone({ s }: { s: Shipment }) {
+  const mine = s.takeover?.by === useSession().data?.name
+  const toast = useToast()
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (!mine) return <span className="text-muted">{s.phone_masked}</span>
+  if (phone) return <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="font-medium underline">{phone}</a>
+  const show = () => { setBusy(true); api<{ phone: string }>(`/ops/shipments/${s.awb}/phone`, { method: 'POST', body: {} }).then((r) => setPhone(r.phone), (e: Error) => toast(e.message, 'error')).finally(() => setBusy(false)) }
+  return <span className="text-muted">{s.phone_masked} <Button small busy={busy} className="ml-1.5" onClick={show}>Show number</Button></span>
+}
+
 /** Only what the TMS answered, with the time it answered. */
 function Pincode({ s }: { s: Shipment }) {
   const p = s.pincode_check
@@ -312,7 +324,7 @@ function pendingText(p: NonNullable<Shipment['pending']>) {
 /** The facts, with the outcome first. */
 function Summary({ s }: { s: Shipment }) {
   const facts: [string, ReactNode][] = [
-    ['Customer', <>{s.name_masked}<span className="text-muted"> · {s.phone_masked}</span></>],
+    ['Customer', <>{s.name_masked} · <Phone key={s.awb} s={s} /></>],
     ['Address', [s.address?.line1, s.address?.landmark && `near ${s.address.landmark}`, s.address?.city, s.address?.pincode].filter(Boolean).join(', ')],
     ['Pincode', <Pincode key="pin" s={s} />],
     ['Order', <>{s.item}<span className="text-muted"> · {s.brand}</span></>],
@@ -470,7 +482,7 @@ export function Workspace() {
     if (panel.current && panel.current.getBoundingClientRect().top > innerHeight * 0.7) panel.current.scrollIntoView({ behavior: 'smooth' })
   }
   return (
-    <div className="flex flex-col xl:h-dvh">
+    <div className="flex flex-col xl:h-[calc(100dvh-var(--bar,0px))]">
       {bar(
         <>
           <h1 className="text-ink font-mono text-lg font-medium">{s.awb}</h1>

@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator
 
 from . import cases, engine, insight, intelligence, llm, metrics, playbooks, rollout, schedule, voice, worker
@@ -53,7 +53,9 @@ def session(name: Desk):
 
 @router.get("/overview")
 def overview(scope: Literal["pilot", "eval", "demo", "all"] = "pilot"):
-    return metrics.overview(scope)
+    now = rollout.current()
+    stopped = {k: now[k] for k in ("by", "at", "note")} if now["paused"] else None
+    return {**metrics.overview(scope), "stopped": stopped}
 
 
 def _steps(c: dict) -> set[str]:
@@ -146,13 +148,14 @@ def shipments(
 def shipment(awb: str):
     case = _load(awb)
     events, messages = cases.timeline(awb), cases.messages(case)
-    pending = dict(case["pending"] or {})
+    pending, on_file = dict(case["pending"] or {}), cases.private(case).get("address") or {}
     if pending.get("address"):
         draft = cases.unseal(pending["address"])
         pending["address"] = {k: draft.get(k) for k in ("line1", "landmark", "city", "pincode")}
     return {
         **_row(case),
-        "address": cases.private(case).get("address"),
+        "address": {k: v for k, v in on_file.items() if k in ("line1", "landmark", "city", "pincode")}
+        or None,
         "pending": pending or None,
         "messages": messages,
         "timeline": [e for e in events if e["type"] != "decision"],
@@ -230,6 +233,14 @@ def takeover(awb: str, name: Desk, body: TakeOver | None = None):
     _load(awb)
     _run(engine.take_over, awb, name, body and body.from_)
     return shipment(awb)
+
+
+@router.post("/shipments/{awb}/phone")
+def phone(awb: str, name: Desk, response: Response):
+    """The only answer of this API that holds a customer's number."""
+    _load(awb)
+    response.headers["Cache-Control"] = "no-store"
+    return {"phone": _run(engine.reveal_phone, awb, name)}
 
 
 @router.post("/shipments/{awb}/release")

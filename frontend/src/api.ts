@@ -140,6 +140,8 @@ export interface Breakdown {
 }
 
 export interface Overview {
+  /** Set while the emergency stop is on. */
+  stopped?: { by: string | null; at: string | null; note: string } | null
   total: number
   open: number
   not_contacted: number

@@ -1,11 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, ChartColumn, FlaskConical, Gauge, LayoutList, LogOut, PanelLeftClose, PanelLeftOpen, Search, SlidersHorizontal, TowerControl, TrendingUp } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowUpRight, ChartColumn, FlaskConical, Gauge, LayoutList, LogOut, OctagonX, PanelLeftClose, PanelLeftOpen, Search, SlidersHorizontal, TowerControl, TrendingUp } from 'lucide-react'
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { ApiError, api, useOverview, useSession, useSystem } from './api'
 import { Command } from './Command'
-import { num, since, type Tone } from './labels'
+import { dateTime, num, since, type Tone } from './labels'
 import { SignIn } from './pages/SignIn'
+import type { Studio } from './studio'
 import { Failed, Kbd, Logo, Skeleton, Wordmark, cx, toneFill } from './ui'
 
 const NAV = [
@@ -56,6 +57,9 @@ function Desk({ name }: { name: string }) {
   const toggle = () => { setTip(null); if (squeezed && !chosen) return setAnyway((v) => !v); setSmall((v) => { try { localStorage.setItem(REMEMBER, v ? 'wide' : 'small') } catch { /* private window */ } return !v }) }
   const health = useHealth()
   const { data } = useOverview('pilot')
+  // The Studio, where the stop is pressed, knows first. Every other page learns it with the counts.
+  const studio = useQuery<Studio>({ queryKey: ['studio'], enabled: false }).data?.rollout
+  const stopped = pathname === '/studio' && studio ? (studio.paused ? studio : null) : data?.stopped
   // On a phone the menu is one row that scrolls: keep the current page in it.
   useEffect(() => { const el = nav.current?.querySelector<HTMLElement>('[aria-current=page]'); if (el && nav.current) nav.current.scrollLeft = el.offsetLeft - 60 }, [pathname, !!data?.needs_human])
   useEffect(() => {
@@ -140,7 +144,14 @@ function Desk({ name }: { name: string }) {
           </div>
         </div>
       </aside>
-      <main id="main" key={pathname} className="min-w-0 max-lg:min-h-dvh">
+      <main id="main" key={pathname} style={{ '--bar': stopped ? '2.3125rem' : '0px' } as React.CSSProperties} className="min-w-0 max-lg:min-h-dvh">
+        {stopped && (
+          <div role="alert" className="on-ink bg-bad flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2 text-white sm:px-6 print:hidden">
+            <OctagonX size={16} className="shrink-0" aria-hidden="true" /><span className="font-semibold">Agent stopped</span>
+            <span className="min-w-0 flex-1">{stopped.by && `by ${stopped.by}`}{stopped.at && `, ${dateTime(stopped.at)}`}. No messages and no TMS changes on pilot shipments.</span>
+            {pathname !== '/studio' && <Link to="/studio" className="font-medium underline">Open FDE Studio</Link>}
+          </div>
+        )}
         <Suspense fallback={<Skeleton className="m-6 h-96" />}><Outlet /></Suspense>
       </main>
       {tip && <span aria-hidden="true" style={{ top: tip.top }} className="bg-ink pointer-events-none fixed left-16 z-40 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-white shadow-(--shadow-pop) max-lg:hidden">{tip.text}</span>}

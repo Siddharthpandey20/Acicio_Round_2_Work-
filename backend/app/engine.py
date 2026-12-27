@@ -1600,6 +1600,21 @@ def release(awb: str, operator: str, ask: bool = False, desk: bool = False, hand
         return case
 
 
+def reveal_phone(awb: str, operator: str) -> str:
+    """The customer's number, for the person who has the conversation. The timeline keeps who looked, never the number."""
+    with lock(awb):
+        case = cases.get(awb)
+        if cases.opted_out(case):
+            raise NotAllowed("This customer said STOP. No one can contact them again.")
+        if not case["takeover"] or case["takeover"]["by"] != operator:
+            raise NotAllowed("Take over the conversation to see the number")
+        phone = cases.private(case).get("phone") or ""
+        if not phone:
+            raise NotAllowed("The TMS sent no phone number for this customer")
+        cases.event(case, "human", "phone_shown", f"{operator} opened the customer's phone number")
+        return phone
+
+
 def operator_message(awb: str, operator: str, text: str) -> dict:
     with lock(awb):
         case = cases.get(awb)
