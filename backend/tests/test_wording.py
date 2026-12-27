@@ -412,3 +412,14 @@ def test_a_flat_number_is_a_house_number(house):
 def test_an_introduction_is_not_part_of_the_address():
     u = nlu.understand("ok main batata hun, flat 3B, Lake Road, near the park, 600040", MONDAY, "address")
     assert u.line1 == "flat 3B, Lake Road"
+
+
+@pytest.mark.parametrize("house", ["flat 12", "H.No 45/2", "#18", "B-204", "14/7"])
+@pytest.mark.parametrize("street", ["Sunday Market Road", "Evening Star Apartments, Hill Road", "Mangal Vihar", "2nd Cross, 5th Main"])  # fmt: skip
+@pytest.mark.parametrize("end, when", [("thanks", (None, None)), (", please come tomorrow evening", ("2026-12-15", "evening"))])  # fmt: skip
+def test_an_address_is_read_whole_and_nothing_else_with_it(house, street, end, when):
+    text = f"my address is {house}, {street}, near SBI ATM, 560038 {end}"
+    u = nlu.understand(text, MONDAY)
+    assert (u.line1, u.landmark, u.pincode) == (f"{house}, {street}", "SBI ATM", "560038")
+    assert (u.date, u.slot) == when
+    assert street.split()[0] not in nlu.redact(text, u=u)

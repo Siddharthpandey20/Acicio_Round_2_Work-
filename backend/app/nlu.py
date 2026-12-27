@@ -1263,7 +1263,14 @@ def _drop_preamble(text: str) -> str:
     return " ".join(sentences)
 
 
+_COURTESY = re.compile(
+    r"(?i)[\s,.;!-]+(?:(?:many\s+)?thanks?(?:\s+(?:you|u|a\s+lot))?|thx|ty|ok(?:ay)?|sir|madam|ji|bhai|bhaiya|bro|anna|pls|plz|please|dhanya?v?w?aa?d|shukriya|nandri|धन्यवाद|शुक्रिया|जी|नमस्ते|நன்றி)[\s,.;!]*$"
+)
+
+
 def _clean(value: str) -> str:
+    while (short := _COURTESY.sub("", value)) != value:
+        value = short
     value = re.sub(r"\s*,(?:\s*,)+", ",", value)
     value = re.sub(r"\s+", " ", value).strip(" ,.;:-।!")
     return re.sub(
@@ -1705,8 +1712,11 @@ def understand(
     # Everything below ignores the address text, so "Sunday Market Road" is not a date.
     scan = NUMBER_WRONG.sub(" ", folded)
     for part in (u.line1, u.landmark):
-        if part:
-            scan = scan.replace(fold(part), " ")
+        for piece in (
+            [part, *re.split(r"[,;]\s*", part)] if part else ()
+        ):  # the pincode may stand between them
+            if len(piece) > 2:
+                scan = scan.replace(fold(piece), " ")
     if u.line1 or u.swap:
         scan = re.sub(r"\d+", " ", scan)
 
@@ -1892,6 +1902,7 @@ def redact(text: str, known: list[str] = (), u: Understanding | None = None) -> 
     out = tidy(text)
     out = re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*", "[EMAIL]", out)
     pieces = [p for p in (u.line1, u.landmark) if p] if u else []
+    pieces += [p for whole in pieces for p in re.split(r"[,;]\s*", whole) if len(p) > 2]
     pieces += [k for k in known if k]
     pieces += [w for k in known if k for w in re.split(r"[\s,]+", k) if len(w) > 2 and not w.isdigit()]
     for piece in sorted(set(pieces), key=len, reverse=True):
