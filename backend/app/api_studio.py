@@ -65,8 +65,8 @@ def decide_dispute(awb: str, body: Verdict, name: Desk):
     def decide():
         with lock(awb, wait_s=10):
             case = cases.get(awb)
-            if (case.get("dispute") or {}).get("status") != "open":
-                raise engine.NotAllowed("There is no open dispute on this shipment")
+            if (case.get("dispute") or {}).get("status") not in ("open", "decided"):
+                raise engine.NotAllowed("There is no dispute on this shipment")
             disputes.decide(case, name, body.verdict, body.note)
             cases.save(case)
 

@@ -9,7 +9,7 @@ import logging
 import re
 import secrets
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from . import actions, cases, disputes, lastlook, nlu, reader, rollout, schedule, version
 from .cases import (
@@ -26,7 +26,7 @@ from .cases import (
     RESOLVED,
     WAITING,
 )  # fmt: skip
-from .clock import iso, now_ist, parse_iso, utcnow
+from .clock import IST, iso, now_ist, parse_iso, utcnow
 from .config import log_failure
 from .copy import HAND_TO, LANG_NAMES, PAY, SLOTS, day_label, join_or, say
 from .crypto import fingerprint
@@ -217,6 +217,7 @@ def handle(awb: str, text: str, channel: str = "chat") -> list[dict]:
         case["handoff_at"] = None
         if (case["needs_human"] or {}).get("silent"):
             case["needs_human"] = None  # it was only waiting for this reply
+        case["call_again_at"] = None  # they are here now
         case["unread"] += 1
         cases.event(
             case,
@@ -257,11 +258,7 @@ def handle(awb: str, text: str, channel: str = "chat") -> list[dict]:
             return []
 
         if rollout.mode_for(case) == "paused" and not reading.has("opt_out"):
-            case["needs_human"] = {
-                "reason": "Automation is switched off",
-                "action": "Read the chat and reply",
-                "at": iso(),
-            }
+            _to_desk(case, "Automation is switched off", "Read the chat and reply")
             case["armed"] = False  # nobody asked our question again, so a later yes answers something else
             cases.event(case, "agent", "paused", "Automation paused: the kill switch is on")
             cases.save(case)
@@ -1046,6 +1043,8 @@ def _booked_text(case: dict) -> str:
     booking, lang = case["booking"], case["language"]
     if not booking:
         return say("thanks", lang)
+    if moved := case.get("hub_booking"):
+        return _moved_text(case, moved)
     return say(
         "already_booked",
         lang,
@@ -1054,9 +1053,15 @@ def _booked_text(case: dict) -> str:
     )
 
 
+def _moved_text(case: dict, moved: dict) -> str:
+    lang = case["language"]
+    day = day_label(date.fromisoformat(moved["date"]), lang)
+    return say("hub_moved", lang, day=day, slot=SLOTS[lang][moved["slot"]])
+
+
 def _booked_again(case: dict, wanted: dict) -> list:
     """The customer wants something else after a booking exists. Never send a second re-attempt."""
-    booking, lang = case["booking"], case["language"]
+    booking, lang = case.get("hub_booking") or case["booking"], case["language"]
     if not wanted.get("cancel") and all(booking.get(k) == v for k, v in wanted.items()):
         return [_booked_text(case)]
     if wanted.get("cancel"):
@@ -1075,8 +1080,13 @@ def _booked_again(case: dict, wanted: dict) -> list:
     )
 
 
+def _to_desk(case: dict, reason: str, action: str, **more) -> None:
+    case["needs_human"] = {"reason": reason, "action": action, "at": iso(), **more}
+    case["desk_reasons"] = [*case.get("desk_reasons", []), reason.split(":")[0].split(" (")[0]][-10:]
+
+
 def _escalate(case: dict, reason: str, action: str, key: str = "human", text: str | None = None) -> list[str]:
-    case["needs_human"] = {"reason": reason, "action": action, "at": iso()}
+    _to_desk(case, reason, action, key=key)
     case["unread"] = max(case["unread"], 1)
     cases.event(case, "agent", "escalated", "Handed to the desk", detail=reason)
     return [text or say(key, case["language"])]
@@ -1598,11 +1608,7 @@ def decide_proposal(awb: str, operator: str, proposal_id: str, verdict: str, not
             )
             case["pending"], case["state"] = None, HUMAN if case["takeover"] else WAITING
             todo = "Make the change yourself, then reply" if verdict == "agree" else "Take over and reply"
-            case["needs_human"] = {
-                "reason": f"Recommendation {proposal['status']}: {proposal['change']}",
-                "action": todo,
-                "at": iso(),
-            }
+            _to_desk(case, f"Recommendation {proposal['status']}: {proposal['change']}", todo)
             cases.save(case)
         return case
 
@@ -1817,12 +1823,7 @@ def hand_off_silent(awb: str) -> str | None:
             cases.save(case)
             return None
         why = "Went quiet before finishing" if case["last_customer_at"] else "No reply after one reminder"
-        case["needs_human"] = {
-            "reason": why,
-            "action": "Call customer",
-            "silent": True,
-            "at": iso(),
-        }
+        _to_desk(case, why, "Call customer", silent=True)
         cases.event(case, "agent", "escalated", "Handed to the desk", detail=why)
         cases.save(case)
         return "handed_off"
@@ -1877,7 +1878,10 @@ def _still_owed(case: dict, ask: bool, desk: bool, handled: str) -> dict | None:
     return None
 
 
-def release(awb: str, operator: str, ask: bool = False, desk: bool = False, handled: str = "") -> dict:
+def release(
+    awb: str, operator: str, ask: bool = False, desk: bool = False, handled: str = "", *,
+    note: str = "", outcome: str | None = None, call_again: datetime | None = None, moved_to: dict | None = None,
+) -> dict:  # fmt: skip
     """Give the conversation back. With `ask` the agent repeats its open question now; without it, nothing is
     sent until the customer writes. A request that nobody answered goes back to the desk's queue."""
     with lock(awb):
@@ -1899,16 +1903,32 @@ def release(awb: str, operator: str, ask: bool = False, desk: bool = False, hand
             elif previous == CONFIRMING and not live:
                 previous = WAITING
             case["state"] = previous
+        if moved_to and not case["booking"]:
+            raise NotAllowed("There is no booking on this shipment that the hub could have moved")
         owed = _still_owed(case, ask, desk, handled)
+        case["call_again_at"] = iso(call_again) if call_again and owed else None
+        text = nlu.hide_numbers(note or handled)
+        case["desk_note"] = {"text": text, "by": operator, "at": iso()} if text and owed else None
         case["takeover"], case["needs_human"] = None, owed
         if owed:
-            cases.event(
-                case, "human", "released", f"{operator} returned it to the desk queue", detail=owed["reason"]
-            )
+            title = {"no_answer": "called, no answer", "reached": "spoke to the customer"}.get(outcome or "")
+            title = f"{operator} {title or 'returned it to the desk queue'}"
+            if call_again:
+                title += f". Call again {call_again.astimezone(IST):%-d %b, %H:%M}"
+            cases.event(case, "human", "released", title, detail=text or owed["reason"])
         else:
             case["unread"] = 0
             title = "marked it as handled" if handled else "resumed automation"
             cases.event(case, "human", "released", f"{operator} {title}", detail=nlu.hide_numbers(handled))
+        if moved_to:
+            case["hub_booking"] = {**moved_to, "by": operator, "at": iso()}
+            day = f"{date.fromisoformat(moved_to['date']):%a %-d %b}, {moved_to['slot']}"
+            cases.event(
+                case, "human", "hub_moved", f"Courier run moved with the hub to {day}",
+                detail=f"Noted by {operator}. The TMS still shows its own day, because it takes one booking only",
+            )  # fmt: skip
+            if not cases.opted_out(case):
+                _send_reply(case, _moved_text(case, case["hub_booking"]))
         if case["state"] == CONFIRMING and not ask:
             talked = any(
                 m["sender"] in ("human", "customer") and m["at"] >= since for m in cases.messages(case)
@@ -1961,7 +1981,11 @@ def operator_message(awb: str, operator: str, text: str) -> dict:
             )
         withdraw(case, operator, "An operator wrote to the customer")
         msg = cases.add_message(case, "human", text, by=operator)
-        case["unread"], case["needs_human"] = 0, None
+        case["unread"] = 0
+        if (case["needs_human"] or {}).get(
+            "key"
+        ) != "paid_claim":  # asking for the reference settles nothing yet
+            case["needs_human"] = None
         case["takeover"]["acted"] = True
         case["contacted_at"] = case["contacted_at"] or iso()
         cases.event(case, "human", "operator_message", f"{operator} replied to the customer")

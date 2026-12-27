@@ -332,6 +332,12 @@ T: dict[str, dict[str, str]] = {
         "ta": "எங்கள் சிஸ்டம் இந்த மாற்றத்தை ஏற்கவில்லை, அதனால் இந்த மாற்றம் நடக்கவில்லை. எங்கள் டெலிவரி குழு பார்த்து இங்கே பதிலளிக்கும்.",
     },
     # After an action is already recorded ---------------------------------------------------------
+    "hub_moved": {
+        "en": "Our delivery team has moved your delivery to {day}, {slot}.",
+        "hi": "हमारी डिलीवरी टीम ने आपकी डिलीवरी {day}, {slot} के लिए बदल दी है।",
+        "hinglish": "Hamari delivery team ne aapki delivery {day}, {slot} ke liye badal di hai.",
+        "ta": "எங்கள் டெலிவரி குழு உங்கள் டெலிவரியை {day}, {slot} நேரத்திற்கு மாற்றியுள்ளது.",
+    },
     "already_booked": {
         "en": "Your next delivery attempt is booked for {day}, {slot}. Nothing more is needed from you.",
         "hi": "दोबारा डिलीवरी का समय तय है: {day}, {slot}। आपको और कुछ करने की ज़रूरत नहीं है।",

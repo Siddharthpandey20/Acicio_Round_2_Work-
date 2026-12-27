@@ -1,16 +1,18 @@
 """Operations console API."""
 
 import json
-from datetime import date
+import re
+from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
 
 from . import cases, engine, insight, intelligence, llm, metrics, playbooks, rollout, schedule, voice, worker
 from .auth import require_ops
-from .clock import now_ist
+from .clock import now_ist, utcnow
 from .config import settings
 from .copy import LANGS
 from .store import LockTimeout, lock
@@ -35,6 +37,9 @@ def _row(c: dict) -> dict:
         done=cases.is_done(c),
         waiting_since=cases.waiting_since(c),
         dispute_open=cases.dispute_open(c),
+        desk_note=c.get("desk_note"),
+        call_again_at=c.get("call_again_at"),
+        hub_booking=c.get("hub_booking"),
     )
     return row
 
@@ -132,7 +137,12 @@ def shipments(
     else:
         chosen.sort(key=lambda c: c["attempted_at"] or "", reverse=sort == "failed_newest")
     begin = (page - 1) * per_page
+    # A judge or a caller may ask for a parcel of another list: say where it is instead of "nothing found".
+    other = (
+        (c for c in metrics.scoped("all") if needle == str(c["awb"]).lower()) if needle and not pool else ()
+    )
     return {
+        "elsewhere": [{"awb": c["awb"], "source": c["source"]} for c in other],
         "rows": [_row(c) for c in chosen[begin : begin + per_page]],
         "total": len(chosen),
         "page": page,
@@ -142,6 +152,21 @@ def shipments(
         "brands": sorted({c["brand"] for c in everything}),
         "owners": sorted({c["takeover"]["by"] for c in everything if c["takeover"]}),
     }
+
+
+class Caller(BaseModel):
+    phone: str = Field(min_length=10, max_length=20)
+
+
+@router.post("/shipments/find")
+def find_caller(body: Caller):
+    """A customer rings back and the operator has only their number. It comes in the body, so no log keeps it."""
+    digits = re.sub(r"\D", "", body.phone)[-10:]
+    if len(digits) < 10:
+        raise HTTPException(422, "Enter all ten digits of the number")
+    likely = [c for c in metrics.scoped("all") if c["phone_masked"].endswith(digits[-4:])]
+    same = [c for c in likely if re.sub(r"\D", "", str(cases.private(c).get("phone") or ""))[-10:] == digits]
+    return {"rows": [_row(c) for c in same[:20]]}
 
 
 @router.get("/shipments/{awb}")
@@ -201,11 +226,19 @@ class TakeOver(BaseModel):
     from_: str | None = Field(None, alias="from", max_length=40)
 
 
+class HubRun(BaseModel):
+    date: date
+    slot: Literal["morning", "afternoon", "evening"]
+
+
 class Release(BaseModel):
     ask: bool = False  # repeat the open question to the customer now
     desk: bool = False  # leave it in the desk's queue for a colleague
     handled: bool = False  # nobody has to answer the open request any more; the note says why
     note: str = Field("", max_length=300)
+    outcome: Literal["no_answer", "reached"] | None = None  # of a call the operator made
+    call_again_at: AwareDatetime | None = None  # with `desk`: it comes back to the top at this time
+    moved_to: HubRun | None = None  # with `handled`: the hub moved the booked run
 
 
 class OperatorAction(BaseModel):
@@ -248,7 +281,17 @@ def release(awb: str, body: Release, name: Desk):
     _load(awb)
     if body.handled and len(body.note.strip()) < 3:
         raise HTTPException(422, "Write a short note on how it was handled")
-    _run(engine.release, awb, name, body.ask, body.desk, body.note.strip() if body.handled else "")
+    if body.call_again_at and not (
+        body.desk and utcnow() < body.call_again_at < utcnow() + timedelta(days=4)
+    ):
+        raise HTTPException(422, "Choose a time within the next three days to call again")
+    today = now_ist().date()
+    if body.moved_to and not (body.handled and today <= body.moved_to.date <= today + timedelta(days=14)):
+        raise HTTPException(422, "Choose the day the hub confirmed, within two weeks")
+    moved = body.moved_to and {"date": body.moved_to.date.isoformat(), "slot": body.moved_to.slot}
+    note = body.note.strip()
+    more = {"note": note, "outcome": body.outcome, "call_again": body.call_again_at, "moved_to": moved}
+    _run(partial(engine.release, **more), awb, name, body.ask, body.desk, note if body.handled else "")
     return shipment(awb)
 
 

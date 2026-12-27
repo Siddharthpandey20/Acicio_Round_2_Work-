@@ -228,8 +228,7 @@ def evidence(case: dict, shipment: dict | None) -> list[dict]:
 
 def decide(case: dict, operator: str, verdict: str, text: str) -> None:
     d = case["dispute"]
+    title = "changed the decision on the dispute" if d["status"] == "decided" else "decided the dispute"
     d["status"] = "decided"
     d["decision"] = {"verdict": verdict, "by": operator, "at": iso(), "note": text}
-    cases.event(
-        case, "human", "dispute_decided", f"{operator} decided the dispute", detail=DECISIONS[verdict]
-    )
+    cases.event(case, "human", "dispute_decided", f"{operator} {title}", detail=DECISIONS[verdict])

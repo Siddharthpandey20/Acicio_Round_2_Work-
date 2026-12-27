@@ -148,7 +148,7 @@ def test_evidence_lists_only_what_the_tms_sends(pilot, mock):
     assert items["Shipment history"]["have"] is False and "Photo or doorstep proof" not in items
 
 
-def test_a_person_decides_a_dispute_once_with_a_reason(pilot):
+def test_a_person_decides_a_dispute_with_a_reason_and_can_correct_it(pilot):
     url = f"/api/ops/shipments/{A(1)}/dispute"
     body = {"verdict": "not_established", "note": "No call log from the hub"}
     assert pilot.post(url, json=body).status_code == 409
@@ -156,7 +156,10 @@ def test_a_person_decides_a_dispute_once_with_a_reason(pilot):
     assert pilot.post(url, json={**body, "note": ""}).status_code == 422
     done = pilot.post(url, json=body).json()["dispute"]
     assert done["status"] == "decided" and done["decision"]["by"] == "Fatima"
-    assert pilot.post(url, json=body).status_code == 409
+    again = pilot.post(url, json={"verdict": "courier_supported", "note": "The hub found the log"}).json()
+    assert again["dispute"]["decision"]["verdict"] == "courier_supported"
+    told = [e["title"] for e in again["timeline"] if e["type"] == "dispute_decided"]
+    assert told == ["Fatima decided the dispute", "Fatima changed the decision on the dispute"]
 
 
 def test_dispute_wording_never_blames_anyone(pilot):

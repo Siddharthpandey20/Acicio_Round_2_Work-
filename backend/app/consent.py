@@ -145,6 +145,17 @@ def number_confirmed(folded: str) -> tuple[str, str | None]:
     return f"{folded[: m.start()]} yes {folded[m.end() :]}", m.group(1)
 
 
+# "Yes and call me before coming" is a yes with a wish for the courier. "Yes but call me first" may be a condition.
+_AND_CALL = re.compile(
+    r"(?:\s(?:and|aur|bas|और|बस|but|par|lekin|पर|लेकिन|ஆனா)(?=\s+<come>))?\s+<come>|(?:\s(?:and|aur|और|bas|बस))?\s+<call>"
+)
+_COMING = re.compile(r"com(?:e|ing)|deliver|a+ne|a+o|आने|आओ|vara|varu|வர")
+
+
+def _call(m: re.Match) -> str:
+    return " <come> " if _COMING.search(m[0]) else " <call> "
+
+
 def _without_time(folded: str) -> str:
     """The reply without the day and time it repeats. Whether they are the ones we asked about is checked elsewhere."""
     text = nlu.NO_PROBLEM.sub(" yes ", nlu.respell(folded))
@@ -153,7 +164,7 @@ def _without_time(folded: str) -> str:
         lambda m: " " if m[1] in nlu._DAY_NAMES else m[0],
         text,
     )
-    text = nlu.CALL_FIRST.sub(" ", nlu.ON_TIME.sub(" ", text))
+    text = _AND_CALL.sub(" ", nlu.CALL_FIRST.sub(_call, nlu.ON_TIME.sub(" ", text)))
     for month in nlu.MONTHS:
         text = re.sub(
             rf"(?:\d{{1,2}}(?:st|nd|rd|th)?\s*)?(?:{month.pattern})(?:\s*\d{{1,2}}(?!\d))?", " ", text

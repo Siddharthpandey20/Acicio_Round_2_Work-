@@ -1131,10 +1131,17 @@ _AREA_NUMBER = re.compile(
 )
 
 
+_OWN_HOUSE = re.compile(
+    r"(?:(?<![a-z])(?:house|flat|makan|ghar|plot|door|h\.?\s*no|veedu)|मकान|फ्लैट|फ्लॅट|प्लॉट|घर|வீட்டு|வீடு|கதவு|பிளாட்|ஃப்ளாட்|ஃபிளாட்|மனை)\s*(?:no|number|num|नंबर|नम्बर|நம்பர்|எண்)?\s*[.:#-]?\s*[a-z]?-?\d+[\w/-]*"
+)
+
+
 def merge_line1(old: str, new: str) -> str:
     """Join the parts a customer sends one by one, and let a corrected house number replace only itself."""
     if not old or fold(old) in fold(new):
         return new
+    if HOUSE_START.search(old) and not HOUSE_START.match(new) and _OWN_HOUSE.search(fold(new)) and ADDRESS_WORDS.search(_OWN_HOUSE.sub(" ", fold(new))):  # fmt: skip
+        return new  # "गली 3, मकान 21": a whole new address that opens with its street
     was, now = HOUSE_START.match(old), HOUSE_START.match(new)
     if now and not new[now.end() :].strip(" ,."):  # only a number was sent
         street = old[was.end() :].strip(" ,.") if was else old
@@ -1275,7 +1282,7 @@ def _digits_said(text: str) -> str:
 
 
 LEFT_OVER = re.compile(  # what stays of "the correct address is C/O …" and "My pin is 40005, 22 Rose Street"
-    r"(?i)^(?:(?:my|our|mera|meri|mere|is|its|it's)\b[\s,:-]*(?=\S)|the\s+(?=[cs]/o|\d|flat|house|plot|door|h\.?\s*no)|(?:मेरा|मेरी|मेरे)\s*,\s*)+"
+    r"(?i)^(?:(?:my|our|mera|meri|mere|is|its|it's)\b\s*(?:[,:-]\s*(?=\S)|(?=\d|[cs]/o))|the\s+(?=[cs]/o|\d|flat|house|plot|door|h\.?\s*no)|(?:मेरा|मेरी|मेरे)\s*,\s*)+"
 )
 
 
@@ -1610,6 +1617,7 @@ KEEP_CASH = rx(
     r"(?:ஆன்லைன்|யுபிஐ)\S*\s+(?:\S+\s+)?(?:வேண்டாம்|வேணாம்|முடியாது|இல்லை)",
 )  # fmt: skip
 PAID_CLAIM = rx(
+    r"(?:utr|upi\s+ref\w*|ref(?:erence)?\s+(?:no|number|id)|transaction\s+(?:no|number|id)|txn\s*(?:no|id)?|यूटीआर|ट्रांजैक्शन\s+(?:आईडी|नंबर)|யூடிஆர்)\s*(?:is|hai|no|number|:|-|है)*\s*[a-z]{0,6}\d{6,}",
     r"(?:already|have|i)\s+(?:\w+\s+)?paid", "payment done", "payment ho gaya", r"(?:payment|pay)\s+kar\s+diya(?!\s+ja)", "paisa de diya", "paid already",
     r"(?:paise|paisa|payment|paymnt|pay)\s+(?:(?:pehle|pahle|already|online|kal|toh?|bhi|hi)\s+)*(?:de|kar|kr|bhej)\s+(?:diy[ae]|chuk\w+)(?!\s+(?:jaye|jaaye))",
     r"(?:पैसे|पैसा|पेमेंट|भुगतान)\s+(?:(?:पहले|ही|ऑनलाइन|तो|भी)\s+)*(?:दे|कर|भेज)\s+(?:दि\S+|चुक\S+)", r"(?:பணம்|பேமெண்ட்|பேமென்ட்)\s+(?:(?!ரெடி|தயா)\S+\s+)?(?:கட்டி|செலுத்தி|குடுத்து|கொடுத்து|அனுப்பி|பண்ணி)(?:ட்டேன்|விட்டேன்|யாச்சு|டுச்சு|யாச்சி)",
@@ -1629,7 +1637,7 @@ CALL_FIRST = rx(
     r"(?:வரும்போது|வரப்ப|வர்றப்ப|வரும்\s+முன்\S*|varumbodhu|varrappo|varapo)\s+(?:ஒரு\s+)?(?:கால்|போன்|ஃபோன்|பெல்|call|phone|bell)\s+(?:\S+\s+)?(?:சொல்\S*|பண்\S*|அடி\S*|sol\w*|pann?\w*|adi\w*)",
     r"(?:please\s+|pls\s+)?(?:call|phone|ring)\s+(?:me\s+)?(?:once\s+)?(?:before|when|on arrival|on reaching|once|while)(?:\s+(?:you\s+)?(?:com\w*|arriv\w*|reach\w*|deliver\w*|are here))?",
     r"(?:call|phone)\s+kar\w*\s+(?:na\s+)?(?:pehle|pahle)(?:\s+na)?", r"(?:aane|ane)\s+se\s+pehle\s+(?:call|phone)(?:\s+(?:kar\w*|kijiye|dena))*", r"(?:pehle|pahle)\s+(?:call|phone)\s+kar\w*",
-    r"आने\s+से\s+पहले\s+(?:कॉल|फोन)(?:\s+कर\S*)*", r"வரும்?\s*முன்\S*\s+(?:கால்|போன்)\s*\S*",
+    r"आने\s+से\s+पहले\s+(?:कॉल|फोन)(?:\s+कर\S*)*", r"(?:வரும்?|வர்றதுக்கு|வரதுக்கு)\s*முன்\S*\s+(?:கால்|போன்)\s*\S*",
 )  # fmt: skip
 HUMAN = rx(
     "human", "agent", "representative", "customer care", "customer support", "real person", "call me", "talk to (?:someone|a person|your|the)", "speak to", "speak with", "supervisor", "manager",

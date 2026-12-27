@@ -1,8 +1,10 @@
 """The desk's own rules: who has a case, what is still owed to the customer, and one status for every count."""
 
+from datetime import timedelta
+
 import pytest
 
-from app import cases, engine, rollout
+from app import cases, clock, engine, rollout
 from tests.conftest import sign_in
 
 A = "DLVTEST{:06d}".format
@@ -277,3 +279,131 @@ def test_every_page_can_tell_that_the_agent_is_stopped(desk):
     rollout.change("Karan", "Wrong booking", None, True)
     stopped = desk.get("/api/ops/overview").json()["stopped"]
     assert (stopped["by"], stopped["note"]) == ("Karan", "Wrong booking") and stopped["at"]
+
+
+# Calls, the hub, and money ------------------------------------------------------------------------------------
+
+
+def take(desk, n=1):
+    assert desk.post(OPS + A(n) + "/takeover").status_code == 200
+
+
+def later(**delta):
+    return (clock.utcnow() + timedelta(**delta)).isoformat()
+
+
+def test_an_unanswered_call_comes_back_at_the_time_the_operator_chose(desk):
+    ask_for_a_person()
+    take(desk)
+    body = {
+        "desk": True,
+        "outcome": "no_answer",
+        "call_again_at": later(hours=2),
+        "note": "Rang out, 98765 43210",
+    }
+    row = desk.post(OPS + A(1) + "/release", json=body).json()
+    assert (
+        row["status"] == "desk"
+        and row["next_action"].startswith("Call again")
+        and row["priority"]["score"] == 1
+    )
+    assert row["desk_note"]["by"] == "Fatima" and "98765" not in row["desk_note"]["text"]
+    case = cases.get(A(1))
+    case["call_again_at"] = later(minutes=-1)
+    assert cases.priority(case)["score"] >= 40  # its time has come
+
+
+def test_a_customer_who_writes_ends_the_wait_for_the_call(desk):
+    ask_for_a_person()
+    take(desk)
+    desk.post(OPS + A(1) + "/release", json={"desk": True, "call_again_at": later(hours=2)})
+    engine.handle(A(1), "I am free now, call me")
+    assert cases.get(A(1))["call_again_at"] is None
+
+
+@pytest.mark.parametrize("body", [{"call_again_at": "x"}, {"desk": True, "days": 5}, {"days": 1}])
+def test_a_call_can_only_be_planned_for_the_next_days_and_from_the_desk(desk, body):
+    ask_for_a_person()
+    take(desk)
+    if days := body.pop("days", 0):
+        body["call_again_at"] = later(days=days)
+    assert desk.post(OPS + A(1) + "/release", json=body).status_code == 422
+
+
+def test_a_run_moved_with_the_hub_is_what_the_customer_hears_from_then_on(desk, mock):
+    engine.handle(A(1), "tomorrow evening")
+    engine.handle(A(1), "yes")
+    engine.handle(A(1), "can you come on wednesday morning instead?")
+    take(desk)
+    move = {"handled": True, "note": "Told the hub", "moved_to": {"date": "2026-12-16", "slot": "morning"}}
+    row = desk.post(OPS + A(1) + "/release", json=move).json()
+    assert row["hub_booking"]["date"] == "2026-12-16" and row["booking"]["date"] == "2026-12-15"
+    assert "Wednesday, 16 Dec, morning" in row["messages"][-1]["text"]
+    said = engine.handle(A(1), "when is my delivery coming?")[-1]["text"]
+    assert "Wednesday, 16 Dec, morning" in said and "15 Dec" not in said
+    assert (
+        sum(m == "POST" and p.endswith("/reattempt") for m, p, _ in mock.requests) == 1
+    )  # never a second booking
+
+
+def test_only_a_booked_run_can_be_moved(desk):
+    ask_for_a_person()
+    take(desk)
+    move = {"handled": True, "note": "Told the hub", "moved_to": {"date": "2026-12-16", "slot": "morning"}}
+    assert desk.post(OPS + A(1) + "/release", json=move).status_code == 409
+    assert cases.get(A(1))["takeover"] and cases.get(A(1)).get("hub_booking") is None
+
+
+def test_the_payment_reference_we_asked_for_reaches_the_desk(desk):
+    engine.handle(A(4), "I already paid by UPI yesterday")
+    take(desk, 4)
+    desk.post(OPS + A(4) + "/messages", json={"text": "Please send the UPI reference number"})
+    row = desk.post(OPS + A(4) + "/release", json={}).json()
+    assert row["status"] == "desk"
+    engine.handle(A(4), "UTR 412345678901")
+    row = desk.get(OPS + A(4)).json()
+    assert row["status"] == "desk" and row["needs_human"]["action"] == "Check payment" and row["unread"]
+
+
+@pytest.mark.parametrize(
+    ("text", "sent"),
+    [
+        ("We will give you a refund of 200 rupees", False),
+        ("Take it tomorrow and get 10% off", False),
+        ("I will make delivery free for you", False),
+        ("आपको छूट मिल जाएगी", False),
+        ("தள்ளுபடி தருகிறோம்", False),
+        ("I cannot offer a discount, sorry. Shall we come tomorrow?", True),
+        ("Refund nahi mil sakta, kal aa jayein?", True),
+        ("The rider will come tomorrow evening", True),
+    ],
+)
+def test_an_operator_cannot_promise_money_either(desk, text, sent):
+    take(desk)
+    res = desk.post(OPS + A(1) + "/messages", json={"text": text})
+    assert res.status_code == (200 if sent else 409)
+    assert (cases.messages(cases.get(A(1)))[-1]["text"] == text) == sent
+
+
+def test_a_caller_is_found_by_their_number_in_any_spelling(desk):
+    phone = cases.private(cases.get(A(1)))["phone"]
+    digits = "".join(c for c in phone if c.isdigit())[-10:]
+    for typed in (digits, f"+91 {digits[:5]} {digits[5:]}", f"0{digits}"):
+        rows = desk.post("/api/ops/shipments/find", json={"phone": typed}).json()["rows"]
+        assert A(1) in [r["awb"] for r in rows]
+    assert desk.post("/api/ops/shipments/find", json={"phone": "1234567890"}).json()["rows"] == []
+
+
+def test_a_parcel_of_another_list_is_named_instead_of_nothing_found(desk, mock):
+    awb = "DLVEVAL000001"
+    engine.ingest({**next(iter(mock.ndrs.values())), "awb": awb}, "judge-key", "eval")
+    kept = next(c["awb"] for c in cases.all_cases() if c["source"] == "eval")
+    found = desk.get("/api/ops/shipments", params={"q": kept}).json()
+    assert found["rows"] == [] and found["elsewhere"] == [{"awb": kept, "source": "eval"}]
+
+
+def test_finished_cases_still_count_in_why_the_desk_was_needed(desk):
+    ask_for_a_person()
+    take(desk)
+    desk.post(OPS + A(1) + "/release", json={"handled": True, "note": "Spoke to them"})
+    assert desk.get("/api/ops/overview").json()["desk_reasons"][0]["count"] == 1

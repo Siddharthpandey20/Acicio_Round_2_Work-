@@ -118,6 +118,7 @@ def overview(scope: str = "pilot") -> dict:
         "rescued_rate": _rate(sum(map(is_delivered, contacted)), len(contacted))
         if any(map(has_result, booked))
         else None,
+        "booked_rate": _rate(len(booked), len(contacted)),
         "since": min((c["created_at"] for c in rows), default=None),
         "delivery_known": sum(map(has_result, booked)),
         "rto_confirmed": len(rto),
@@ -125,6 +126,11 @@ def overview(scope: str = "pilot") -> dict:
             _minutes(c["contacted_at"], c["resolved_at"]) for c in rows if c["outcomes"]
         ),
         "median_first_contact_min": _median(_minutes(c["created_at"], c["contacted_at"]) for c in rows),
+        # The same two from the courier's failed attempt, which is the wait the customer feels.
+        "backlog_first_contact_min": _median(_minutes(c["attempted_at"], c["contacted_at"]) for c in rows),
+        "backlog_resolve_min": _median(
+            _minutes(c["attempted_at"], c["resolved_at"]) for c in rows if c["outcomes"]
+        ),
         "contacted_in_30_min": _rate(
             sum((_minutes(c["created_at"], c["contacted_at"]) or 0) <= 30 for c in contacted), len(contacted)
         ),
@@ -141,7 +147,7 @@ def overview(scope: str = "pilot") -> dict:
         "desk_reasons": [
             {"key": k, "count": n}
             for k, n in Counter(
-                c["needs_human"]["reason"].split(":")[0].split(" (")[0] for c in rows if c["needs_human"]
+                reason for c in rows for reason in set(c.get("desk_reasons") or _open_reason(c))
             ).most_common(6)
         ],
         "replayed": sum(c["source"] == "replay" for c in rows),
@@ -166,6 +172,11 @@ def overview(scope: str = "pilot") -> dict:
         },
         "ndr_by_day": _by_day(rows),
     }
+
+
+def _open_reason(case: dict) -> list[str]:
+    """For a shipment handed over before we kept a list."""
+    return [case["needs_human"]["reason"].split(":")[0].split(" (")[0]] if case["needs_human"] else []
 
 
 def _by_day(rows: list[dict]) -> list[dict]:
