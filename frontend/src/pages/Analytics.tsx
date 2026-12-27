@@ -11,8 +11,8 @@ function Steps({ d }: { d: Overview }) {
   const steps = [
     { from: 'Failed', to: 'Contacted', n: d.contacted, of: d.total },
     { from: 'Contacted', to: 'Replied', n: d.replied, of: d.contacted, mark: 35, markLabel: 'Phone calls reached 35% (client figure)' },
-    { from: 'Replied', to: 'Resolved', n: d.fixed, of: d.replied },
-    { from: 'Resolved', to: 'Slot booked', n: d.reattempts_booked, of: d.fixed },
+    { from: 'Replied', to: 'Change accepted', n: d.accepted, of: d.replied },
+    { from: 'Change accepted', to: 'Slot booked', n: d.reattempts_booked, of: d.accepted },
     { from: 'Slot booked', to: 'Delivered', n: d.delivered, of: d.reattempts_booked },
   ]
   return (
@@ -90,14 +90,15 @@ export default function Analytics() {
           <div className="space-y-5">
             <Against label="Failure read to first message" value={d.median_first_contact_min} shown={minutes(d.median_first_contact_min)} target={30} targetLabel="Target 30 min" note={d.contacted_in_30_min !== null && `${d.contacted_in_30_min}% within 30 min`} />
             <Against label="First message to first reply" value={d.median_first_reply_min} shown={minutes(d.median_first_reply_min)} max={120} note={`${num(d.replied)} replies`} />
-            <Against label="First message to resolution" value={d.median_resolve_min} shown={minutes(d.median_resolve_min)} target={120} targetLabel="Target 2 h" note={`${num(d.fixed)} resolved`} />
+            <Against label="First message to change" value={d.median_resolve_min} shown={minutes(d.median_resolve_min)} target={120} targetLabel="Target 2 h" note={`${num(d.accepted)} accepted`} />
           </div>
         </Panel>
         <Panel title="Cost" note={<Tag>Estimate</Tag>} action={<Hint left>Messages at an assumed price per business message, plus model tokens at the configured price. It covers every message, also to people who never replied.</Hint>}>
-          <Against label="Per resolved shipment" value={c.per_fix_inr} shown={c.per_fix_inr === null ? 'None yet' : inr(c.per_fix_inr)} target={c.target_inr} targetLabel={`Limit ${inr(c.target_inr)}`} note="All messages and model use" />
+          <Against label="Per accepted change" value={c.per_fix_inr} shown={c.per_fix_inr === null ? 'None yet' : inr(c.per_fix_inr)} target={c.target_inr} targetLabel={`Limit ${inr(c.target_inr)}`} note="Messages and model only, no desk time" />
           <dl className="divide-line border-line mt-4 divide-y border-t text-sm">
             {parts.map((p) => <div key={p.key} className="flex justify-between gap-3 py-2"><dt>{p.label}</dt><dd className="text-ink font-medium">{inr(p.inr)}</dd></div>)}
-            <div className="flex justify-between gap-3 py-2"><dt className="flex items-center gap-1.5">Return cost on resolved parcels <Hint up>Not a saving. It is avoided only if the parcels are delivered.</Hint></dt><dd className="text-ink font-medium whitespace-nowrap">{inr(c.at_stake_inr[0])} to {inr(c.at_stake_inr[1])}</dd></div>
+            <div className="flex justify-between gap-3 py-2"><dt>Per delivered parcel</dt><dd className="text-ink text-right font-medium">{d.delivered ? inr(c.total_inr / d.delivered) : 'Not known, the TMS has reported no delivery'}</dd></div>
+            <div className="flex justify-between gap-3 py-2"><dt className="flex items-center gap-1.5">Return cost if all {num(d.fixed)} resolved had come back <Hint up>Not a saving. It is avoided only if the parcels are delivered.</Hint></dt><dd className="text-ink font-medium whitespace-nowrap">{inr(c.at_stake_inr[0])} to {inr(c.at_stake_inr[1])}</dd></div>
             <div className="flex justify-between gap-3 py-2"><dt>Confirmed returns, {num(d.rto_confirmed)}</dt><dd className="text-ink font-medium whitespace-nowrap">{inr(c.rto_exposure_inr[0])} to {inr(c.rto_exposure_inr[1])}</dd></div>
           </dl>
         </Panel>
