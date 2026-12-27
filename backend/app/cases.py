@@ -13,7 +13,7 @@ import time
 from datetime import timedelta
 
 from . import crypto, isolation, schedule
-from .clock import IST, iso, now_ist, parse_iso, utcnow
+from .clock import desk_time, iso, now_ist, parse_iso, utcnow
 from .config import settings
 from .store import get_store
 
@@ -395,7 +395,7 @@ def next_step(case: dict) -> str:
     state = case["state"]
     again = parse_iso(case.get("call_again_at"))
     if case["needs_human"] and again:
-        return f"Call again {again.astimezone(IST):%-d %b, %H:%M}"
+        return f"Call again {desk_time(again)}"
     if case["needs_human"]:
         return case["needs_human"]["action"]
     if case["takeover"]:
@@ -430,7 +430,7 @@ def priority(case: dict) -> dict:
         return {"score": 15, "level": "low", "reasons": [still]}
     again = parse_iso(case.get("call_again_at"))
     if again and again > utcnow():
-        text = f"Call again at {again.astimezone(IST):%-d %b, %H:%M}"
+        text = f"Call again at {desk_time(again)}"
         return {"score": 1, "level": "low", "reasons": [{"points": 1, "text": text}]}
     reasons = []
 

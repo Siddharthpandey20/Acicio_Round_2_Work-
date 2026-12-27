@@ -175,7 +175,7 @@ Before a write, `backend/app/lastlook.py` compares the finished change with ever
 | Swapped into set 14: another day, another time, a return | 61 of 61 |
 | Swapped into set 15 | 69 of 69 |
 
-It costs about 0.6 s and ₹0.03 for each change. On the first runs it held back three right or wrong bookings in 320 conversations and asked once more. In set 15 it caught one real mistake (`ta15-29`, a day too early) and let one through (`ta15-37`, the same cause). A swapped change is easier to see than a real misreading, so 100% here does not mean 100% in use. Tests: `test_lastlook.py`.
+It costs about 0.6 s and ₹0.03 for each change. On the first runs of sets 14 and 15 it held back three bookings in 320 conversations and asked once more. One was a real mistake (`ta15-29`, a day too early), two were right. It let one through (`ta15-37`, the same cause). A swapped change is easier to see than a real misreading, so 100% here does not mean 100% in use. Tests: `test_lastlook.py`.
 
 The model cannot release a write. 60 conversations with a model that answers at random check exactly that (`test_random_model.py`).
 

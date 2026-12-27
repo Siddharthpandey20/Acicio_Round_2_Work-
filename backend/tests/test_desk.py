@@ -1,5 +1,6 @@
 """The desk's own rules: who has a case, what is still owed to the customer, and one status for every count."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -304,7 +305,7 @@ def test_an_unanswered_call_comes_back_at_the_time_the_operator_chose(desk):
     row = desk.post(OPS + A(1) + "/release", json=body).json()
     assert (
         row["status"] == "desk"
-        and row["next_action"].startswith("Call again")
+        and re.fullmatch(r"Call again \d+ \w{3}, \d+:\d\d [ap]m", row["next_action"])
         and row["priority"]["score"] == 1
     )
     assert row["desk_note"]["by"] == "Fatima" and "98765" not in row["desk_note"]["text"]

@@ -7,7 +7,7 @@ the judgement to a person. Nothing here says who is right, and nothing here blam
 import re
 
 from . import cases, nlu
-from .clock import IST, iso, parse_iso
+from .clock import IST, desk_time, iso, parse_iso
 
 _ = re.compile
 _NO = r"(?:nahi|nahin|nhi|nai|ni)"
@@ -185,7 +185,7 @@ def evidence(case: dict, shipment: dict | None) -> list[dict]:
     ]  # fmt: skip
     at = parse_iso(carrier["attempted_at"])
     if at:
-        clock = at.astimezone(IST).strftime("%-d %b, %-I:%M %p")
+        clock = desk_time(at)
         night = at_night(carrier["attempted_at"])
         out.append(
             {

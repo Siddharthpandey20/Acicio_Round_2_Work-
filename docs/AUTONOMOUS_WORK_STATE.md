@@ -46,7 +46,7 @@ Right / wrong / missed. "Sealed" means committed unopened and played once.
 | 13 (240), sealed | Live release `ac297c8` and new build with the last look | 207 / 3 / 30 | 207 / 2 / 31 |
 | 14 (160), sealed | same | 137 / 3 / 20 | 139 / 1 / 20 |
 | 15 (160), sealed | same | 139 / 4 / 17 | 141 / 1 / 18 |
-| 138 + 146 wrong changes put in on purpose | Last look with the real model | none were checked | all stopped, 77 of them known from earlier |
+| 130 wrong changes swapped into sets 14 and 15, 77 made by older versions | Last look with the real model | no such check before | all 207 stopped. Three of the 77 had been used to improve it |
 | AWS, 120 requests | 60 at once, then 25 at once | 25 refused | none refused |
 
 All fifteen sets are opened now. The next honest number needs a new one.

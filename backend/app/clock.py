@@ -33,3 +33,9 @@ def parse_iso(value: str | None) -> datetime | None:
     except ValueError:
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def desk_time(at: datetime) -> str:
+    """ "15 Dec, 5:17 pm": day and time as the desk screens write them."""
+    local = at.astimezone(IST)
+    return f"{local:%-d %b, %-I:%M} " + f"{local:%p}".lower()

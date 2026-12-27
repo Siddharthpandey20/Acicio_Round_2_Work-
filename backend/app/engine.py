@@ -26,7 +26,7 @@ from .cases import (
     RESOLVED,
     WAITING,
 )  # fmt: skip
-from .clock import IST, iso, now_ist, parse_iso, utcnow
+from .clock import desk_time, iso, now_ist, parse_iso, utcnow
 from .config import log_failure
 from .copy import HAND_TO, LANG_NAMES, PAY, SLOTS, day_label, join_or, say
 from .crypto import fingerprint
@@ -1927,7 +1927,7 @@ def release(
             title = {"no_answer": "called, no answer", "reached": "spoke to the customer"}.get(outcome or "")
             title = f"{operator} {title or 'returned it to the desk queue'}"
             if call_again:
-                title += f". Call again {call_again.astimezone(IST):%-d %b, %H:%M}"
+                title += f". Call again {desk_time(call_again)}"
             cases.event(case, "human", "released", title, detail=text or owed["reason"])
         else:
             case["unread"] = 0
