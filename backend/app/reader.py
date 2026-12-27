@@ -83,7 +83,8 @@ def agree(
     if day and not today <= day <= today + timedelta(days=60):
         day = None
     slot = model.slot if model.slot != "none" and _TIMEISH.search(folded) else None
-    language = rules.language or model.language
+    # "tmrw mrng" belongs to no language in particular, so it should not switch the conversation to another one.
+    language = rules.language or (model.language if len(folded.split()) > 3 else None)
     out = replace(rules, intents=list(rules.intents), language=language, source="both")
 
     if asked and (rules.has("yes") or (asked.get("rto") and rules.has(*GIVES_UP))):
@@ -95,6 +96,10 @@ def agree(
         else:
             # Naming the same time again, or saying they want it, is agreement.
             against = (said & (DOUBT | GIVES_UP)) - KEEPS | ({"reattempt"} if new_time else set())
+        if rules.agrees:
+            against -= {
+                "change_address"
+            }  # "yes, now it is correct": the whole reply agrees and names nothing to change
         if not against or sure < 0.7:
             out.note = (
                 "Rules and the model agree."
@@ -153,7 +158,9 @@ def agree(
         many_days, many_times = nlu.several(folded, today)
         if day and day.isoformat() != rules.date and (many_days or not rules.date):
             if rules.date:
-                out.note = "Several days were named. The model told them apart, and the customer confirms the date."
+                out.note = (
+                    "Several days were named. The model told them apart, and the customer confirms the date."
+                )
             out.date = day.isoformat()
         if slot and slot != rules.slot and (many_times or not rules.slot):
             out.slot = slot

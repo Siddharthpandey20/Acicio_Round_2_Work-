@@ -571,7 +571,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             and allowed["reattempt"]
         ):
             kept = {k: v for k, v in pending.items() if k != "reattempt"}
-            case["pending"] = {**kept, "reattempt": {"date": u.date}} if u.date else kept or None
+            time = (
+                {"slot": want["slot"]} if u.other_day and want.get("slot") else {}
+            )  # "I meant Wednesday, not tomorrow"
+            case["pending"] = {**kept, "reattempt": {"date": u.date, **time}} if u.date else kept or None
             if u.date:
                 return _advance(case)
             return _ask(case, COLLECTING_SLOT, say("ask_when", lang, days=_days(lang)))
@@ -592,7 +595,7 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
             "amount",
             "change_address",
             "exchange",
-        ) and not (u.has("wants") and pending.get("rto"))
+        ) and not (u.has("wants") and pending.get("rto") and not u.agrees_return)
         if pending.get("rto"):
             if clear and u.no_first and u.has("refuse"):
                 # "No, don't" may mean "do not send it back". A return cannot be undone, so never guess.
@@ -686,6 +689,10 @@ def _decide(case: dict, u: nlu.Understanding) -> list:
         return _ask(case, COLLECTING_ADDRESS, say("ask_address", lang))
     if u.has("promise"):
         cases.event(case, "agent", "guardrail", "No discount or refund offered", ok=True)
+        if (
+            confirming and pending.get("rto") and not u.has("wants")
+        ):  # "yes, but how many days for the refund?"
+            return [say("no_offer", lang) + "\n\n" + _question(case).strip()]
         return [say("no_promise", lang)]
     if u.has("abuse"):
         case["state"], case["pending"] = CLOSED, None
@@ -1201,6 +1208,10 @@ def _propose(case: dict, mode: str) -> list[str]:
 def _agrees(pending: dict, u: nlu.Understanding) -> bool:
     """A plain yes to the question that was asked. A summary with a slot in it may be answered like a booking."""
     asked = "slot" if pending.get("reattempt") else "address" if pending.get("address") else "prepaid"
+    if u.confirms_number:
+        line = str(cases.unseal(pending.get("address")).get("line1", "")) if pending.get("address") else ""
+        if u.confirms_number not in nlu.fold(line):
+            return False
     return asked in u.agrees
 
 

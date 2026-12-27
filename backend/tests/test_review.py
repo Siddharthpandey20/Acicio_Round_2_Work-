@@ -509,3 +509,56 @@ def test_only_a_delivered_parcel_counts_as_rescued(status, yes):
 def test_a_closed_ndr_is_not_a_delivery_result(status, known):
     """Counting "closed" as a result showed a rescue rate of 0% where nothing was known."""
     assert metrics.has_result({"tms_status": status}) is known
+
+
+# Found by set 4. Each line is a kind of sentence, not the sentence of the set --------------------------
+
+
+@pytest.mark.parametrize(
+    "text,when",
+    [
+        ("exam on 15th, viva on 16th, the day after that is ok, morning", ("2026-12-17", "morning")),
+        ("mom reaches back on 16th night, so send it 17th before lunch", ("2026-12-17", "morning")),
+        ("today evening... no tomorrow... ok leave it, make it wednesday morning", ("2026-12-16", "morning")),
+        ("day aftr tomorrow btwn 1 and 3", ("2026-12-16", "afternoon")),
+        ("not tuesday, on tuesday the house is locked, thursday evening", ("2026-12-17", "evening")),
+        ("bhai 17 ko subah aa raha hai, usi din shaam ko bhejna", ("2026-12-17", "evening")),
+        ("बुध या गुरु... गुरु ही ठीक है, दोपहर में", ("2026-12-17", "afternoon")),
+        ("சம்பளம் 15 தான் வரும், அதுக்கு மறுநாள் காலைல வாங்க", ("2026-12-16", "morning")),
+    ],
+)
+def test_the_day_asked_for_is_told_apart_from_the_other_days_in_the_message(text, when):
+    u = understand(text, MON)
+    assert (u.date, u.slot) == when
+
+
+@pytest.mark.parametrize(
+    "text,number,gone",
+    [
+        ("house no 61, no sorry 16, Lake Road, near SBI, 600017", "16", "61"),
+        ("flat 305.. nahi nahi 503, Rose Apartment, MG Road, 400086", "503", "305"),
+        ("it should be C-1105 not C-1501, Prestige Towers, Varthur Road, 560087", "C-1105", "1501"),
+    ],
+)
+def test_a_corrected_house_number_replaces_the_first_one(text, number, gone):
+    line = understand(text, MON, "address").line1
+    assert number in line and gone not in line
+
+
+def test_a_yes_that_names_a_number_only_counts_if_it_is_the_one_shown(talk, mock):
+    _, out = talk(2, "flat 41, Lake Road, near SBI, 110005", "yes 14 is right", "yes 41 is right")
+    assert "Is this correct" in out[2][-1]  # asked again, nothing written
+    assert "41" in ship(mock, 2)["address"]["line1"]
+
+
+def test_a_question_about_the_refund_keeps_the_return_question_open(talk, mock):
+    _, out = talk(
+        5, "I want to return it", "yes but how many days for the refund?", "ok fine go ahead and return it"
+    )
+    assert "refunds" in out[2][-1] and "Shall I go ahead" in out[2][-1]
+    assert ship(mock, 5)["status"] != "NDR"
+
+
+def test_stop_as_the_last_sentence_is_a_stop():
+    assert understand("rehne do yaar, itne msg. STOP", MON).intents == ["opt_out"]
+    assert understand("the house is near Shivaji Nagar bus stop", MON).intents != ["opt_out"]
