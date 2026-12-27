@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Check, CircleHelp, FileText, OctagonX, Play, RefreshCw, TriangleAlert, Undo2, X } from 'lucide-react'
+import { ArrowRight, Check, CircleHelp, FileText, OctagonX, PhoneCall, Play, RefreshCw, TriangleAlert, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
 import { Bar } from '../charts'
 import { dateTime, num, since } from '../labels'
-import { MODE, type CheckStatus, type Checks, type Gate, type Mode, type Readiness, type Rollout, type Studio as Data } from '../studio'
+import { MODE, type CheckStatus, type Checks, type Gate, type Mode, type PhoneLine, type Readiness, type Rollout, type Studio as Data } from '../studio'
 import { Button, Dialog, Failed, Hint, More, PageHead, Panel, Skeleton, Status, Tag, buttonClass, cx, useToast } from '../ui'
 
 const ICON: Record<CheckStatus, { icon: typeof Check; tone: string; box: string; label: string }> = {
@@ -24,6 +24,18 @@ export const Coverage = ({ c }: { c: Checks }) => c.coverage.length > 0 && (
   <ul className="grid gap-x-8 md:grid-cols-2">{c.coverage.map((f) => (
     <li key={f.field} title={`Used for: ${f.used}`} className="border-line grid grid-cols-[minmax(0,1fr)_5rem_3.75rem] items-center gap-3 border-b py-2 text-sm"><span className="min-w-0"><span className="text-ink block truncate">{f.label}{!f.required && <span className="text-muted"> optional</span>}</span><span className="text-muted block truncate font-mono text-xs">{f.field}</span></span><Bar value={f.have} max={f.of} tone={f.have === f.of ? 'ok' : f.required ? 'bad' : 'warn'} /><span className="text-right">{f.have}/{f.of}</span></li>
   ))}</ul>
+)
+
+/** The phone line as the server reports it now. It is configuration, so it needs no check to be shown. */
+const Phone = ({ v }: { v: PhoneLine }) => (
+  <div className="border-line mt-4 flex items-start gap-3 border-t pt-4">
+    <span className={cx('grid size-7 shrink-0 place-items-center rounded-md', v.connected ? 'bg-ok-soft text-ok' : 'bg-canvas-2 text-muted')}><PhoneCall size={15} aria-hidden="true" /></span>
+    <div className="min-w-0 flex-1">
+      <p className="flex flex-wrap items-center justify-between gap-x-3"><span className="text-ink font-medium">Phone line</span><Status tone={v.connected ? 'ok' : 'neutral'}>{v.connected ? 'Provider connected' : 'Not connected'}</Status></p>
+      <p className="text-muted text-sm">{v.connected ? `One call after an unanswered reminder, ${v.hours[0]}:00 to ${v.hours[1]}:00, at most ${num(v.daily_limit)} a day. ${num(v.numbers_allowed)} approved ${v.numbers_allowed === 1 ? 'number' : 'numbers'}.` : 'Calls are rehearsed in the browser until a provider account is added.'}</p>
+      <p className="text-muted text-sm">{num(v.phone_calls)} phone {v.phone_calls === 1 ? 'call' : 'calls'} placed, {num(v.browser_calls)} browser {v.browser_calls === 1 ? 'rehearsal' : 'rehearsals'}</p>
+    </div>
+  </div>
 )
 
 const ORDER: Mode[] = ['shadow', 'assisted', 'automated']
@@ -138,6 +150,7 @@ export default function Studio() {
               {c.coverage.length > 0 && <More className="border-line mt-4 border-t pt-3" label={`Field mapping, ${c.coverage.filter((f) => f.have === f.of).length} of ${c.coverage.length} fields always filled`}><Coverage c={c} /></More>}
             </>
           ) : <p className="text-muted py-6 text-center">Reads two pages of the feed, one shipment and one pincode. No shipment is changed.</p>}
+          <Phone v={d.voice} />
         </Panel>
         <Panel title="Rollback" note={d.history.length ? `${d.history.length} ${d.history.length === 1 ? 'change' : 'changes'}` : undefined}>
           {!d.history.length ? <p className="text-muted text-sm">No change yet, nothing to roll back</p> : (

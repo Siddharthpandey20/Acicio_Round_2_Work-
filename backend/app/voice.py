@@ -32,6 +32,7 @@ log = logging.getLogger("rescue.voice")
 
 FIRST_HOUR, LAST_HOUR = 10, 19  # IST, for the client's legal team to confirm
 MAX_TURNS, MAX_SILENCES = 12, 2
+ONE_CALL = "One call is all a customer gets for one failed delivery"
 TMS_DEADLINE_S = 11  # the phone provider hangs up on an answer that takes 15 seconds
 ENDED = {"completed", "no_answer", "declined", "failed", "machine", "unknown"}
 # Roman Hindi is read out by a Hindi voice, and Hindi speech is written down in Devanagari.
@@ -215,13 +216,22 @@ def set_http_client(client: httpx.Client | None) -> None:
     _client = client
 
 
+def cannot_rehearse(case: dict) -> str | None:
+    """Why the page may not ring this demo customer, or None. The reminder is not a reason: it goes out first."""
+    if case["source"] != "demo":
+        return "Only a demo parcel can be called in the browser"
+    if get_store().get("CALLED", case["ndr_id"]):
+        return ONE_CALL
+    return _nothing_to_say({**case, "reminder_sent_at": case["reminder_sent_at"] or iso()})
+
+
 def rehearse(case: dict) -> dict:
     """A demo customer who stays silent: the reminder goes out, nobody answers, and the page rings."""
     awb = case["awb"]
     with lock(awb):
         case = cases.get(awb)
-        if case["source"] != "demo":
-            raise engine.NotAllowed("Only a demo parcel can be called in the browser")
+        if why := cannot_rehearse(case):
+            raise engine.NotAllowed(why)  # before the reminder, so a refused call sends nothing
         if not case["reminder_sent_at"] and not case["last_customer_at"]:
             case["next_reminder_at"] = iso()
             cases.save(case)
@@ -234,7 +244,7 @@ def rehearse(case: dict) -> dict:
         if why := _nothing_to_say(case):
             raise engine.NotAllowed(why)
         if not get_store().put_if_absent("CALLED", case["ndr_id"], {"at": iso()}):
-            raise engine.NotAllowed("One call is all a customer gets for one failed delivery")
+            raise engine.NotAllowed(ONE_CALL)
         call = _new(case, "browser")
         call["status"] = "ringing"
         cases.event(case, "agent", "call_placed", "Browser call offered. No phone rings")

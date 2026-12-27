@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, RotateCcw } from 'lucide-react'
+import { ArrowRight, PhoneCall, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Chat, type Lang, type Trace } from '../api'
+import { CallEntry, CallPanel, REHEARSAL } from '../call'
 import { Decisions, Receipts } from '../insight'
 import { LANG } from '../labels'
 import { Button, Tabs, Wordmark, buttonClass, cx } from '../ui'
@@ -28,13 +29,28 @@ export default function Demo() {
   const scene = SCENES.find((s) => s.reason === reason)!
   const start = useMutation({
     mutationFn: () => api<{ conversation_id: string }>('/chat/demo', { body: { reason, language } }),
-    onSuccess: (r) => { setId(r.conversation_id); requestAnimationFrame(() => chat.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) },
+    onSuccess: (r) => { setCall(null); ring.reset(); say.reset(); setId(r.conversation_id); requestAnimationFrame(() => chat.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) },
   })
   const say = useMutation({
     mutationFn: (text: string) => api<Chat>(`/chat/${id}/messages`, { body: { text } }),
     onSuccess: (d) => { queries.setQueryData(['chat', id], d); queries.invalidateQueries({ queryKey: ['trace', id] }) },
   })
   const { data: trace } = useQuery({ queryKey: ['trace', id], queryFn: () => api<Trace>(`/chat/${id}/trace`), enabled: !!id, refetchInterval: 4_000 })
+  const { data: talk } = useQuery({ queryKey: ['chat', id], queryFn: () => api<Chat>(`/chat/${id}`), enabled: !!id })
+  const [call, setCall] = useState<string | null>(null)
+  const refresh = () => { queries.invalidateQueries({ queryKey: ['chat', id] }); queries.invalidateQueries({ queryKey: ['trace', id] }) }
+  const ring = useMutation({
+    mutationFn: () => api<{ call_id: string }>(`/voice/browser/${id}/ring`, { method: 'POST' }),
+    onSuccess: (r) => { setCall(r.call_id); refresh(); requestAnimationFrame(() => chat.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })) },
+    onError: refresh,
+  })
+  const blocked = call ? null : ring.error?.message ?? trace?.cannot_ring
+  const silent = (
+    <div>
+      <Button className="h-10 w-full" busy={ring.isPending} disabled={!trace || !!trace.cannot_ring || !!call || say.isPending} onClick={() => ring.mutate()}><PhoneCall size={15} /> What if nobody replies?</Button>
+      <p className="text-muted mt-1.5 text-sm" role={ring.error ? 'alert' : undefined}>{blocked ? `${blocked}.` : `One reminder, then one call. ${REHEARSAL}.`}</p>
+    </div>
+  )
   const written = trace?.receipts.filter((r) => r.status === 'accepted').length ?? 0
 
   return (
@@ -61,14 +77,15 @@ export default function Demo() {
           </form>
           {id && (
             <div className="border-line mt-5 border-t pt-4">
-              <p className="text-ink mb-2 font-medium">Try saying</p>
-              <ul className="space-y-1.5">{scene.say.map((t) => <li key={t}><button type="button" disabled={say.isPending} onClick={() => say.mutate(t)} className="border-line-2 hover:border-ink-3 text-ink w-full rounded-md border px-3 py-1.5 text-left text-sm disabled:opacity-50">{t}</button></li>)}</ul>
+              {silent}
+              <p className="text-ink mt-4 mb-2 font-medium">Try saying</p>
+              <ul className="space-y-1.5">{scene.say.map((t) => <li key={t}><button type="button" disabled={say.isPending || !!call} onClick={() => say.mutate(t)} className="border-line-2 hover:border-ink-3 text-ink w-full rounded-md border px-3 py-1.5 text-left text-sm disabled:opacity-50">{t}</button></li>)}</ul>
               {say.error && <p role="alert" className="text-bad mt-2">{say.error.message}</p>}
             </div>
           )}
         </div>
-        <div ref={chat} className={cx('border-line min-h-0 border-x max-lg:border-y', id ? 'h-[min(44rem,85dvh)] lg:h-full' : 'grid place-items-center p-6 max-lg:hidden')}>
-          {id ? <ChatPanel key={id} id={id} className="h-full" /> : (
+        <div ref={chat} className={cx('border-line relative min-h-0 border-x max-lg:border-y', id ? 'h-[min(44rem,85dvh)] lg:h-full' : 'grid place-items-center p-6 max-lg:hidden')}>
+          {id ? <><div inert={!!call} className="h-full"><ChatPanel key={id} id={id} className="h-full" /></div>{call && <CallPanel key={call} id={call} item={talk?.item} trace={trace} suggest={scene.say.slice(0, 2)} onChange={refresh} close={() => { setCall(null); refresh(); requestAnimationFrame(() => chat.current?.querySelector<HTMLElement>('[role=log]')?.focus({ preventScroll: true })) }} />}</> : (
             <div className="w-full max-w-2xl"><p className="text-muted text-sm">The courier wrote</p><p className="sign text-ink mt-1 text-[2rem] leading-9">{scene.courier}</p><div className="centre-line my-8 h-1.5" aria-hidden="true" /><ol className="grid gap-6 md:grid-cols-3">{([['Pick what went wrong', 'Each chat creates its own test parcel.'], ['Answer as the customer', 'Any language, switch whenever you like.'], ['See the TMS answer', 'You are told “booked” only after it accepts.']] as const).map(([k, v], i) => <li key={k}><span className="sign text-muted text-xl leading-6">{i + 1}</span><span className="text-ink mt-1 block font-medium">{k}</span><span className="text-muted block text-sm">{v}</span></li>)}</ol></div>
           )}
         </div>
@@ -78,7 +95,7 @@ export default function Demo() {
             <>
               <p className="text-muted mt-1 mb-2">Next: {trace.next_action.toLowerCase()}</p>
               <div className="border-line mb-4 border-b"><Tabs label="Agent record" value={tab} onChange={setTab} items={[{ key: 'decisions', label: 'Decisions', count: trace.decisions.length }, { key: 'receipts', label: 'TMS receipts', count: written }]} /></div>
-              {tab === 'decisions' ? <Decisions items={trace.decisions} /> : <Receipts items={trace.receipts} />}
+              {tab === 'decisions' ? <>{trace.calls.map((c) => <CallEntry key={c.id} call={c} />)}<Decisions items={trace.decisions} /></> : <Receipts items={trace.receipts} />}
               <div className="border-line mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="text-muted text-sm">Operators see the same record for every parcel.</span><Link to="/overview" className={buttonClass('secondary', true)}>Open the desk</Link></div>
             </>
           )}

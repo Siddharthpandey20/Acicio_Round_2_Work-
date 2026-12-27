@@ -47,6 +47,7 @@ export interface Message {
   text: string
   at: string
   by?: string
+  on_call?: boolean
 }
 
 export interface TimelineEvent {
@@ -97,10 +98,15 @@ export interface Decision {
   }
   checks: { ok: boolean; text: string; detail?: string }[]
   writes: { kind: string; result: 'accepted' | 'rejected' | 'no_answer' }[]
+  on_call?: boolean
+  pincode?: { pincode: string; serviceable: boolean }
   rejected?: { title: string; model_read: string[]; model_confidence: number; rules_read: string[] }
 }
 
-export interface Trace { state: string; next_action: string; decisions: Decision[]; receipts: Receipt[] }
+export interface CallRecord { id: string; line: 'browser' | 'phone'; status: string; at: string; ended_at: string | null; messages: Message[] }
+
+/** `cannot_ring` says why this demo customer may not be called now. */
+export interface Trace { state: string; next_action: string; decisions: Decision[]; receipts: Receipt[]; calls: CallRecord[]; cannot_ring: string | null }
 
 export interface Address { line1?: string; landmark?: string; city?: string; pincode?: string }
 

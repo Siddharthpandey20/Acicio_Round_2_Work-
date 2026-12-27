@@ -329,3 +329,67 @@ def test_an_address_said_in_one_breath_is_not_read_back_or_kept_in_clear(http, m
     assert "Falcon" not in str(get_store().get("CALL", base.rsplit("/", 1)[1]))
     case = cases.by_conversation(chat)
     assert case["needs_human"] and not case["pending"] and not case["outcomes"]
+
+
+def test_the_demo_record_and_chat_show_what_was_said_on_the_call(http, mock):
+    chat = demo(http)
+    assert http.get(f"/api/chat/{chat}/trace").json()["cannot_ring"] is None
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    http.post(f"{base}/turn", json={"n": 1, "speech": "Wednesday evening"})
+    http.post(f"{base}/turn", json={"n": 2, "digits": "1"})
+    record = http.get(f"/api/chat/{chat}/trace").json()
+    call = record["calls"][0]
+    assert (call["line"], call["status"]) == ("browser", "completed")
+    said = [m["text"] for m in call["messages"] if m["sender"] == "customer"]
+    assert said == ["Wednesday evening", "yes"]
+    assert [d["on_call"] for d in record["decisions"]] == [True, True]
+    shown = http.get(f"/api/chat/{chat}").json()["messages"]
+    assert {m["id"] for m in shown if m["on_call"]} == {m["id"] for m in call["messages"]}
+    assert not any(m["on_call"] for m in shown[:2])  # the first message and the reminder were written
+    assert record["cannot_ring"] == voice.ONE_CALL
+
+
+def test_a_decision_after_the_call_is_not_marked_as_said_on_it(http, mock):
+    chat = demo(http)
+    base = ring(http, chat)
+    http.post(f"{base}/answer")
+    http.post(f"{base}/end", json={})
+    http.post(f"/api/chat/{chat}/messages", json={"text": "Wednesday evening"})
+    assert "on_call" not in http.get(f"/api/chat/{chat}/trace").json()["decisions"][0]
+
+
+def test_a_refused_ring_sends_no_reminder(http, mock):
+    chat = demo(http, "ADDRESS_ISSUE")
+    before = len(http.get(f"/api/chat/{chat}").json()["messages"])
+    why = "An address is never asked for on a call"
+    assert http.get(f"/api/chat/{chat}/trace").json()["cannot_ring"] == why
+    assert http.post(f"/api/voice/browser/{chat}/ring").json()["detail"] == why
+    assert len(http.get(f"/api/chat/{chat}").json()["messages"]) == before
+
+
+def test_the_record_shows_a_pincode_check_only_when_the_tms_made_one(http, mock):
+    chat = demo(http, "ADDRESS_ISSUE")
+
+    def say(text: str) -> dict:
+        http.post(f"/api/chat/{chat}/messages", json={"text": text})
+        return http.get(f"/api/chat/{chat}/trace").json()["decisions"][0]
+
+    assert "pincode" not in say(
+        "Flat 9, Hill View, near City Mall, 41104"
+    )  # five digits, never sent to the TMS
+    assert say("Flat 9, Hill View, near City Mall, 999999")["pincode"] == {
+        "pincode": "999999",
+        "serviceable": False,
+    }
+    assert say("411045")["pincode"] == {"pincode": "411045", "serviceable": True}
+
+
+def test_the_studio_shows_the_phone_line_as_it_is_now(http, mock, monkeypatch):
+    ring(http, demo(http))
+    now = http.get("/api/ops/studio").json()["voice"]
+    assert (now["connected"], now["phone_calls"], now["browser_calls"]) == (False, 0, 1)
+    for name in ("twilio_account_sid", "twilio_auth_token", "voice_from", "public_url"):
+        assert not http.get("/api/ops/studio").json()["voice"]["connected"]
+        monkeypatch.setattr(settings, name, "x")
+    assert http.get("/api/ops/studio").json()["voice"]["connected"]

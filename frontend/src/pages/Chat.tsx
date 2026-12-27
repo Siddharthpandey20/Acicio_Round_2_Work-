@@ -1,16 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, MapPin, Package, Send } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Check, MapPin, Package, Phone, Send } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { ApiError, api, type Chat as ChatData, type Lang } from '../api'
 import { HTML_LANG, clock, inr } from '../labels'
 import { Empty, Logo, Skeleton, cx } from '../ui'
 
 const COPY: Record<Lang, Record<string, string>> = {
-  en: { wait: 'Reply needed', confirm: 'Please confirm', check: 'Checking', done: 'Request recorded', team: 'With our team', off: 'Messages stopped', today: 'Today', yes: 'Yes, correct', no: 'No, change it', place: 'Type a message', send: 'Send', online: 'Pay online', ret: 'Return it', enter: 'Enter address', house: 'House or flat number, street', land: 'Nearby landmark', pin: 'Pincode', busy: 'Checking with the courier system…', stopped: 'You will not get more messages from us.', human: 'You are chatting with our delivery team.', keep: 'No, I want the parcel', back: 'Yes, return it', crew: 'Delivery team', again: 'Try again', paid: 'Online', l: 'landmark', p: 'pincode' },
-  hi: { wait: 'जवाब चाहिए', confirm: 'कृपया पुष्टि करें', check: 'जाँच जारी है', done: 'अनुरोध दर्ज', team: 'हमारी टीम के पास', off: 'संदेश बंद', today: 'आज', yes: 'हाँ, सही है', no: 'नहीं, बदलना है', place: 'संदेश लिखें', send: 'भेजें', online: 'ऑनलाइन भुगतान', ret: 'वापस भेज दें', enter: 'पता लिखें', house: 'मकान या फ़्लैट नंबर, गली', land: 'पास का लैंडमार्क', pin: 'पिनकोड', busy: 'कूरियर सिस्टम से जाँच हो रही है…', stopped: 'अब हमारी ओर से कोई संदेश नहीं आएगा।', human: 'आप हमारी डिलीवरी टीम से बात कर रहे हैं।', keep: 'नहीं, मुझे पार्सल चाहिए', back: 'हाँ, वापस भेज दें', crew: 'डिलीवरी टीम', again: 'दोबारा कोशिश करें', paid: 'ऑनलाइन', l: 'लैंडमार्क', p: 'पिनकोड' },
-  hinglish: { wait: 'Reply chahiye', confirm: 'Please confirm karein', check: 'Check ho raha hai', done: 'Request note ho gayi', team: 'Hamari team ke paas', off: 'Messages band', today: 'Aaj', yes: 'Haan, sahi hai', no: 'Nahi, change karna hai', place: 'Message likhein', send: 'Bhejein', online: 'Online payment', ret: 'Wapas bhej do', enter: 'Address likhein', house: 'House ya flat number, street', land: 'Paas ka landmark', pin: 'Pincode', busy: 'Courier system se check ho raha hai…', stopped: 'Ab hamari taraf se koi message nahi aayega.', human: 'Aap hamari delivery team se baat kar rahe hain.', keep: 'Nahi, mujhe parcel chahiye', back: 'Haan, wapas bhej do', crew: 'Delivery team', again: 'Dobara try karein', paid: 'Online', l: 'landmark', p: 'pincode' },
-  ta: { wait: 'பதில் தேவை', confirm: 'உறுதிப்படுத்தவும்', check: 'சரிபார்க்கிறோம்', done: 'கோரிக்கை பதிவானது', team: 'எங்கள் குழுவிடம்', off: 'செய்திகள் நிறுத்தப்பட்டன', today: 'இன்று', yes: 'ஆம், சரி', no: 'இல்லை, மாற்ற வேண்டும்', place: 'செய்தியை எழுதுங்கள்', send: 'அனுப்பு', online: 'ஆன்லைன் பேமெண்ட்', ret: 'திருப்பி அனுப்புங்கள்', enter: 'முகவரியை உள்ளிடவும்', house: 'வீடு அல்லது ஃபிளாட் எண், தெரு', land: 'அருகிலுள்ள அடையாளம் (landmark)', pin: 'பின்கோடு', busy: 'கூரியர் சிஸ்டத்தில் சரிபார்க்கிறோம்…', stopped: 'இனி எங்களிடமிருந்து செய்தி வராது.', human: 'எங்கள் டெலிவரி குழுவுடன் பேசுகிறீர்கள்.', keep: 'இல்லை, எனக்கு வேண்டும்', back: 'ஆம், திருப்பி அனுப்புங்கள்', crew: 'டெலிவரி குழு', again: 'மீண்டும் முயற்சிக்கவும்', paid: 'ஆன்லைன்', l: 'அடையாளம்', p: 'பின்கோடு' },
+  en: { wait: 'Reply needed', confirm: 'Please confirm', check: 'Checking', done: 'Request recorded', team: 'With our team', off: 'Messages stopped', today: 'Today', yes: 'Yes, correct', no: 'No, change it', place: 'Type a message', send: 'Send', online: 'Pay online', ret: 'Return it', enter: 'Enter address', house: 'House or flat number, street', land: 'Nearby landmark', pin: 'Pincode', busy: 'Checking with the courier system…', stopped: 'You will not get more messages from us.', human: 'You are chatting with our delivery team.', keep: 'No, I want the parcel', back: 'Yes, return it', crew: 'Delivery team', again: 'Try again', paid: 'Online', l: 'landmark', p: 'pincode', call: 'On the call' },
+  hi: { wait: 'जवाब चाहिए', confirm: 'कृपया पुष्टि करें', check: 'जाँच जारी है', done: 'अनुरोध दर्ज', team: 'हमारी टीम के पास', off: 'संदेश बंद', today: 'आज', yes: 'हाँ, सही है', no: 'नहीं, बदलना है', place: 'संदेश लिखें', send: 'भेजें', online: 'ऑनलाइन भुगतान', ret: 'वापस भेज दें', enter: 'पता लिखें', house: 'मकान या फ़्लैट नंबर, गली', land: 'पास का लैंडमार्क', pin: 'पिनकोड', busy: 'कूरियर सिस्टम से जाँच हो रही है…', stopped: 'अब हमारी ओर से कोई संदेश नहीं आएगा।', human: 'आप हमारी डिलीवरी टीम से बात कर रहे हैं।', keep: 'नहीं, मुझे पार्सल चाहिए', back: 'हाँ, वापस भेज दें', crew: 'डिलीवरी टीम', again: 'दोबारा कोशिश करें', paid: 'ऑनलाइन', l: 'लैंडमार्क', p: 'पिनकोड', call: 'कॉल पर' },
+  hinglish: { wait: 'Reply chahiye', confirm: 'Please confirm karein', check: 'Check ho raha hai', done: 'Request note ho gayi', team: 'Hamari team ke paas', off: 'Messages band', today: 'Aaj', yes: 'Haan, sahi hai', no: 'Nahi, change karna hai', place: 'Message likhein', send: 'Bhejein', online: 'Online payment', ret: 'Wapas bhej do', enter: 'Address likhein', house: 'House ya flat number, street', land: 'Paas ka landmark', pin: 'Pincode', busy: 'Courier system se check ho raha hai…', stopped: 'Ab hamari taraf se koi message nahi aayega.', human: 'Aap hamari delivery team se baat kar rahe hain.', keep: 'Nahi, mujhe parcel chahiye', back: 'Haan, wapas bhej do', crew: 'Delivery team', again: 'Dobara try karein', paid: 'Online', l: 'landmark', p: 'pincode', call: 'Call par' },
+  ta: { wait: 'பதில் தேவை', confirm: 'உறுதிப்படுத்தவும்', check: 'சரிபார்க்கிறோம்', done: 'கோரிக்கை பதிவானது', team: 'எங்கள் குழுவிடம்', off: 'செய்திகள் நிறுத்தப்பட்டன', today: 'இன்று', yes: 'ஆம், சரி', no: 'இல்லை, மாற்ற வேண்டும்', place: 'செய்தியை எழுதுங்கள்', send: 'அனுப்பு', online: 'ஆன்லைன் பேமெண்ட்', ret: 'திருப்பி அனுப்புங்கள்', enter: 'முகவரியை உள்ளிடவும்', house: 'வீடு அல்லது ஃபிளாட் எண், தெரு', land: 'அருகிலுள்ள அடையாளம் (landmark)', pin: 'பின்கோடு', busy: 'கூரியர் சிஸ்டத்தில் சரிபார்க்கிறோம்…', stopped: 'இனி எங்களிடமிருந்து செய்தி வராது.', human: 'எங்கள் டெலிவரி குழுவுடன் பேசுகிறீர்கள்.', keep: 'இல்லை, எனக்கு வேண்டும்', back: 'ஆம், திருப்பி அனுப்புங்கள்', crew: 'டெலிவரி குழு', again: 'மீண்டும் முயற்சிக்கவும்', paid: 'ஆன்லைன்', l: 'அடையாளம்', p: 'பின்கோடு', call: 'அழைப்பில்' },
 }
 
 const Chip = ({ children, onClick, active }: { children: React.ReactNode; onClick: () => void; active?: boolean }) => (
@@ -75,7 +75,8 @@ function status(chat: ChatData): [string, string] {
 }
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 
-export function ChatPanel({ id, className }: { id: string; className?: string }) {
+/** `tools` sits above the input. The public demo uses it. */
+export function ChatPanel({ id, className, tools }: { id: string; className?: string; tools?: ReactNode }) {
   const queries = useQueryClient()
   const { data: chat, error, isPending } = useQuery({
     queryKey: ['chat', id],
@@ -142,7 +143,7 @@ export function ChatPanel({ id, className }: { id: string; className?: string })
               <div className={cx('text-ink max-w-[84%] rounded-xl px-3 pt-2 pb-1.5 text-[0.9375rem] leading-relaxed break-words whitespace-pre-line shadow-[0_1px_1px_rgb(23_25_27/.12)]', me ? 'bg-sign-soft' : 'bg-card', turn && (me ? 'rounded-tr-[3px]' : 'rounded-tl-[3px]'))}>
                 {x.sender === 'human' && <span className="text-ok block text-xs font-semibold">{c.crew}</span>}
                 {x.text}
-                <span className="text-muted mt-0.5 flex items-center justify-end gap-1 text-xs">{clock(x.at)}{me && <Check size={13} className="text-ok" aria-label="Received" />}</span>
+                <span className="text-muted mt-0.5 flex items-center justify-end gap-1 text-xs">{x.on_call && <span className="mr-1 flex items-center gap-1"><Phone size={12} aria-hidden="true" />{c.call}</span>}{clock(x.at)}{me && <Check size={13} className="text-ok" aria-label="Received" />}</span>
               </div>
             </div>
             </Fragment>
@@ -160,6 +161,7 @@ export function ChatPanel({ id, className }: { id: string; className?: string })
         <div className="border-line bg-card border-t">
           {!m.isPending && chat.hint && <div className="px-3 pt-3"><Controls key={count} chat={chat} send={send} /></div>}
           {chat.with_human && <p className="text-muted px-4 pt-2 text-xs">{c.human}</p>}
+          {tools}
           <form className="flex items-center gap-2 p-3" onSubmit={(e) => { e.preventDefault(); send(text) }}>
             <input aria-label={c.place} placeholder={c.place} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} className="field h-11 rounded-full px-4 text-base" />
             <button aria-label={c.send} disabled={!text.trim() || m.isPending} className="bg-ink hover:bg-ink-2 grid size-11 shrink-0 place-items-center rounded-full text-white disabled:opacity-40"><Send size={18} /></button>

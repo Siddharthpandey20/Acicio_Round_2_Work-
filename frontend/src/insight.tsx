@@ -46,7 +46,7 @@ export function Decisions({ items }: { items: Decision[] }) {
         const passed = d.checks.filter((c) => c.ok).length
         return (
           <li key={d.at} className="py-4 first:pt-0 last:pb-0">
-            <div className="flex items-baseline justify-between gap-3"><h3 className="font-semibold">{d.decided}</h3><time className="text-muted shrink-0 text-xs">{clock(d.at)}</time></div>
+            <div className="flex items-baseline justify-between gap-3"><h3 className="font-semibold">{d.decided}{d.on_call && <span className="ml-2 align-middle"><Tag>On the call</Tag></span>}</h3><time className="text-muted shrink-0 text-xs">{clock(d.at)}</time></div>
             <p className="text-muted text-sm">{d.reason}</p>
             <div className="mt-2"><Chips read={d.read} /></div>
             {d.rejected && (

@@ -96,6 +96,9 @@
 .dots > i:nth-child(2) { animation-delay: 0.15s; }
 .dots > i:nth-child(3) { animation-delay: 0.3s; }
 
+@keyframes ring { from { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.35); } to { box-shadow: 0 0 0 28px rgb(255 255 255 / 0); } }
+.ring { animation: ring 1.4s ease-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
