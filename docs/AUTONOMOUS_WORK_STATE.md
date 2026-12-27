@@ -4,11 +4,12 @@ A short log, so that work can continue from the last verified point. Newest firs
 
 | Time (UTC) | Verified point |
 |---|---|
+| 27 Dec 11:50 | `5e895f6` live and verified: 13 of 13 on both sandbox addresses, all signed-in desk checks, seven former failure cases and four pincode corrections read back from the TMS. 1,724 tests. **Rollback point** |
 | 27 Dec 11:12 | Fresh Gemini run on sets 3 and 7 to 17, code of `f98b975`: 1,957 of 1,976, no wrong change, 19 missed. 209 of 209 planted wrong changes stopped. 300 of 300 pilot conversations, 79 of 79 hard cases, 1,723 tests |
 | 27 Dec 11:03 | Set 17 opened after one sealed run: 112 of 120, none wrong, the same as the live release |
 | 27 Dec 10:37 | Set 16 opened after one sealed run: 150 of 160, 1 wrong, the same as the live release. Fixed: "cash ka jhanjhat nahi chahiye" taken for a refusal, "not before Thursday", stories taken for addresses |
 | 27 Dec 10:31 | Defects from a cold review fixed: "after 8 pm" booked in the morning, "come home" in Tamil taken for a return, chat words in the address, questions after a booking. Typing noise test added |
-| 27 Dec 09:56 | `1c98120` live and verified: 13 of 13 on both sandbox addresses, all signed-in desk checks, call rehearsal. **Rollback point** |
+| 27 Dec 09:56 | `1c98120` live and verified: 13 of 13 on both sandbox addresses, all signed-in desk checks, call rehearsal. Older rollback point |
 | 27 Dec 09:46 | Fresh Gemini run on ten known sets, code of `37f05c1`: 1,679 of 1,696, no wrong change, 17 missed. 300 of 300 pilot conversations, 79 of 79 hard cases, 1,606 tests |
 | 27 Dec 09:36 | Set 15 opened after one sealed run. Fixed: "16 am thethi", two dates in one reply, money and age taken for an address, more ways to say yes |
 | 27 Dec 09:18 | Set 14 opened after one sealed run. Fixed: "on a call, don't disturb" taken for a STOP, returns confirmed in other words, trips out of town, whole address in a dispute |

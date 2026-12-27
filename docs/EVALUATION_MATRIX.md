@@ -286,6 +286,6 @@ Backend: `api_eval.py`, `store.py`, `auth.py`, `infra/`. Checks: `.github/workfl
 
 | | Evidence | Status |
 |---|---|---|
-| Pincode serviceability | `test_pincodes.py`: serviceable, not serviceable, wrong format, other city, no answer, rate limited, and the desk's own form. Live check: an unserviceable pincode is refused and nothing is written | VERIFIED |
+| Pincode serviceability | `test_pincodes.py`: serviceable, not serviceable, wrong format, other city, no answer, rate limited, and the desk's own form. Live check: an unserviceable pincode is refused and nothing is written. Played live on 27 December in English, Hinglish, Hindi and Tamil: refused or incomplete pincode, corrected pincode, landmark, yes, and the TMS then held the corrected address | VERIFIED |
 | Replies in Devanagari and Tamil script | Live check books in both. Unseen sets above | VERIFIED |
 | Outbound voice | `backend/app/voice.py`, `test_voice.py`: one call after an unanswered reminder, 10:00 to 19:00, approved numbers only, STOP by voice or key, addresses never asked, a person decides in assisted mode. In the demo the same flow plays in the browser and is labelled a rehearsal. Missing: provider account, registered 1601 number, a real call, tests with real speech | PARTIALLY IMPLEMENTED |
