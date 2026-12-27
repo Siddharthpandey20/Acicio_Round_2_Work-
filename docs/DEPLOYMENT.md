@@ -85,7 +85,7 @@ Always on: one call for each failed delivery, only after the reminder stayed una
 | Data was damaged | Restore the table to a point in the last 35 days. Point-in-time recovery is on |
 | Remove everything | Delete the stack. The table is kept on purpose, delete it by hand |
 
-Releases that were checked live, newest first, are in the [work state](AUTONOMOUS_WORK_STATE.md). Stored documents only gain fields, so an older version can read what a newer one wrote.
+The last good release is the newest successful "Deploy to AWS" run in GitHub Actions. Stored documents only gain fields, so an older version can read what a newer one wrote.
 
 ## Without AWS
 

@@ -38,7 +38,7 @@ What the brief asks, where it is, and how we know it works. No scores are claime
 
 ## M1 Discovery
 
-[Client questions](CLIENT_QUESTIONS.md) with owners and what we assume until answered, [pilot plan](PILOT_PLAN.md) with targets and stop conditions, [strategy and research](STRATEGY_AND_RESEARCH.md) with sources. [discovery.md](discovery.md): users, today's process, data findings with denominators, metric definitions with sources, scope, risks, open questions. The same figures are counted live in Recovery Intelligence (`GET /api/ops/intelligence`).
+[Client questions](CLIENT_QUESTIONS.md) with owners and what we assume until answered, [pilot plan](PILOT_PLAN.md) with targets and stop conditions. [discovery.md](discovery.md): users, today's process, data findings with denominators, metric definitions with sources, scope, risks, open questions. The same figures are counted live in Recovery Intelligence (`GET /api/ops/intelligence`).
 
 ## M2 TMS integration
 
@@ -268,7 +268,7 @@ Backend: `nlu.py` (`redact`, `for_llm`), `cases.py` (encryption), `reader.py` (c
 | No refund, discount or payment claims | `test_no_discount_in_any_language`, `test_prepaid_never_claims_payment` | VERIFIED |
 | Data at rest | Messages, phones and addresses are encrypted. `test_nothing_personal_is_stored_in_the_clear` | VERIFIED by test |
 
-STOP covers every shipment of that customer inside one TMS account. One exception, for the sandbox only: test failures made with `POST /v1/sandbox/ndr` all carry the same phone number, so there STOP covers the one shipment. Otherwise one judge's STOP would silence every other test.
+STOP covers every shipment of that customer inside one TMS account. One exception, for the sandbox only: test failures made with `POST /v1/sandbox/ndr` all carry the same phone number, so there STOP covers the one shipment. Otherwise one tester's STOP would silence every other test.
 
 ## Engineering
 

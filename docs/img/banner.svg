@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" role="img" aria-labelledby="t d">
+  <title id="t">Dellivery Rescue Desk</title>
+  <desc id="d">A failed delivery is not a return yet. Failed, customer, understood, TMS accepted, courier run.</desc>
+  <rect width="1280" height="360" rx="16" fill="#17191B"/>
+  <g transform="translate(72 64) scale(2)">
+    <rect width="32" height="32" rx="7" fill="#FFD21F"/>
+    <g fill="none" stroke="#17191B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 11V7.500h3.500a8.500 8.500 0 0 1 0 17H12V21"/>
+      <path d="M5.500 16h11.500M13.200 12.200 17 16l-3.800 3.800"/>
+    </g>
+  </g>
+  <g font-family="'Barlow Semi Condensed','Roboto Condensed','Arial Narrow','Segoe UI',Helvetica,Arial,sans-serif">
+    <text x="156" y="107" font-size="32" font-weight="600" fill="#FFFFFF">Dellivery <tspan fill="#A9AEB3">Rescue Desk</tspan></text>
+    <text x="72" y="206" font-size="58" font-weight="700" fill="#FFFFFF">A failed delivery is not a return yet.</text>
+  </g>
+  <path d="M80 274H930" stroke="#6B7177" stroke-width="3"/>
+  <path d="M930 274H1140" stroke="#6B7177" stroke-width="3" stroke-dasharray="6 8"/>
+  <circle cx="80" cy="274" r="9" fill="#A9AEB3"/>
+  <circle cx="345" cy="274" r="9" fill="#5B8DEF"/>
+  <circle cx="610" cy="274" r="9" fill="#5B8DEF"/>
+  <circle cx="875" cy="274" r="9" fill="#2FB67C"/>
+  <circle cx="1140" cy="274" r="8" fill="#17191B" stroke="#A9AEB3" stroke-width="3"/>
+  <g font-family="'Public Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#D5D8DB">
+    <text x="72" y="312">Delivery failed</text>
+    <text x="337" y="312">Customer replies</text>
+    <text x="602" y="312">Exact change agreed</text>
+    <text x="867" y="312" fill="#5FD3A0">TMS accepts it</text>
+    <text x="1080" y="312">Courier run</text>
+  </g>
+</svg>
