@@ -32,7 +32,7 @@ FIXED = {
 }
 FIELDS = tuple(cases.DEFAULT_BRAND)
 LABEL = {
-    "tone": "Greeting", "actions": "Allowed actions", "languages": "Languages", "reminder_minutes": "Reminder after", "mode": "Rollout mode",
+    "tone": "Tone", "actions": "Allowed actions", "languages": "Languages", "reminder_minutes": "Reminder after", "mode": "Rollout mode",
     "desk_reasons": "Reasons left to the desk", "disputes": "Disputed attempts", "unclear_limit": "Unclear messages before the desk",
     "voice": "Voice call after no reply",
 }  # fmt: skip
@@ -68,7 +68,7 @@ def check(config: Any, now: dict | None = None) -> tuple[dict, list[dict], list[
             bad(str(key)[:60], f"Unknown setting “{str(key)[:60]}”")
 
     if clean["tone"] not in ("formal", "warm"):
-        bad("tone", "The greeting must be formal or warm")
+        bad("tone", "The tone must be formal or warm")
     actions = clean["actions"]
     if (
         not isinstance(actions, dict)

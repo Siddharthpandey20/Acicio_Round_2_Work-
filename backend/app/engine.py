@@ -58,6 +58,22 @@ GREET = {
     "ta": ("வணக்கம்,", "வணக்கம் {name},"),
 }
 
+BY_NAME = {"en": "{name}, ", "hi": "{name} जी, ", "hinglish": "{name} ji, ", "ta": "{name}, "}
+THANKS = {
+    "en": "Thank you, {name}. Take care.",
+    "hi": "धन्यवाद, {name} जी।",
+    "hinglish": "Dhanyavaad, {name} ji.",
+    "ta": "மிக்க நன்றி, {name}.",
+}
+
+
+def _warm(case: dict, words: dict) -> str:
+    """The brand's warm tone: the customer's first name, or nothing when the brand is neutral or has no name."""
+    name = (cases.private(case).get("name") or "").split(" ")[0]
+    warm = name and cases.brand(case["brand"])["tone"] == "warm"
+    return words[case["language"]].format(name=name) if warm else ""
+
+
 # Outbound ------------------------------------------------------------------------------------
 
 
@@ -1468,7 +1484,8 @@ def _execute(case: dict, actor: str = "agent", background: bool = False) -> list
         case["state"] = RESOLVED
     else:
         case["state"] = COLLECTING_SLOT
-    return ["\n\n".join(said) + _follow_up(case)]
+    end = _follow_up(case) or ("\n\n" + _warm(case, THANKS)).rstrip()
+    return ["\n\n".join(said) + end]
 
 
 def _follow_up(case: dict) -> str:
@@ -1574,7 +1591,10 @@ def remind(awb: str) -> str | None:
         cases.save(case)
         if not first:
             return None
-        _send(case, say("reminder", case["language"], brand=case["brand"], question=_bare(_question(case))))
+        text = say("reminder", case["language"], brand=case["brand"], question=_bare(_question(case)))
+        if by_name := _warm(case, BY_NAME):
+            text = by_name + (text[0].lower() + text[1:] if text[:2] == "A " else text)
+        _send(case, text)
         cases.event(case, "agent", "reminder", "Reminder sent (only one is ever sent)")
         cases.save(case)
         return "reminded"

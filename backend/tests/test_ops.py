@@ -1,6 +1,8 @@
+from datetime import timedelta
+
 import pytest
 
-from app import cases, engine, nlu
+from app import cases, clock, engine, nlu
 from app.config import settings
 from tests.conftest import sign_in
 
@@ -117,6 +119,22 @@ def test_disabled_actions_go_to_the_desk_and_warm_brands_use_the_name(mock, http
     assert engine.start(case)[0]["text"].startswith("Hello Asha, this is")
     engine.handle(case["awb"], "tomorrow evening")
     assert cases.get(case["awb"])["needs_human"] and not mock.shipments[case["awb"]]["reattempts"]
+
+
+@pytest.mark.parametrize("tone, thanks", [("warm", True), ("formal", False)])
+def test_the_tone_reaches_the_reminder_and_the_result(mock, http, tone, thanks):
+    rules = {"tone": tone, "actions": {"reattempt": True, "address": True, "prepaid": True, "rto": True},
+             "languages": ["en"], "reminder_minutes": 60}  # fmt: skip
+    case, _ = engine.ingest(mock.ndrs["DLVTEST000001"], "k", "ops")
+    assert http.put("/api/ops/brands/Plum", json=rules).status_code == 200
+    engine.start(case)
+    clock.frozen += timedelta(hours=2)
+    assert engine.remind(case["awb"]) == "reminded"
+    reminder = cases.messages(cases.get(case["awb"]))[-1]["text"]
+    assert reminder.startswith("Asha, a quick reminder" if thanks else "A quick reminder")
+    engine.handle(case["awb"], "tomorrow evening")
+    done = engine.handle(case["awb"], "yes")[-1]["text"]
+    assert done.endswith("Thank you, Asha. Take care.") is thanks
 
 
 def test_only_the_operator_who_took_over_can_hand_back(ready):

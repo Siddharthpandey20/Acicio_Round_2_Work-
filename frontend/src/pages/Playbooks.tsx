@@ -113,7 +113,7 @@ function Editor({ book, fixed }: { book: Playbook; fixed: { key: string; text: s
     conversation: (
       <div className="space-y-6">
         <Group legend="Languages">{(Object.keys(LANG) as Lang[]).map((l) => <Toggle key={l} on={draft.languages.includes(l)} change={() => set({ languages: flip(draft.languages, l) })} label={LANG[l]} />)}</Group>
-        <Group legend="Greeting">{([['formal', 'Neutral', '“Hello, …”'], ['warm', 'By first name', '“Hello Asha, …”']] as const).map(([k, l, n]) => <Toggle key={k} type="radio" name="tone" on={draft.tone === k} change={() => set({ tone: k })} label={l} note={n} />)}</Group>
+        <Group legend="Tone">{([['formal', 'Neutral', '“Hello, …”'], ['warm', 'By first name', '“Hello Asha, …”, also in the reminder and the thank-you']] as const).map(([k, l, n]) => <Toggle key={k} type="radio" name="tone" on={draft.tone === k} change={() => set({ tone: k })} label={l} note={n} />)}</Group>
         <label className="block max-w-60"><span className="text-ink mb-1.5 block font-medium">Reminder after</span><select className="field" value={draft.reminder_minutes} onChange={(e) => set({ reminder_minutes: Number(e.target.value) })}>{[...new Set([30, 60, 120, 240, 480, 1440, draft.reminder_minutes])].sort((x, y) => x - y).map((m) => <option key={m} value={m}>{wait(m)}</option>)}</select></label>
       </div>
     ),
