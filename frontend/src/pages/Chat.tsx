@@ -75,8 +75,8 @@ function status(chat: ChatData): [string, string] {
 }
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 
-/** `tools` sits above the input. The public demo uses it. */
-export function ChatPanel({ id, className, tools }: { id: string; className?: string; tools?: ReactNode }) {
+/** `strip` sits under the header and `tools` above the input. The public demo uses them. */
+export function ChatPanel({ id, className, strip, tools }: { id: string; className?: string; strip?: ReactNode; tools?: ReactNode }) {
   const queries = useQueryClient()
   const { data: chat, error, isPending } = useQuery({
     queryKey: ['chat', id],
@@ -130,6 +130,7 @@ export function ChatPanel({ id, className, tools }: { id: string; className?: st
         <p className="min-w-0 flex-1 leading-tight"><span className="text-ink block truncate font-medium">{chat.item}</span><span className="text-muted block truncate text-xs">{chat.brand} · <span className="font-mono text-xs">{chat.awb}</span></span></p>
         <p className="text-right leading-tight">{chat.amount > 0 && <span className="text-ink block font-medium">{inr(chat.amount)}</span>}<span className="text-muted block text-xs">{chat.payment_mode === 'COD' ? 'COD' : c.paid}</span></p>
       </div>
+      {strip}
       <div ref={box} role="log" aria-label="Messages" tabIndex={0} className="flex-1 space-y-1.5 overflow-y-auto px-3 py-4 sm:px-4">
         {chat.messages.map((x, i) => {
           const me = x.sender === 'customer'
