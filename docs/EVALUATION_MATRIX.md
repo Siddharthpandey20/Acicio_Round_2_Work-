@@ -138,7 +138,7 @@ How to read it: about nine in ten new conversations end in exactly the agreed ch
 
 Afterwards the defects are fixed and each set becomes a regression test (`backend/tests/test_heldout.py`), which no longer measures unseen accuracy. Two cases stay different on purpose: 4 pm counts as evening for us, and a bare "yes, send it" to a return is asked again. No customer and no native speaker wrote these sets.
 
-After the fixes, sets 3 to 10 were played again with fresh Gemini answers: 1,390 of 1,400 right, no wrong change, 10 asked again (27 December, commit `0237ad5`). That is a regression result, not a forecast. Earlier reruns did find a wrong change twice, because the model's answers vary: a time the customer had ruled out, and an address they had just turned down. Both are now impossible by rule and tested (`test_wording.py`).
+After the fixes, sets 3 to 11 were played again with fresh Gemini answers: 1,549 of 1,560 right, no wrong change, 11 missed (27 December, commit `54d27fc`). That is a regression result, not a forecast. Earlier reruns did find a wrong change twice, because the model's answers vary: a time the customer had ruled out, and an address they had just turned down. Both are now impossible by rule and tested (`test_wording.py`).
 
 Gemini on set 11: median 653 ms, 791 ms at 95%, about ₹0.07 per conversation at list price.
 

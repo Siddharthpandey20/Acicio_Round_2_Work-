@@ -4,6 +4,7 @@ A short log, so that work can continue from the last verified point. Newest firs
 
 | Time (UTC) | Verified point |
 |---|---|
+| 27 Dec 05:35 | Fresh Gemini run on sets 3 to 11, code of `54d27fc`: 1,549 of 1,560, no wrong change, 11 missed. 300 of 300 pilot conversations, 79 of 79 hard cases |
 | 27 Dec 05:19 | Set 11 opened after one sealed run on the live code. Fixed: hours in words, how long someone is home, and a time no longer goes through while an address change is open. 1,359 tests |
 | 27 Dec 05:12 | `7258075` live and verified on both sandbox addresses, call rehearsal included. **Rollback point** |
 | 27 Dec 05:10 | Branch `autonomous-build`: 1,326 tests, 300 of 300 pilot conversations, 79 of 79 hard cases. Fresh Gemini run on sets 3 to 10: 1,390 of 1,400, no wrong change. Readiness now counts wrong changes on new wording, and the agent does not pass that gate |
