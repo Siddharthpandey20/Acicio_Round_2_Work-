@@ -1637,7 +1637,7 @@ CALL_FIRST = rx(
     r"(?:வரும்போது|வரப்ப|வர்றப்ப|வரும்\s+முன்\S*|varumbodhu|varrappo|varapo)\s+(?:ஒரு\s+)?(?:கால்|போன்|ஃபோன்|பெல்|call|phone|bell)\s+(?:\S+\s+)?(?:சொல்\S*|பண்\S*|அடி\S*|sol\w*|pann?\w*|adi\w*)",
     r"(?:please\s+|pls\s+)?(?:call|phone|ring)\s+(?:me\s+)?(?:once\s+)?(?:before|when|on arrival|on reaching|once|while)(?:\s+(?:you\s+)?(?:com\w*|arriv\w*|reach\w*|deliver\w*|are here))?",
     r"(?:call|phone)\s+kar\w*\s+(?:na\s+)?(?:pehle|pahle)(?:\s+na)?", r"(?:aane|ane)\s+se\s+pehle\s+(?:call|phone)(?:\s+(?:kar\w*|kijiye|dena))*", r"(?:pehle|pahle)\s+(?:call|phone)\s+kar\w*",
-    r"आने\s+से\s+पहले\s+(?:कॉल|फोन)(?:\s+कर\S*)*", r"(?:வரும்?|வர்றதுக்கு|வரதுக்கு)\s*முன்\S*\s+(?:கால்|போன்)\s*\S*",
+    r"आने\s+से\s+पहले\s+(?:कॉल|फोन)(?:\s+कर\S*)*", r"(?:வரும்|வர|வர்றதுக்கு|வரதுக்கு)\s*முன்\S*\s+(?:கால்|போன்)\s*\S*",
 )  # fmt: skip
 HUMAN = rx(
     "human", "agent", "representative", "customer care", "customer support", "real person", "call me", "talk to (?:someone|a person|your|the)", "speak to", "speak with", "supervisor", "manager",
