@@ -15,6 +15,7 @@ from . import (
     llm,
     metrics,
     playbooks,
+    readiness,
     rollout,
     throttle,
     voice,
@@ -352,7 +353,7 @@ def change_rollout(body: RolloutChange, name: Desk):
 
 
 @router.get("/readiness")
-def readiness():
+def readiness_report():
     """Facts for the deployment report. Anything not measured is left empty and shown that way."""
     recorded = [r for r in lab.runs() if r.get("pilot")]
     offline = next((r for r in recorded if r["label"] == "This release"), recorded[0] if recorded else None)
@@ -368,4 +369,5 @@ def readiness():
         "ledger": intelligence.ledger(rows),
         "disputes": {k: v for k, v in intelligence.disputes(rows).items() if k != "rows"},
         "errors": health.errors()[:5],
+        "verdict": readiness.current(offline, rows),
     }  # fmt: skip

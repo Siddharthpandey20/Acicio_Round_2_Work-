@@ -166,7 +166,10 @@ export interface Studio {
   recommendations: Record<Proposal['status'], number>
   checks: Checks | null
   errors: { at: string; call: string; problem: string }[]
+  voice: PhoneLine
 }
+/** `connected` means a provider account is configured. The counts are calls that were really started. */
+export interface PhoneLine { connected: boolean; numbers_allowed: number; hours: [number, number]; daily_limit: number; phone_calls: number; browser_calls: number }
 export interface Readiness {
   checks: Checks | null
   rollout: Rollout
@@ -177,6 +180,13 @@ export interface Readiness {
   ledger: Ledger
   disputes: Omit<Intelligence['disputes'], 'rows'>
   errors: Studio['errors']
+  verdict: Ready
+}
+/** Worked out by the server from recorded facts. `missing` holds the reason behind each gate that is not met. */
+export interface Ready {
+  ready_for: 'shadow' | 'alone' | null
+  missing: Record<'shadow' | 'alone', string[]>
+  gates: { key: string; for: 'shadow' | 'alone'; label: string; ok: boolean; detail: string }[]
 }
 export type { EvalReport }
 
@@ -185,6 +195,9 @@ export const MODE: Record<Mode, { label: string; text: string }> = {
   assisted: { label: 'Assisted', text: 'A person approves each change before it is sent.' },
   automated: { label: 'Automated', text: "The agent sends a change after the customer's clear yes and all checks." },
 }
+/** This deployment lets the agent run alone although the gates for that are not met. */
+export const aheadOfProof = (d: Readiness) => d.rollout.mode === 'automated' && d.verdict.ready_for !== 'alone'
+export const SANDBOX = 'Sandbox demo. A client starts in Shadow.'
 export const PROPOSAL: Record<Proposal['status'], string> = {
   open: 'Waiting for a decision', approved: 'Approved and sent', rejected: 'Rejected', agreed: 'Desk agreed', disagreed: 'Desk disagreed', superseded: 'Withdrawn',
 }

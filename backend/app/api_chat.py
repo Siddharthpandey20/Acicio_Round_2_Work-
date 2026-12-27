@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import cases, crypto, engine, insight, nlu, schedule, throttle, tms
+from . import cases, crypto, engine, insight, nlu, schedule, throttle, tms, voice
 from .clock import now_ist
 from .copy import SLOTS, day_label
 from .store import LockTimeout, get_store, lock
@@ -81,10 +81,32 @@ def _view(case: dict) -> dict:
         "opted_out": cases.opted_out(case),
         "hint": _hint(case),
         "messages": [
-            {"id": m["id"], "sender": m["sender"], "text": m["text"], "at": m["at"]}
+            {
+                "id": m["id"],
+                "sender": m["sender"],
+                "text": m["text"],
+                "at": m["at"],
+                "on_call": m.get("channel") == "call",
+            }
             for m in cases.messages(case)
         ],
     }
+
+
+def _calls(case: dict) -> list[dict]:
+    """The calls to this customer with what was said on them. The messages are the ones the chat shows."""
+    said = [m for m in cases.messages(case) if m.get("channel") == "call"]
+    return [
+        {
+            **{k: c[k] for k in ("id", "line", "status", "at", "ended_at")},
+            "messages": [
+                {k: m[k] for k in ("id", "sender", "text", "at")}
+                for m in said
+                if c["at"] <= m["at"] and (not c["ended_at"] or m["at"] <= c["ended_at"])
+            ],
+        }
+        for c in voice.calls(case["awb"])
+    ]
 
 
 DEMOS_PER_HOUR = 30
@@ -144,6 +166,8 @@ def trace(conversation_id: str):
         "next_action": "With the desk" if case["takeover"] else cases.next_step(case),
         "decisions": insight.decisions(case, cases.timeline(case["awb"])),
         "receipts": receipts,
+        "calls": _calls(case),
+        "cannot_ring": voice.cannot_rehearse(case),
     }
 
 

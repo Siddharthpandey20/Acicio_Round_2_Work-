@@ -40,7 +40,7 @@ export function SignIn({ onDone }: { onDone: () => void }) {
           </div>
           <div className="on-ink mt-5 flex items-center justify-between gap-3 text-white/75">
             <span>No passcode?</span>
-            <Link to="/demo" className={buttonClass('secondary', true)}>Explore the demo <ArrowRight size={14} /></Link>
+            <Link reloadDocument to="/demo" className={buttonClass('secondary', true)}>Explore the demo <ArrowRight size={14} /></Link>
           </div>
         </div>
       </div>

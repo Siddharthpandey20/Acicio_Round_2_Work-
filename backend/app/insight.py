@@ -1,5 +1,7 @@
 """Explains the agent's work from what was recorded: one entry per customer message, one receipt per write."""
 
+import re
+
 from . import actions, cases
 
 CHECKS = {"slot_checked", "address_checked", "guardrail", "action_conflict"}
@@ -7,10 +9,14 @@ CHECKS = {"slot_checked", "address_checked", "guardrail", "action_conflict"}
 
 def decisions(case: dict, events: list[dict]) -> list[dict]:
     """Newest first. A turn starts when the customer writes and ends when the agent has decided."""
-    turns, turn = [], None
+    turns, turn, on_call = [], None, False
     for e in events:
-        if e["type"] == "customer_replied":
+        if e["type"] in ("call_answered", "call_ended"):
+            on_call = e["type"] == "call_answered"
+        elif e["type"] == "customer_replied":
             turn = {"at": e["at"], "read": {}, "checks": [], "writes": []}
+            if on_call:
+                turn["on_call"] = True
         elif turn is None:
             continue
         elif e["type"] == "understood" and e["data"].get("source"):
@@ -19,6 +25,10 @@ def decisions(case: dict, events: list[dict]) -> list[dict]:
             turn["checks"].append(
                 {"ok": e["data"].get("ok", False), "text": e["title"], "detail": e["data"].get("detail")}
             )
+            # Only the TMS's own answer counts as a check. A number of the wrong length never reached it.
+            if e["type"] == "address_checked" and e["actor"] == "tms":
+                if pin := re.search(r"\b\d{6}\b", e["title"]):
+                    turn["pincode"] = {"pincode": pin[0], "serviceable": e["data"].get("ok", False)}
         elif e["type"] == "action_rejected":
             turn["rejected"] = {"title": e["title"], **e["data"]}
         elif e["type"] in ("tms_accepted", "tms_rejected", "tms_no_answer"):

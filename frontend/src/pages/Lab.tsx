@@ -7,7 +7,7 @@ import { Bar, Matrix, Wall } from '../charts'
 import { LANG, REASON, SLOT, dateTime, day, num } from '../labels'
 import type { CaseResult, Comparison, Drill, LabHome, PilotTrace, Run, SimTrace } from '../studio'
 import { TraceView } from '../trace'
-import { Button, Dialog, Empty, Failed, Hint, PageHead, Panel, Skeleton, Status, Tabs, Tag, cx, useToast } from '../ui'
+import { Button, Dialog, Empty, Failed, Hint, More, PageHead, Panel, Skeleton, Status, Tabs, Tag, cx, useToast } from '../ui'
 
 const GOLD: Record<string, string> = {
   reattempt: 'Book the right slot', address_update: 'Correct the address', prepaid: 'Switch to prepaid', rto: 'Confirm a return', no_reply: 'Remind once, then desk', close_politely: 'End abuse politely',
@@ -112,6 +112,16 @@ function Results({ home, run, toPilot }: { home: LabHome; run: Run; toPilot: (ac
   )
 }
 
+/** What the comparison means in one paragraph, from the two runs only. */
+function conclusion(a: Run, b: Run, c: Comparison): { title: string; text: string } {
+  if (a.id === b.id) return { title: 'Both sides are the same run', text: 'Pick another run to compare.' }
+  const p = a.pilot, q = b.pilot
+  const pilot = !p || !q ? 'Pilot conversations were not measured in both runs.'
+    : p.total !== q.total ? `Pilot conversations: ${num(p.passed)} of ${num(p.total)} before, ${num(q.passed)} of ${num(q.total)} after.`
+      : p.passed === q.passed ? `Pilot conversations unchanged, ${num(q.passed)} of ${num(q.total)}.` : `Pilot conversations went from ${num(p.passed)} to ${num(q.passed)} of ${num(q.total)}.`
+  return { title: `${num(c.improved.length)} fixed, ${num(c.regressed.length)} got worse`, text: `${pilot} We add a hard case when we find a failure, so this is a regression check, not a forecast.` }
+}
+
 function Compare({ home }: { home: LabHome }) {
   const [oldId, setOld] = useState(([...home.runs].reverse().find((r) => r.summary!.failed.length > 0 && r.id !== release(home)?.id) ?? home.runs[1])?.id ?? '')
   const [newId, setNew] = useState(release(home)?.id ?? '')
@@ -131,8 +141,10 @@ function Compare({ home }: { home: LabHome }) {
     ...Object.keys(b.summary!.by_category).map((k) => ({ key: k, label: home.categories[k] ?? k, a: a.summary!.by_category[k], b: b.summary!.by_category[k] })),
   ] : []
   const Half = ({ v, tone }: { v: Pair; tone: 'neutral' | 'ok' | 'bad' }) => v ? <span className="flex items-center gap-3 sm:[&>*:first-child]:flex-1"><span className="max-sm:hidden"><Bar value={v[0]} max={v[1]} tone={tone} /></span><span className="text-ink w-16 shrink-0 text-right text-sm">{rate(v)}</span></span> : <span className="text-muted text-sm">Not measured</span>
+  const said = c && a && b && conclusion(a, b, c)
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] [&>*]:min-w-0">
+      {said && <section aria-live="polite" className="bg-card border-line rounded-lg border p-4 sm:p-5 xl:col-span-2"><h2 className="sign text-xl">{said.title}</h2><p className="mt-1 max-w-3xl">{said.text}</p></section>}
       <Panel>
         <div className="mb-5 grid gap-4 sm:grid-cols-2">{pick(oldId, setOld, 'Before')}{pick(newId, setNew, 'After')}</div>
         {error ? <Failed error={error} retry={refetch} /> : !c || !a || !b ? <Skeleton className="h-60" /> : (
@@ -142,7 +154,7 @@ function Compare({ home }: { home: LabHome }) {
               <thead className="text-muted text-xs"><tr className="border-line border-b"><th className="py-2 font-medium">Passed</th><th className="py-2 pr-5 font-medium">Before</th><th className="py-2 font-medium">After</th><th className="py-2 text-right font-medium">Change</th></tr></thead>
               <tbody className="divide-line divide-y">{rows.map((r) => {
                 const gain = r.a && r.b && r.a[1] === r.b[1] ? r.b[0] - r.a[0] : null
-                return <tr key={r.key} className="h-9"><th scope="row" className={cx('text-ink truncate pr-3', r.strong ? 'font-semibold' : 'font-normal')}>{r.label}</th><td className="pr-5"><Half v={r.a} tone="neutral" /></td><td><Half v={r.b} tone={gain !== null && gain < 0 ? 'bad' : 'ok'} /></td><td className={cx('text-right font-medium', !gain ? 'text-muted' : gain > 0 ? 'text-ok' : 'text-bad')}>{gain === null ? '' : gain > 0 ? `+${gain}` : gain}</td></tr>
+                return <tr key={r.key} className="h-9"><th scope="row" className={cx('text-ink py-1.5 pr-3 leading-5', r.strong ? 'font-semibold' : 'font-normal')}>{r.label}</th><td className="pr-5"><Half v={r.a} tone="neutral" /></td><td><Half v={r.b} tone={gain !== null && gain < 0 ? 'bad' : 'ok'} /></td><td className={cx('text-right font-medium', !gain ? 'text-muted' : gain > 0 ? 'text-ok' : 'text-bad')}>{gain === null ? '' : gain > 0 ? `+${gain}` : gain}</td></tr>
               })}</tbody>
             </table>
           </div>
@@ -151,11 +163,11 @@ function Compare({ home }: { home: LabHome }) {
       {c && a && b && (
         <div className="space-y-4">
           <Panel title={`Regressed (${c.regressed.length})`} className={c.regressed.length ? 'border-bad/40' : ''}><List ids={c.regressed} tone="bad" empty="Nothing got worse" /></Panel>
-          <Panel title={`Improved (${c.improved.length})`} action={<Hint left>We add a case when we find a failure, so newer versions have seen these cases. This shows what was fixed. It does not predict how new customers will be read.</Hint>}><List ids={c.improved} tone="ok" empty="Nothing improved" /></Panel>
+          <Panel title={`Improved (${c.improved.length})`}><List ids={c.improved} tone="ok" empty="Nothing improved" /></Panel>
           <Panel title="What changed" note={c.changed.length ? c.changed.map((k) => PART[k]).join(', ') : 'same version'}>
-            <dl className="grid grid-cols-[auto_1fr_1fr] gap-x-5 gap-y-1.5 text-sm">
+            <More label="Fingerprints"><dl className="grid grid-cols-[auto_1fr_1fr] gap-x-5 gap-y-1.5 text-sm">
               {([['Policy', 'agent'], ['Rules', 'rules'], ['Prompt', 'prompt'], ['Model', 'model'], ['Test cases', 'dataset']] as const).map(([l, k]) => <div key={k} className="contents"><dt className="text-muted">{l}</dt><dd className="font-mono text-xs leading-5">{a.versions[k] ?? 'none'}</dd><dd className={cx('font-mono text-xs leading-5', a.versions[k] !== b.versions[k] && 'text-ink font-medium')}>{b.versions[k] ?? 'none'}</dd></div>)}
-            </dl>
+            </dl></More>
           </Panel>
         </div>
       )}

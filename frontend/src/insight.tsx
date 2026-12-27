@@ -1,4 +1,4 @@
-import { Check, ShieldAlert, X } from 'lucide-react'
+import { Check, MapPin, ShieldAlert, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Decision, Receipt } from './api'
 import { ACTION, FIELD, INTENT, LANG, MODEL_STATUS, SLOT, clock, dateTime, day } from './labels'
@@ -46,9 +46,10 @@ export function Decisions({ items }: { items: Decision[] }) {
         const passed = d.checks.filter((c) => c.ok).length
         return (
           <li key={d.at} className="py-4 first:pt-0 last:pb-0">
-            <div className="flex items-baseline justify-between gap-3"><h3 className="font-semibold">{d.decided}</h3><time className="text-muted shrink-0 text-xs">{clock(d.at)}</time></div>
+            <div className="flex items-baseline justify-between gap-3"><h3 className="font-semibold">{d.decided}{d.on_call && <span className="ml-2 align-middle"><Tag>On the call</Tag></span>}</h3><time className="text-muted shrink-0 text-xs">{clock(d.at)}</time></div>
             <p className="text-muted text-sm">{d.reason}</p>
             <div className="mt-2"><Chips read={d.read} /></div>
+            {d.pincode && <p className={cx('mt-2 flex items-start gap-1.5 text-sm font-medium', d.pincode.serviceable ? 'text-ok' : 'text-bad')}><MapPin size={14} className="mt-0.5 shrink-0" aria-hidden="true" />Pincode {d.pincode.pincode} checked with the TMS: {d.pincode.serviceable ? 'serviceable' : 'not serviceable'}</p>}
             {d.rejected && (
               <div className="bg-bad-soft mt-2.5 rounded-md px-3 py-2 text-sm">
                 <p className="text-bad flex gap-1.5 font-medium"><ShieldAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{d.rejected.title}</p>

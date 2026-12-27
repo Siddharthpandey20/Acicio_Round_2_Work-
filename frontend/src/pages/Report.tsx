@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Printer } from 'lucide-react'
+import { Check, Printer, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
 import { dateTime, inr, minutes, num } from '../labels'
-import { MODE, range, type Readiness } from '../studio'
+import { MODE, SANDBOX, aheadOfProof, range, type Readiness, type Ready } from '../studio'
 import { Button, Failed, PageHead, Skeleton, Tag, Title, cx } from '../ui'
 import { CheckList, Coverage } from './Studio'
 
@@ -24,7 +24,30 @@ const TARGET: [string, string][] = [
 
 const Section = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => <section className="break-inside-avoid"><Title note={note}>{title}</Title>{children}</section>
 
-const Fact = ({ k, v, note }: { k: string; v: ReactNode; note?: string }) => <div className="flex justify-between gap-6 py-2"><dt>{k}{note && <span className="text-muted block text-xs">{note}</span>}</dt><dd className="text-ink text-right font-medium">{v}</dd></div>
+const Fact = ({ k, v, note }: { k: string; v: ReactNode; note?: string }) => <div className="flex justify-between gap-6 py-2"><dt>{k}{note && <span className="text-muted block text-xs">{note}</span>}</dt><dd className="text-ink text-right font-medium whitespace-nowrap">{v}</dd></div>
+
+const ANSWER = { alone: 'Ready to run alone on one brand', shadow: 'Ready for shadow on one brand', no: 'Not ready for shadow yet' }
+
+/** The answer first, then every gate behind it, met or not. */
+const Verdict = ({ v, children }: { v: Ready; children: ReactNode }) => (
+  <div>
+    <div className="centre-line mb-5 h-1.5 w-full" aria-hidden="true" />
+    <p className="text-muted">Is it ready for a first week?</p>
+    <h2 className="sign mt-1 text-[2rem] leading-9">{ANSWER[v.ready_for ?? 'no']}</h2>
+    {v.ready_for !== 'alone' && <p className="text-ink mt-2 text-lg">{v.ready_for === null ? `Missing: ${v.missing.shadow.join(', ')}.` : `Not yet ready to run alone: ${v.missing.alone.join(', ')}.`}</p>}
+    <p className="mt-3 flex flex-wrap gap-2">{children}</p>
+    <div className="mt-6 grid gap-x-12 gap-y-6 sm:grid-cols-2">
+      {([['shadow', 'For shadow', 'The agent recommends, people decide'], ['alone', 'To run alone', "The customer's yes is enough"]] as const).map(([stage, title, note]) => (
+        <section key={stage} className="break-inside-avoid">
+          <h3 className="sign text-lg">{title}</h3><p className="text-muted text-sm">{note}</p>
+          <ul className="divide-line border-line mt-2 divide-y border-t">{v.gates.filter((g) => g.for === stage).map((g) => (
+            <li key={g.key} className="flex gap-2.5 py-2.5">{g.ok ? <Check size={17} className="text-ok mt-0.5 shrink-0" aria-label="Met" /> : <X size={17} className="text-warn mt-0.5 shrink-0" aria-label="Not met" />}<span><span className="text-ink font-medium">{g.label}</span><span className="text-muted block text-sm">{g.detail}</span></span></li>
+          ))}</ul>
+        </section>
+      ))}
+    </div>
+  </div>
+)
 
 export default function Report() {
   const { data: d, error, isPending, refetch } = useQuery({ queryKey: ['readiness'], queryFn: () => api<Readiness>('/ops/readiness') })
@@ -35,9 +58,7 @@ export default function Report() {
   const c = d.checks
   const trouble = c?.checks.filter((x) => x.status === 'fail' || x.status === 'warn') ?? []
   const open: string[] = [
-    ...(!c ? ['The integration has not been checked yet. Run the checks in the FDE Studio.'] : trouble.map((x) => `${x.label}: ${x.detail}.`)),
-    ...(!d.offline ? ['No offline evaluation is recorded.'] : []),
-    ...(o.delivered === 0 ? ['The TMS has not reported a delivery yet, so the rescue rate cannot be proven.'] : []),
+    ...trouble.map((x) => `${x.label}: ${x.detail}.`),
     'Dellivery has to confirm which TMS status means delivered, whether a booked re-attempt may be moved, and between which hours customers may be messaged.',
     'The customer chat is a web page. WhatsApp needs an approved sender and message templates.',
   ]
@@ -45,7 +66,7 @@ export default function Report() {
     <>
       {head}
       <div className="p-4 sm:p-6 print:p-0"><article className="bg-card border-line mx-auto max-w-4xl space-y-10 rounded-lg border px-5 py-7 sm:px-10 sm:py-9 print:border-0">
-        <div><div className="centre-line mb-5 h-1.5 w-full" aria-hidden="true" /><p className="text-muted">Dellivery Rescue Desk</p><h2 className="sign mt-1 text-[2rem] leading-9">Is it ready for a first week?</h2><p className="mt-3 flex flex-wrap gap-2"><Tag tone={d.rollout.paused ? 'bad' : 'info'}>{d.rollout.paused ? 'Agent stopped' : MODE[d.rollout.mode].label}</Tag>{d.offline?.pilot && <Tag tone="ok">{d.offline.pilot.passed} of {d.offline.pilot.total} pilot conversations, simulated</Tag>}<Tag tone={c && !trouble.length ? 'ok' : 'warn'}>{c ? `${c.checks.length - trouble.length} of ${c.checks.length} integration checks clear` : 'Integration not checked'}</Tag></p></div>
+        <Verdict v={d.verdict}><Tag tone={d.rollout.paused ? 'bad' : 'info'}>{d.rollout.paused ? 'Agent stopped' : `Now: ${MODE[d.rollout.mode].label}`}</Tag>{!d.rollout.paused && aheadOfProof(d) && <Tag>{SANDBOX}</Tag>}</Verdict>
         <Section title="Where it stands today" note={`From this deployment, ${dateTime(new Date().toISOString())}`}>
           {o.replayed > 0 && <p className="bg-warn-soft text-ink mb-3 rounded-md px-3 py-2 text-sm">{num(o.replayed)} shipments have demo replies played by a script. Replies and accepted changes below include them and do not show how real customers behave.</p>}
           <dl className="divide-line grid gap-x-12 sm:grid-cols-2 [&>div]:border-line [&>div]:border-b">

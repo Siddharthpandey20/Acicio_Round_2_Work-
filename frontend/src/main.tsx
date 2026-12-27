@@ -63,6 +63,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="playbooks" element={<Playbooks />} />
                 <Route path="studio" element={<Studio />} />
                 <Route path="studio/report" element={<Report />} />
+                <Route path="report" element={<Navigate to="/studio/report" replace />} />
                 <Route path="settings" element={<Navigate to="/studio" replace />} />
                 <Route
                   path="*"

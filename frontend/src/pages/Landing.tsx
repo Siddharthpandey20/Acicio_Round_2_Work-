@@ -33,7 +33,7 @@ export default function Landing() {
             <a href="#how" className="px-3 py-2 text-white/75 hover:text-white max-md:hidden">How it works</a>
             <a href="#product" className="px-3 py-2 text-white/75 hover:text-white max-md:hidden">Product</a>
             <Link to="/overview" className="px-3 py-2 font-medium whitespace-nowrap hover:underline">{desk}</Link>
-            <Link to="/demo" className={cx(buttonClass('sign', true), 'max-sm:hidden')}>Explore demo</Link>
+            <Link reloadDocument to="/demo" className={cx(buttonClass('sign', true), 'max-sm:hidden')}>Explore demo</Link>
           </nav>
         </div>
       </header>
@@ -43,7 +43,7 @@ export default function Landing() {
             <h1 className="sign max-w-3xl text-[2.625rem] leading-[1.04] tracking-[-0.01em] text-balance text-white sm:text-[4rem]">A failed delivery is not a return yet.</h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">Rescue Desk writes to the customer in their language, agrees one exact change, and books it in Dellivery's TMS.</p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link to="/demo" className={cx(buttonClass('sign'), 'h-12 px-6 text-lg')}>Explore demo <ArrowRight size={18} /></Link>
+              <Link reloadDocument to="/demo" className={cx(buttonClass('sign'), 'h-12 px-6 text-lg')}>Explore demo <ArrowRight size={18} /></Link>
               <Link to="/overview" className="inline-flex h-12 items-center rounded-md border border-white/30 px-6 text-lg font-medium transition-colors hover:border-white">{desk}</Link>
               <span className="text-sm text-white/65 max-sm:w-full sm:ml-2">No account needed. Synthetic data.</span>
             </div>
@@ -87,7 +87,7 @@ export default function Landing() {
           <div className="centre-line h-1.5" aria-hidden="true" />
           <div className={cx(wrap, 'grid items-center gap-8 py-14 md:grid-cols-[minmax(0,1fr)_auto]')}>
             <div><h2 className="sign text-[2rem] leading-9 text-white sm:text-[2.5rem] sm:leading-11">Play the customer. Try to confuse it.</h2><p className="mt-3 text-white/75">English, Hindi, Hinglish or Tamil. You see each decision and the TMS receipt as they happen.</p></div>
-            <Link to="/demo" className={cx(buttonClass('sign'), 'h-12 px-6 text-lg')}>Explore demo <ArrowRight size={18} /></Link>
+            <Link reloadDocument to="/demo" className={cx(buttonClass('sign'), 'h-12 px-6 text-lg')}>Explore demo <ArrowRight size={18} /></Link>
           </div>
         </section>
       </main>

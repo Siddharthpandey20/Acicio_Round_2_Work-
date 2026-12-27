@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Check, CircleHelp, FileText, OctagonX, Play, RefreshCw, TriangleAlert, Undo2, X } from 'lucide-react'
+import { ArrowRight, Check, CircleHelp, FileText, OctagonX, PhoneCall, Play, RefreshCw, TriangleAlert, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
 import { Bar } from '../charts'
 import { dateTime, num, since } from '../labels'
-import { MODE, type CheckStatus, type Checks, type Gate, type Mode, type Readiness, type Rollout, type Studio as Data } from '../studio'
+import { MODE, SANDBOX, aheadOfProof, type CheckStatus, type Checks, type Gate, type Mode, type PhoneLine, type Readiness, type Rollout, type Studio as Data } from '../studio'
 import { Button, Dialog, Failed, Hint, More, PageHead, Panel, Skeleton, Status, Tag, buttonClass, cx, useToast } from '../ui'
 
 const ICON: Record<CheckStatus, { icon: typeof Check; tone: string; box: string; label: string }> = {
@@ -26,6 +26,20 @@ export const Coverage = ({ c }: { c: Checks }) => c.coverage.length > 0 && (
   ))}</ul>
 )
 
+/** The phone line as the server reports it now. It is configuration, so it needs no check to be shown. */
+const Phone = ({ v }: { v: PhoneLine }) => (
+  <div className="border-line mt-4 flex items-start gap-3 border-t pt-4">
+    <span className={cx('grid size-7 shrink-0 place-items-center rounded-md', v.connected ? 'bg-ok-soft text-ok' : 'bg-canvas-2 text-muted')}><PhoneCall size={15} aria-hidden="true" /></span>
+    <div className="min-w-0 flex-1">
+      <p className="flex flex-wrap items-center justify-between gap-x-3"><span className="text-ink font-medium">Phone line</span><Status tone={v.connected ? 'ok' : 'neutral'}>{v.connected ? 'Provider connected' : 'Not connected'}</Status></p>
+      <p className="text-muted text-sm">{v.connected ? `One call after an unanswered reminder, ${v.hours[0]}:00 to ${v.hours[1]}:00, at most ${num(v.daily_limit)} a day. ${num(v.numbers_allowed)} approved ${v.numbers_allowed === 1 ? 'number' : 'numbers'}.` : 'Calls are rehearsed in the browser until a provider account is added.'}</p>
+      <p className="text-muted text-sm">{num(v.phone_calls)} phone {v.phone_calls === 1 ? 'call' : 'calls'} placed, {num(v.browser_calls)} browser {v.browser_calls === 1 ? 'rehearsal' : 'rehearsals'}</p>
+    </div>
+  </div>
+)
+
+const useReadiness = () => useQuery({ queryKey: ['readiness'], queryFn: () => api<Readiness>('/ops/readiness'), staleTime: 60_000 })
+
 const ORDER: Mode[] = ['shadow', 'assisted', 'automated']
 const SHORT: Record<Mode, string> = { shadow: 'Recommends only', assisted: 'A person approves', automated: "The customer's yes is enough" }
 type Ask = { mode?: Mode; paused?: boolean }
@@ -34,6 +48,7 @@ type Ask = { mode?: Mode; paused?: boolean }
 function Control({ d, setAsk }: { d: Data; setAsk: (a: Ask) => void }) {
   const r = d.rollout
   const now = ORDER.indexOf(r.mode)
+  const { data: ready } = useReadiness()
   return (
     <section aria-labelledby="rollout" className="on-ink bg-ink text-white">
       <div className="grid lg:grid-cols-[minmax(0,1fr)_17rem]">
@@ -47,6 +62,7 @@ function Control({ d, setAsk }: { d: Data; setAsk: (a: Ask) => void }) {
                 <div className="max-sm:pl-2">
                   <p className="sign mt-2.5 text-xl max-sm:mt-0">{MODE[m].label} {i === now && <span className={cx('ml-1 rounded px-1.5 align-middle font-sans text-xs font-semibold', r.paused ? 'bg-bad-mark text-white' : 'bg-sign text-ink')}>{r.paused ? 'Stopped' : 'Now'}</span>}</p>
                   <p className="text-sm text-white/70">{SHORT[m]}</p>
+                  {i === now && m === 'automated' && ready && aheadOfProof(ready) && <p className="mt-2 max-w-52 text-sm text-white">{SANDBOX} <Link to="/studio/report" className="underline underline-offset-2">Why</Link></p>}
                   {i !== now && <button type="button" onClick={() => setAsk({ mode: m })} className="mt-2.5 rounded-md border border-white/30 px-2.5 py-1 text-sm font-medium transition-colors hover:border-white hover:bg-white/10">{i > now ? 'Move up to' : 'Go back to'} {MODE[m].label.toLowerCase()}</button>}
                 </div>
               </li>
@@ -62,22 +78,31 @@ function Control({ d, setAsk }: { d: Data; setAsk: (a: Ask) => void }) {
   )
 }
 
+const TROUBLE = ['Wrong booking', 'Wrong message', 'TMS problem', 'Other']
+const FORWARD = ['Cause fixed', 'Planned step', 'Other']
+
 function Change({ d, ask, onClose }: { d: Data; ask: Ask; onClose: () => void }) {
   const [note, setNote] = useState('')
+  const [reason, setReason] = useState('')
   const queries = useQueryClient()
   const toast = useToast()
   const r = d.rollout
   const change = useMutation({
-    mutationFn: () => api<Rollout>('/ops/rollout', { body: { ...ask, note: note.trim(), base: r.version } }),
-    onSuccess: (x) => { toast(x.paused ? 'The agent is stopped' : `The agent now runs in ${MODE[x.mode].label.toLowerCase()} mode`); queries.invalidateQueries({ queryKey: ['studio'] }); onClose() },
+    mutationFn: () => api<Rollout>('/ops/rollout', { body: { ...ask, note: note.trim() ? `${why}: ${note.trim()}` : why, base: r.version } }),
+    onSuccess: (x) => { toast(x.paused ? 'The agent is stopped' : `The agent now runs in ${MODE[x.mode].label.toLowerCase()} mode`); queries.invalidateQueries({ queryKey: ['studio'] }); queries.invalidateQueries({ queryKey: ['readiness'] }); onClose() },
   })
   const looser = (!!ask.mode && ORDER.indexOf(ask.mode) > ORDER.indexOf(r.mode)) || ask.paused === false
+  const reasons = looser ? FORWARD : TROUBLE
+  const why = reason || reasons[0]
   return (
     <Dialog title={ask.paused ? 'Stop the agent now?' : ask.paused === false ? 'Start the agent again?' : `Change to ${MODE[ask.mode!].label.toLowerCase()}?`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); change.mutate() }}>
         <p>{ask.paused ? 'Replies go to the desk. STOP is still obeyed, and a change already sent is still followed up.' : ask.mode ? MODE[ask.mode].text : `The agent goes back to ${MODE[r.mode].label.toLowerCase()} mode.`}</p>
         {looser && <p className="text-muted text-sm">The pre-deployment checks run first. If one fails, nothing changes.</p>}
-        <label className="block"><span className="text-ink mb-1 block font-medium">Why</span><input className="field" required minLength={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        <fieldset><legend className="text-ink mb-1.5 font-medium">Why</legend>
+          <div className="grid grid-cols-2 gap-2">{reasons.map((x) => <label key={x} className={cx('flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md border px-3 transition-colors', why === x ? 'border-ink-3 text-ink font-medium' : 'border-line hover:border-line-2')}><input type="radio" name="why" className="accent-ink size-4 shrink-0" checked={why === x} onChange={() => setReason(x)} />{x}</label>)}</div>
+        </fieldset>
+        <label className="block"><span className="text-ink mb-1 block font-medium">Note <span className="text-muted font-normal">optional</span></span><input className="field" maxLength={250} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         {change.error && <p role="alert" className="text-bad">{change.error.message}</p>}
         <Button type="submit" variant={ask.paused ? 'stop' : 'primary'} busy={change.isPending} className="w-full">{ask.paused ? 'Stop the agent' : looser ? 'Check and change' : 'Change'}</Button>
       </form>
@@ -89,7 +114,7 @@ function Change({ d, ask, onClose }: { d: Data; ask: Ask; onClose: () => void })
 function Proof() {
   const queries = useQueryClient()
   const toast = useToast()
-  const { data } = useQuery({ queryKey: ['readiness'], queryFn: () => api<Readiness>('/ops/readiness'), staleTime: 60_000 })
+  const { data } = useReadiness()
   const gate = useMutation({ mutationFn: () => api<Gate>('/ops/studio/gate', { method: 'POST' }), onSuccess: () => queries.invalidateQueries({ queryKey: ['studio'] }), onError: (e) => toast(e.message, 'error') })
   const rows = [
     { key: 'pilot', label: 'Pilot conversations', at: data?.offline?.at, v: data?.offline?.pilot && [data.offline.pilot.passed, data.offline.pilot.total] },
@@ -123,6 +148,9 @@ export default function Studio() {
   const c = d.checks
   const works = c?.checks.filter((x) => x.status === 'ok').length ?? 0
   const rec = d.recommendations
+  const recommended = Object.values(rec).some(Boolean)
+  // What has nothing to show shares one line in place of an empty card each.
+  const quiet = [!d.history.length && 'rollout changes', !d.errors.length && 'TMS failures', !recommended && 'recommendations'].filter((x) => x !== false)
   const strict = (m: Mode) => ORDER.indexOf(m) < ORDER.indexOf(d.rollout.mode)
   return (
     <>
@@ -138,22 +166,20 @@ export default function Studio() {
               {c.coverage.length > 0 && <More className="border-line mt-4 border-t pt-3" label={`Field mapping, ${c.coverage.filter((f) => f.have === f.of).length} of ${c.coverage.length} fields always filled`}><Coverage c={c} /></More>}
             </>
           ) : <p className="text-muted py-6 text-center">Reads two pages of the feed, one shipment and one pincode. No shipment is changed.</p>}
+          <Phone v={d.voice} />
         </Panel>
-        <Panel title="Rollback" note={d.history.length ? `${d.history.length} ${d.history.length === 1 ? 'change' : 'changes'}` : undefined}>
-          {!d.history.length ? <p className="text-muted text-sm">No change yet, nothing to roll back</p> : (
-            <ol className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Rollout changes">{d.history.map((h) => (
+        {d.history.length > 0 && <Panel className={cx(!d.errors.length && 'md:col-span-2')} title="Rollback" note={`${d.history.length} ${d.history.length === 1 ? 'change' : 'changes'}`}>
+          <ol className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Rollout changes">{d.history.map((h) => (
               <li key={h.version} className="flex items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0"><span className="text-ink block font-medium">{h.from.paused !== h.paused ? (h.paused ? 'Stopped' : 'Started again') : `${MODE[h.from.mode].label} → ${MODE[h.mode].label}`}</span><span className="text-muted block truncate">{h.note} · {h.by}, {dateTime(h.at!)}</span></span>{h.from.mode !== h.mode && h.from.mode !== d.rollout.mode && <Button small onClick={() => setAsk({ mode: h.from.mode })}><Undo2 size={13} /> {MODE[h.from.mode].label}</Button>}</li>
             ))}</ol>
-          )}
-        </Panel>
-        <Panel title="TMS failures" note="after all retries">
-          {d.errors.length ? <ul className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Failures">{d.errors.map((e, i) => <li key={i} className="py-2 text-sm"><span className="flex justify-between gap-3"><span className="text-ink font-mono text-xs leading-5">{e.call}</span><span className="text-muted whitespace-nowrap">{dateTime(e.at)}</span></span><span className="text-bad">{e.problem}</span></li>)}</ul> : <p className="text-muted flex items-center gap-2 text-sm"><Check size={16} className="text-ok" aria-hidden="true" /> None recorded</p>}
-        </Panel>
-        <Panel className="md:col-span-2" title="Recommendations" note="shadow and assisted">
-          {Object.values(rec).some(Boolean) ? (
+        </Panel>}
+        {d.errors.length > 0 && <Panel className={cx(!d.history.length && 'md:col-span-2')} title="TMS failures" note="after all retries">
+          <ul className="divide-line max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Failures">{d.errors.map((e, i) => <li key={i} className="py-2 text-sm"><span className="flex justify-between gap-3"><span className="text-ink font-mono text-xs leading-5">{e.call}</span><span className="text-muted whitespace-nowrap">{dateTime(e.at)}</span></span><span className="text-bad">{e.problem}</span></li>)}</ul>
+        </Panel>}
+        {recommended && <Panel className="md:col-span-2" title="Recommendations" note="shadow and assisted">
             <dl className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 text-sm">{([['Waiting', rec.open], ['Approved', rec.approved], ['Rejected', rec.rejected], ['Desk agreed', rec.agreed], ['Desk disagreed', rec.disagreed], ['Withdrawn', rec.superseded]] as const).map(([k, v]) => <div key={k} className="border-line flex justify-between border-b py-2"><dt>{k === 'Waiting' ? <Link to="/queue?view=approval" className="text-ink font-medium hover:underline">{k}</Link> : k}</dt><dd className="text-ink font-medium">{num(v)}</dd></div>)}</dl>
-          ) : <p className="text-muted text-sm">None yet. They appear in shadow and assisted mode.</p>}
-        </Panel>
+        </Panel>}
+        {quiet.length > 0 && <p className="bg-card border-line text-body flex items-center gap-2 rounded-lg border px-4 py-3 sm:px-5 md:col-span-2"><Check size={16} className="text-ok shrink-0" aria-hidden="true" />No {quiet.length > 1 ? `${quiet.slice(0, -1).join(', ')} or ${quiet.at(-1)}` : quiet[0]}</p>}
         </div>
         <div className="grid gap-4 [&>*]:min-w-0">
         <Proof />
