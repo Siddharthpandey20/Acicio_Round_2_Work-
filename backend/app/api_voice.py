@@ -84,10 +84,13 @@ async def _signed_form(request: Request, path: str) -> dict[str, str]:
     if len(raw) > 20_000:
         raise HTTPException(413, "Too large")
     form = dict(parse_qsl(raw.decode(errors="replace"), keep_blank_values=True))
-    url = f"{settings.public_url}/api/voice/twilio/{path}"
-    if not voice.connected() or not voice.signed(url, form, request.headers.get("x-twilio-signature", "")):
+    url, query = f"{settings.public_url}/api/voice/twilio/{path}", request.url.query
+    signature = request.headers.get("x-twilio-signature", "")
+    # A GET carries its fields in the address, and the address is then signed with them.
+    if not voice.connected() or not voice.signed(f"{url}?{query}" if query else url, form, signature):
+        await _in_thread(voice.refused, path, request.method, bool(signature), [*form, *request.query_params])
         raise HTTPException(403, "Not signed by the phone provider")
-    return form
+    return {**request.query_params, **form}
 
 
 def _xml(call_id: str, out: dict) -> Response:
@@ -101,7 +104,7 @@ def _phone_call(call_id: str) -> dict:
     return call
 
 
-@router.post("/twilio/{call_id}/answer", include_in_schema=False)
+@router.api_route("/twilio/{call_id}/answer", methods=["GET", "POST"], include_in_schema=False)
 async def twilio_answer(call_id: str, request: Request):
     form = await _signed_form(request, f"{call_id}/answer")
     return await _in_thread(_twilio_answer, call_id, form)
@@ -115,7 +118,7 @@ def _twilio_answer(call_id: str, form: dict) -> Response:
     return _xml(call_id, _run(voice.answer, call_id))
 
 
-@router.post("/twilio/{call_id}/turn/{n}", include_in_schema=False)
+@router.api_route("/twilio/{call_id}/turn/{n}", methods=["GET", "POST"], include_in_schema=False)
 async def twilio_turn(call_id: str, n: int, request: Request):
     form = await _signed_form(request, f"{call_id}/turn/{n}")
     return await _in_thread(_twilio_turn, call_id, n, form)
@@ -136,7 +139,9 @@ def _twilio_turn(call_id: str, n: int, form: dict) -> Response:
         return Response(voice.hold(call_id, n, 0), media_type="text/xml")
 
 
-@router.post("/twilio/{call_id}/turn/{n}/wait/{waited}", include_in_schema=False)
+@router.api_route(
+    "/twilio/{call_id}/turn/{n}/wait/{waited}", methods=["GET", "POST"], include_in_schema=False
+)
 async def twilio_wait(call_id: str, n: int, waited: int, request: Request):
     await _signed_form(request, f"{call_id}/turn/{n}/wait/{waited}")
     return await _in_thread(_twilio_wait, call_id, n, waited)

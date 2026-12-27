@@ -503,3 +503,18 @@ def test_wider_hours_allow_a_late_call(line, monkeypatch):
     assert voice.phone(awb) is None
     monkeypatch.setattr(settings, "voice_hours", (0, 24))
     assert voice.phone(awb)["status"] == "ringing"
+
+
+def test_a_signed_get_is_answered_and_a_refused_request_is_noted_without_its_values(http, line):
+    path = f"/api/voice/twilio/{voice.phone(silent())['id']}/answer"
+    assert http.get(f"{path}?Called=%2B919000000001").status_code == 403
+    seen = voice.status()["last_refused"]
+    assert (seen["method"], seen["signature"], seen["fields"]) == ("GET", False, ["Called"])
+    assert "9000000001" not in str(seen)
+    good = {"X-Twilio-Signature": signature(f"{path}?CallSid=CA1", {})}
+    assert "<Gather" in http.get(f"{path}?CallSid=CA1", headers=good).text
+
+
+def test_a_request_for_a_call_that_does_not_exist_is_not_noted(http, line):
+    http.post(f"/api/voice/twilio/{'0' * 32}/answer", data={"a": "b"})
+    assert voice.status()["last_refused"] is None

@@ -72,6 +72,7 @@ def status() -> dict:
         "daily_limit": settings.voice_daily_limit,
         "phone_calls": calls.get("phone", 0),
         "browser_calls": calls.get("browser", 0),
+        "last_refused": get_store().get("VOICE", "refused"),
     }
 
 
@@ -531,6 +532,14 @@ def answered(call_id: str, n: int) -> dict | None:
     call = get_store().get("CALL", call_id)
     done = next((t for t in call["turns"] if t["n"] == n), None)
     return cases.unseal(done["answer"]) if done else None
+
+
+def refused(path: str, method: str, has_signature: bool, fields: list[str]) -> None:
+    """Why the phone provider could not reach a real call, for the desk. Names of fields only, never what they hold."""
+    call_id, _, step = path.partition("/")
+    if get_store().get("CALL", call_id):
+        seen = {"at": iso(), "step": step, "method": method, "signature": has_signature}
+        get_store().put("VOICE", "refused", {**seen, "fields": sorted(f[:40] for f in fields)[:40]})
 
 
 def twiml(call_id: str, out: dict) -> str:
